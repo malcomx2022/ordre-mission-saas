@@ -3,6 +3,8 @@
 namespace Tests;
 
 use App\Models\Organisation;
+use App\Services\OrganisationService;
+use App\Services\ReferentielService;
 use App\Support\Organisations\Contexte;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
@@ -28,7 +30,15 @@ abstract class TestCase extends BaseTestCase
                 'sigle' => 'ORG',
             ])->refresh());
             Contexte::definir($this->organisation->id);
+            self::equiper();
         }
+    }
+
+    /** Référentiels, circuit et modèle d'ordre de départ, comme toute organisation créée par la plateforme. */
+    public static function equiper(string $modele = 'ADMINISTRATION_BJ'): void
+    {
+        app(ReferentielService::class)->installer($modele);
+        app(OrganisationService::class)->equiper($modele);
     }
 
     private static function racine(): string

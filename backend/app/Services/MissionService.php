@@ -40,6 +40,11 @@ class MissionService
                 'imputation_budgetaire' => $data['imputation_budgetaire'] ?? null,
                 'prise_en_charge_tiers' => (bool) ($data['prise_en_charge_tiers'] ?? false),
                 'observations' => $data['observations'] ?? null,
+                // Demande approuvée dans la plateforme : jamais transmis par la retranscription.
+                'origine' => $data['origine'] ?? 'EXTERNE',
+                'projet_id' => $data['projet_id'] ?? null,
+                'centre_cout_id' => $data['centre_cout_id'] ?? null,
+                'vehicule_id' => $data['vehicule_id'] ?? null,
             ]);
 
             $exonere = $mission->prise_en_charge_tiers;
@@ -194,6 +199,26 @@ class MissionService
     }
 
     /**
+     * Annule tous les ordres d'une mission (annulation avant tout engagement financier).
+     * Refusé dès qu'un paiement est parti ou qu'un état est signé : l'argent se régularise d'abord.
+     */
+    public function annulerOrdres(Mission $mission, string $motif, User $user): void
+    {
+        $ordres = OrdreMission::where('mission_id', $mission->id)->whereNotIn('statut', ['REJETE', 'ANNULE'])->lockForUpdate()->get();
+        $engages = Versement::whereIn('ordre_mission_id', $ordres->pluck('id'))->lockForUpdate()->get()->whereIn('statut', ['GENERE', 'CONFIRME', 'RECOUVRE']);
+        $signes = EtatPaiement::where('mission_id', $mission->id)->lockForUpdate()->get()->whereNotIn('statut', ['BROUILLON', 'REJETE']);
+        if ($engages->isNotEmpty() || $signes->isNotEmpty()) {
+            throw ValidationException::withMessages(['mission' => ['Un état est signé ou un paiement est engagé pour cette mission : régularisez-le avant de l’annuler, ou réduisez la mission par un avenant.']]);
+        }
+
+        foreach ($ordres as $ordre) {
+            $ordre->update(['statut' => 'ANNULE', 'commentaire_rejet' => $motif]);
+            $ordre->versements()->update(['statut' => 'ANNULE']);
+            $this->journaliser($user, 'CANCEL_OM', $ordre, ['reference_om' => $ordre->reference_om, 'motif' => $motif]);
+        }
+    }
+
+    /**
      * Amendement d'un OM : nouveau nombre de jours facturés (rallonge ou
      * réduction) après retranscription. Recalcule le montant au barème puis
      * répartit avance/reliquat.
@@ -205,6 +230,9 @@ class MissionService
      *
      * Périmètre v1 : refusé dès que l'état des reliquats est établi/validé, ou
      * qu'un état de tranche est en cours de signature. Cf. docs/amendement-om.md.
+     *
+     * Avenant d'une mission créée ici (DemandeService) : `zone_code`, `avant`/`apres`
+     * (dates et lieu, consignés avec les montants) et `demande_id` l'accompagnent.
      */
     public function amender(OrdreMission $ordre, array $data, User $user): OrdreMission
     {
@@ -251,7 +279,7 @@ class MissionService
 
             $calc = $this->calcul->calculerDetaille(
                 $ordre->categorie,
-                $ordre->zone_code,
+                $data['zone_code'] ?? $ordre->zone_code,
                 $lignes,
                 $exonere,
                 (int) $ordre->montant_transport,
@@ -268,6 +296,7 @@ class MissionService
             [$avance, $reliquat] = $this->calcul->repartir($calc['montant_total'], $ordre->avance_engagee);
 
             $ordre->update([
+                'zone_code' => $data['zone_code'] ?? $ordre->zone_code,
                 'type_prise_en_charge' => $calc['type_principal'] ?? $ordre->type_prise_en_charge,
                 'nb_jours' => $calc['nb_jours'],
                 'lignes_per_diem' => $calc['lignes'],
@@ -288,7 +317,15 @@ class MissionService
                 OrdreMission::solderSiRegle($ordre->id);
             }
 
-            OmAmendement::create([
+            $lieuEtDates = [];
+            foreach (['avant', 'apres'] as $etat) {
+                foreach ($data[$etat] ?? [] as $champ => $valeur) {
+                    $lieuEtDates["{$champ}_{$etat}"] = $valeur;
+                }
+            }
+
+            OmAmendement::create($lieuEtDates + [
+                'demande_id' => $data['demande_id'] ?? null,
                 'ordre_mission_id' => $ordre->id,
                 'nb_jours_avant' => $avant['nb_jours'],
                 'nb_jours_apres' => $calc['nb_jours'],
@@ -368,7 +405,7 @@ class MissionService
      * Garde d'éligibilité de l'amendement (périmètre v1) : on n'amende pas un
      * document en cours de signature ni un reliquat déjà établi/validé.
      */
-    private function exigerAmendementPossible(OrdreMission $ordre): void
+    public function exigerAmendementPossible(OrdreMission $ordre): void
     {
         // Trop-perçu déjà RECOUVRÉ (retenue sur salaire appliquée par la RH) :
         // la situation est soldée hors application. Ré-amender rouvrirait un

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\OmPreuve;
 use App\Models\OrdreMission;
+use App\Models\TypePriseEnCharge;
 use App\Support\CategorieIndice;
 use Illuminate\Support\Collection;
 
@@ -20,14 +21,11 @@ use Illuminate\Support\Collection;
  */
 class LignesEtatPaiement
 {
-    /** Libellés de la colonne MOTIF de l'état officiel. */
-    private const TYPES = [
+    /** Formulations de la colonne MOTIF de l'état officiel ; à défaut, le libellé de l'organisation. */
+    private const MOTIFS = [
         'UN_REPAS' => 'Mission à 1 repas',
         'DEUX_REPAS' => 'Mission à 2 repas',
         'JOURNEE_COMPLETE' => 'Mission complète',
-        'LOGE_NOURRI' => 'Logé + nourri',
-        'LOGE_SEUL' => 'Logé seul',
-        'NOURRI_SEUL' => 'Nourri seul',
     ];
 
     /**
@@ -131,7 +129,7 @@ class LignesEtatPaiement
     private static function detail(OrdreMission $om): array
     {
         $detail = collect($om->lignes_per_diem ?? [])->map(fn (array $l) => [
-            'motif' => self::TYPES[$l['type']] ?? $l['type'],
+            'motif' => self::motif($l['type']),
             'taux' => self::fmt((int) $l['taux']),
             'nb_jours' => (int) $l['nb_jours'],
             'partiel' => self::fmt((int) $l['montant']),
@@ -143,11 +141,16 @@ class LignesEtatPaiement
 
         // Per diem non détaillé : une seule sous-ligne, taux reconstitué.
         return [[
-            'motif' => self::TYPES[$om->type_prise_en_charge] ?? $om->type_prise_en_charge,
+            'motif' => self::motif($om->type_prise_en_charge),
             'taux' => self::fmt($om->nb_jours > 0 ? intdiv((int) $om->montant_total, $om->nb_jours) : 0),
             'nb_jours' => (int) $om->nb_jours,
             'partiel' => self::fmt((int) $om->montant_total),
         ]];
+    }
+
+    private static function motif(?string $type): string
+    {
+        return self::MOTIFS[$type] ?? TypePriseEnCharge::where('code', $type)->value('libelle') ?? (string) $type;
     }
 
     /** Colonne GRADE/INDICE de l'état : « ≥ 800 » / « 400-799 » / « < 400 ». */

@@ -57,14 +57,20 @@ class StoreAgentRequest extends FormRequest
             'telephone' => ['required', 'string', 'regex:'.config('benin.telephone.regex'), 'unique:agents,telephone'],
             'operateur' => 'required|in:MTN,MOOV',
             'actif' => 'sometimes|boolean',
+            'responsable_id' => 'nullable|integer|exists:agents,id',
         ];
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            // Au moins l'indice OU le salaire brut pour justifier/déterminer la catégorie.
-            if (! $this->filled('indice') && ! $this->filled('salaire_brut')) {
+            // Organisation à seuils : l'indice OU le salaire brut justifie la catégorie.
+            // Sans seuil, elle se choisit directement.
+            if (! CategorieIndice::parSeuils()) {
+                if (! $this->filled('categorie')) {
+                    $validator->errors()->add('categorie', 'Choisissez la catégorie.');
+                }
+            } elseif (! $this->filled('indice') && ! $this->filled('salaire_brut')) {
                 $validator->errors()->add('indice', "L'indice ou le salaire brut est requis pour déterminer la catégorie.");
             }
 

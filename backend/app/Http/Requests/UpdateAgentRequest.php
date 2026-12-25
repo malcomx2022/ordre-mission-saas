@@ -57,6 +57,7 @@ class UpdateAgentRequest extends FormRequest
             'telephone' => ['sometimes', 'string', 'regex:'.config('benin.telephone.regex'), Rule::unique('agents', 'telephone')->ignore($agentId)],
             'operateur' => 'sometimes|in:MTN,MOOV',
             'actif' => 'sometimes|boolean',
+            'responsable_id' => ['nullable', 'integer', 'exists:agents,id', Rule::notIn([$agentId])],
         ];
     }
 
@@ -82,6 +83,7 @@ class UpdateAgentRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'responsable_id.not_in' => 'Une personne ne peut pas être son propre responsable.',
             'telephone.regex' => 'Le téléphone doit comporter 10 chiffres et débuter par 01.',
         ];
     }

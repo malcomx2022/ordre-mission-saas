@@ -15,6 +15,8 @@ final class NotificationContenu
     public const TYPES = [
         'etat_attend_signature', 'etat_valide', 'etat_rejete',
         'om_valide', 'om_rejete', 'lot_confirme', 'trop_percu_cree',
+        'demande_a_approuver', 'demande_approuvee', 'demande_a_corriger', 'demande_refusee', 'ordre_emis',
+        'rapport_soumis', 'rapport_a_completer', 'rapport_valide',
     ];
 
     /** @param  array<string,mixed>  $data */
@@ -28,6 +30,14 @@ final class NotificationContenu
             'etat_valide' => "État de paiement {$data['numero']} validé — fichiers générables",
             'etat_rejete' => "État de paiement {$data['numero']} rejeté",
             'trop_percu_cree' => "Trop-perçu sur OM {$data['reference_om']} — régularisation à traiter",
+            'demande_a_approuver' => "Demande {$data['numero']} — votre décision est attendue",
+            'demande_approuvee' => "Demande {$data['numero']} approuvée",
+            'demande_a_corriger' => "Demande {$data['numero']} à corriger",
+            'demande_refusee' => "Demande {$data['numero']} refusée",
+            'ordre_emis' => "Ordre de mission disponible — {$data['destination']}",
+            'rapport_soumis' => "Rapport de mission à valider — {$data['mission']}",
+            'rapport_a_completer' => "Rapport de mission à compléter — {$data['mission']}",
+            'rapport_valide' => "Rapport de mission validé — {$data['mission']}",
             default => 'Notification',
         };
     }
@@ -43,6 +53,14 @@ final class NotificationContenu
             'etat_valide' => "L'état de paiement {$data['tranche']} {$data['numero']} de la mission « {$data['mission']} » ({$data['montant']} FCFA) a été validé par le Directeur Général : les fichiers de paiement de cette tranche peuvent être générés.",
             'etat_rejete' => "L'état de paiement {$data['tranche']} {$data['numero']} de la mission « {$data['mission']} » a été rejeté. Motif : {$data['motif']}",
             'trop_percu_cree' => "L'amendement de l'OM {$data['reference_om']} ({$data['beneficiaire']}) a produit un trop-perçu de {$data['montant']} FCFA. À récupérer par retenue sur salaire depuis l'écran Régularisations (le versement ne part pas en Mobile Money).",
+            'demande_a_approuver' => "La demande {$data['numero']} de {$data['demandeur']} (« {$data['mission']} », {$data['destination']}) attend votre décision : {$data['etape']}.",
+            'demande_approuvee' => "Votre demande {$data['numero']} (« {$data['mission']} », {$data['destination']}) est approuvée.",
+            'demande_a_corriger' => "Votre demande {$data['numero']} (« {$data['mission']} ») vous est renvoyée pour correction. Motif : {$data['motif']}",
+            'demande_refusee' => "Votre demande {$data['numero']} (« {$data['mission']} ») est refusée. Motif : {$data['motif']}",
+            'ordre_emis' => "Votre ordre de mission « {$data['mission']} » ({$data['destination']}, départ le {$data['depart']}) est à jour dans votre carnet.",
+            'rapport_soumis' => "{$data['auteur']} a rendu le rapport de la mission « {$data['mission']} ». Il attend une validation.",
+            'rapport_a_completer' => "Le rapport de la mission « {$data['mission']} » vous est renvoyé. À compléter : {$data['motif']}",
+            'rapport_valide' => "Le rapport de la mission « {$data['mission']} » est validé.",
             default => 'Notification du système Ordres de mission.',
         };
     }

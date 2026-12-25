@@ -37,6 +37,18 @@ const ROUTES_LIBRES = [
     'api/portail/acces',              // public : portail des preuves de mission (référence d'OM + matricule)
     'api/portail/ordre',              // public : jeton chiffré limité à l'OM de l'agent
     'api/portail/preuves',            // public : dépôt de l'agent, même jeton
+    'api/inscription/modeles',        // public : modèles proposés à l'inscription
+    'api/inscription',                // public : demande, réponse identique dans tous les cas
+    'api/inscription/lire',           // public : jeton chiffré reçu par e-mail
+    'api/inscription/confirmer',      // public : même jeton
+    'api/invitation/lire',            // public : jeton chiffré reçu par e-mail
+    'api/invitation/accepter',        // public : même jeton
+    'api/verifier/{organisation}/{code}', // public : validité d'un ordre, par son QR code
+    'api/referentiels',               // listes de choix des formulaires, sans donnée personnelle
+    'api/demandes',                   // filtré : les siennes, celles à décider, ou demandes.consulter
+    'api/demandes/{demande}',         // même règle, contrôlée par DemandeController::visible
+    'api/documents/{document}/pdf',   // bénéficiaire, demandeur ou droit de consultation
+    'api/livrables/{livrable}/fichier', // participant ou validateur
 ];
 
 /** URI => clés de permission exigées, pour toutes les routes de l'API. */

@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\OrdreMission;
+use App\Services\DocumentService;
 use App\Services\EtatPaiementService;
 use Illuminate\Support\Facades\DB;
 
@@ -20,10 +21,14 @@ use Illuminate\Support\Facades\DB;
  */
 class OrdreMissionObserver
 {
-    public function __construct(private readonly EtatPaiementService $service) {}
+    public function __construct(private readonly EtatPaiementService $service, private readonly DocumentService $documents) {}
 
     public function saved(OrdreMission $ordre): void
     {
+        // Un ordre rejeté ou annulé n'autorise plus rien : le QR code le dira aussitôt.
+        if ($ordre->wasChanged('statut') && in_array($ordre->statut, ['REJETE', 'ANNULE'], true)) {
+            $this->documents->revoquer($ordre, (string) ($ordre->commentaire_rejet ?: 'Ordre de mission annulé'));
+        }
         $this->resynchroniser($ordre);
     }
 

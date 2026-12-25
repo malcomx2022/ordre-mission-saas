@@ -2,109 +2,63 @@
 
 namespace App\Support;
 
+use App\Models\Categorie;
+use App\Support\Organisations\Contexte;
+use Illuminate\Support\Facades\Cache;
+
 /**
- * Source de vérité des catégories d'indice.
+ * Source de vérité des catégories de bénéficiaires.
  *
- * La catégorie est reprise telle quelle du système externe ; à défaut elle se déduit de
- * l'indice de l'agent (prioritaire) ou, en secours, de son salaire brut.
- * Les seuils vivaient jusqu'ici dupliqués dans le modèle Agent, les règles de
- * validation, le miroir frontend et le générateur de l'état officiel : ils
- * n'existent plus qu'ici côté serveur (le miroir TS reste `utils/benin.ts`).
+ * Elles appartiennent à l'organisation (table `categories`). La catégorie est reprise telle
+ * quelle du système externe ; à défaut elle se déduit de l'indice de l'agent (prioritaire)
+ * ou de son salaire brut, si l'organisation a fixé des seuils (modèle « administration
+ * béninoise »). Sans seuil, elle se choisit sur la fiche.
  *
- * Nommage : le code porte le seuil qu'il désigne (INDICE_SUP_800…), de sorte
- * qu'un export, un log ou une requête SQL se lisent sans table de concordance.
- * L'ancien vocabulaire ORDRE_1/2/3 n'est plus produit ; il reste seulement
- * ACCEPTÉ en entrée (cf. normaliser()) pour les fichiers d'import et les
- * filtres déjà en circulation.
+ * Le vocabulaire ORDRE_1/2/3 n'est plus produit ; il reste ACCEPTÉ en entrée (cf.
+ * normaliser()) pour les fichiers d'import et les filtres déjà en circulation.
  */
 class CategorieIndice
 {
-    // ── Codes ──
+    /** Codes du modèle « administration béninoise ». */
     public const SUP_800 = 'INDICE_SUP_800';
 
     public const DE_400_A_799 = 'INDICE_400_799';
 
     public const INF_400 = 'INDICE_INF_400';
 
-    /** @var list<string> Ordre d'affichage : de la catégorie la plus élevée à la plus basse. */
-    public const CODES = [
-        self::SUP_800,
-        self::DE_400_A_799,
-        self::INF_400,
-    ];
-
-    /** Libellé complet — écrans de gestion et documents PDF. */
-    public const LIBELLES = [
-        self::SUP_800 => 'Indice ≥ 800',
-        self::DE_400_A_799 => 'Indice 400-799',
-        self::INF_400 => 'Indice < 400',
-    ];
-
-    /**
-     * Forme courte de la colonne « Grade/Indice » de l'état de paiement officiel.
-     * Elle est figée : les états déjà signés portent ces chaînes dans leur
-     * instantané `lignes` et doivent rester imprimables à l'identique.
-     */
-    public const PLAGES = [
-        self::SUP_800 => '≥ 800',
-        self::DE_400_A_799 => '400-799',
-        self::INF_400 => '< 400',
-    ];
-
-    /**
-     * Vocabulaire hérité (avant le passage à l'indice nominatif), accepté en
-     * entrée mais jamais réémis.
-     */
+    /** Vocabulaire hérité, accepté en entrée mais jamais réémis. */
     public const ANCIENS_CODES = [
         'ORDRE_1' => self::SUP_800,
         'ORDRE_2' => self::DE_400_A_799,
         'ORDRE_3' => self::INF_400,
     ];
 
-    // ── Seuils officiels ──
-    public const SEUIL_INDICE_SUP = 800;
-
-    public const SEUIL_INDICE_MEDIAN = 400;
-
-    public const SEUIL_SALAIRE_SUP = 372000;
-
-    public const SEUIL_SALAIRE_MEDIAN = 186000;
-
     /**
-     * Catégorie déduite de l'indice (prioritaire) ou, à défaut, du salaire brut.
-     *
-     * Concordance officielle :
-     *   INDICE_SUP_800 : indice ≥ 800   | salaire brut ≥ 372 000
-     *   INDICE_400_799 : indice 400-799 | salaire brut 186 000-372 000
-     *   INDICE_INF_400 : indice < 400   | salaire brut < 186 000
+     * Catégorie déduite de l'indice (prioritaire) ou, à défaut, du salaire brut : la plus
+     * haute dont le seuil est atteint. Null si l'organisation n'a pas de seuil.
      */
     public static function determiner(?int $indice, ?int $salaireBrut): ?string
     {
-        if ($indice !== null) {
-            return match (true) {
-                $indice >= self::SEUIL_INDICE_SUP => self::SUP_800,
-                $indice >= self::SEUIL_INDICE_MEDIAN => self::DE_400_A_799,
-                default => self::INF_400,
-            };
-        }
-
-        if ($salaireBrut !== null) {
-            return match (true) {
-                $salaireBrut >= self::SEUIL_SALAIRE_SUP => self::SUP_800,
-                $salaireBrut >= self::SEUIL_SALAIRE_MEDIAN => self::DE_400_A_799,
-                default => self::INF_400,
-            };
+        foreach (['indice_min' => $indice, 'salaire_min' => $salaireBrut] as $seuil => $valeur) {
+            if ($valeur !== null) {
+                return collect(self::toutes())
+                    ->filter(fn (array $c) => $c['actif'] && $c[$seuil] !== null && $valeur >= $c[$seuil])
+                    ->sortByDesc($seuil)->first()['code'] ?? null;
+            }
         }
 
         return null;
     }
 
+    /** L'organisation déduit-elle la catégorie de l'indice ou du salaire ? */
+    public static function parSeuils(): bool
+    {
+        return collect(self::toutes())->contains(fn (array $c) => $c['actif'] && ($c['indice_min'] !== null || $c['salaire_min'] !== null));
+    }
+
     /**
-     * Ramène une valeur d'entrée au vocabulaire courant.
-     *
-     * Rend le code tel quel s'il est déjà valide, sa traduction s'il s'agit
-     * d'un ancien code ORDRE_*, et null s'il est inconnu — à charge de
-     * l'appelant de laisser alors la validation produire son message d'erreur.
+     * Ramène une valeur d'entrée au vocabulaire de l'organisation ; null si elle est
+     * inconnue, à charge de la validation de produire son message.
      */
     public static function normaliser(?string $code): ?string
     {
@@ -113,39 +67,52 @@ class CategorieIndice
         }
 
         $code = strtoupper(trim($code));
+        $code = self::ANCIENS_CODES[$code] ?? $code;
 
-        if (in_array($code, self::CODES, true)) {
-            return $code;
-        }
-
-        return self::ANCIENS_CODES[$code] ?? null;
+        return isset(self::toutes()[$code]) ? $code : null;
     }
 
     /** Libellé complet d'un code, ou le code brut s'il est inconnu (données héritées). */
     public static function libelle(?string $code): string
     {
-        return self::LIBELLES[$code] ?? (string) $code;
+        return self::toutes()[$code]['libelle'] ?? (string) $code;
     }
 
     /**
-     * Plage d'indice imprimée sur l'état officiel ; à défaut de code connu, on
-     * retombe sur l'indice réel de l'agent, puis sur un tiret cadratin.
+     * Forme courte de la colonne « Grade/Indice » de l'état de paiement ; à défaut de code
+     * connu, l'indice réel de l'agent, puis un tiret cadratin.
      */
     public static function plage(?string $code, ?int $indice = null): string
     {
-        return self::PLAGES[$code]
-            ?? ($indice !== null ? (string) $indice : '—');
+        $c = self::toutes()[$code] ?? null;
+
+        return $c !== null
+            ? ($c['libelle_court'] ?: $c['libelle'])
+            : ($indice !== null ? (string) $indice : '—');
     }
 
-    /** Valeurs acceptées par la validation : vocabulaire courant + héritage. */
-    public static function valeursAcceptees(): array
-    {
-        return [...self::CODES, ...array_keys(self::ANCIENS_CODES)];
-    }
-
-    /** Fragment de règle Laravel, p. ex. « in:INDICE_SUP_800,… ». */
+    /** Fragment de règle Laravel : catégorie active de l'organisation (ou ancien code). */
     public static function regleIn(): string
     {
-        return 'in:'.implode(',', self::valeursAcceptees());
+        $codes = array_keys(array_filter(self::toutes(), fn (array $c) => $c['actif']));
+
+        return 'in:'.implode(',', [...$codes, ...array_keys(array_intersect(self::ANCIENS_CODES, $codes))]);
+    }
+
+    /** À appeler après toute écriture dans `categories`. */
+    public static function oublier(): void
+    {
+        Cache::forget(Contexte::cle('referentiels.categories'));
+    }
+
+    /** @return array<string,array{code:string,libelle:string,libelle_court:?string,indice_min:?int,salaire_min:?int,actif:bool}> */
+    private static function toutes(): array
+    {
+        if (Contexte::id() === null) {
+            return [];
+        }
+
+        return Cache::remember(Contexte::cle('referentiels.categories'), 60, fn () => Categorie::orderBy('rang')
+            ->get(['code', 'libelle', 'libelle_court', 'indice_min', 'salaire_min', 'actif'])->keyBy('code')->toArray());
     }
 }

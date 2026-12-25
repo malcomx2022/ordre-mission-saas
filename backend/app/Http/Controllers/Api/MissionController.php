@@ -147,7 +147,7 @@ class MissionController extends Controller
         // On charge l'état de paiement de la mission : c'est LUI qui porte le
         // circuit de validation (contrôle → visa DAF → validation DG). La fiche
         // OM n'affiche donc pas d'action de circuit, elle renvoie vers l'état.
-        $ordre->load(['agent', 'mission.etatPaiement', 'versements', 'amendements']);
+        $ordre->load(['agent', 'mission.etatPaiement', 'mission.demandes', 'versements', 'amendements', 'documents']);
 
         return $this->success(new OrdreMissionResource($ordre));
     }
@@ -172,6 +172,8 @@ class MissionController extends Controller
      */
     public function amender(AmenderOrdreMissionRequest $request, OrdreMission $ordre): JsonResponse
     {
+        abort_if($ordre->mission?->estInterne(), 422, 'Cet ordre a été émis par la plateforme : demandez un avenant depuis la mission.');
+
         $ordre = $this->missionService->amender($ordre, $request->validated(), $request->user());
 
         return $this->success(

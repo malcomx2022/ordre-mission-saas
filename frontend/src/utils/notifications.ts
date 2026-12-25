@@ -21,4 +21,12 @@ export const NOTIFICATIONS_CIRCUIT: NotificationCircuit[] = [
   { id: 5, name: 'OM rejeté (circuit par OM)', subject: 'OM {reference_om} rejeté', type: 'om_rejete', destinataires: 'om.retranscrire' },
   { id: 6, name: 'Lot confirmé', subject: 'Lot {tranche} {operateur} confirmé', type: 'lot_confirme', destinataires: 'om.retranscrire ou utilisateurs.gerer' },
   { id: 7, name: 'Trop-perçu créé', subject: 'Trop-perçu sur OM {reference_om} — régularisation à traiter', type: 'trop_percu_cree', destinataires: 'paiements.confirmer' },
+  { id: 8, name: 'Demande à approuver', subject: 'Demande {numero} — votre décision est attendue', type: 'demande_a_approuver', destinataires: 'approbateurs de l’étape en cours et leurs délégataires' },
+  { id: 9, name: 'Demande approuvée', subject: 'Demande {numero} approuvée', type: 'demande_approuvee', destinataires: 'demandeur' },
+  { id: 10, name: 'Demande à corriger', subject: 'Demande {numero} à corriger', type: 'demande_a_corriger', destinataires: 'demandeur' },
+  { id: 11, name: 'Demande refusée', subject: 'Demande {numero} refusée', type: 'demande_refusee', destinataires: 'demandeur' },
+  { id: 12, name: 'Ordre disponible', subject: 'Ordre de mission disponible — {destination}', type: 'ordre_emis', destinataires: 'missionnaires qui ont un compte' },
+  { id: 13, name: 'Rapport à valider', subject: 'Rapport de mission à valider — {mission}', type: 'rapport_soumis', destinataires: 'comptes_rendus.valider, hors participants' },
+  { id: 14, name: 'Rapport à compléter', subject: 'Rapport de mission à compléter — {mission}', type: 'rapport_a_completer', destinataires: 'participants' },
+  { id: 15, name: 'Rapport validé', subject: 'Rapport de mission validé — {mission}', type: 'rapport_valide', destinataires: 'participants' },
 ]

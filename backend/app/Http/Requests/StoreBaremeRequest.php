@@ -26,8 +26,8 @@ class StoreBaremeRequest extends FormRequest
     {
         return [
             'categorie' => 'required|'.CategorieIndice::regleIn(),
-            'zone_code' => 'required|in:INTERIEUR,EXT_ZONE_I,EXT_ZONE_II,EXT_ZONE_III',
-            'type_prise_en_charge' => 'required|in:UN_REPAS,DEUX_REPAS,JOURNEE_COMPLETE,LOGE_NOURRI,LOGE_SEUL,NOURRI_SEUL',
+            'zone_code' => 'required|exists:zones_geographiques,code,actif,true',
+            'type_prise_en_charge' => 'required|exists:types_prise_en_charge,code,actif,true',
             'taux_journalier' => 'required|integer|min:0',
         ];
     }

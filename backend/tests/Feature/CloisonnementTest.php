@@ -4,16 +4,29 @@ use App\Console\Commands\VerifierPlateforme;
 use App\Models\Agent;
 use App\Models\AuditLog;
 use App\Models\Bareme;
+use App\Models\CentreCout;
+use App\Models\Circuit;
+use App\Models\Delegation;
+use App\Models\Demande;
 use App\Models\EtatPaiement;
+use App\Models\Invitation;
 use App\Models\LotPaiement;
 use App\Models\Mission;
+use App\Models\ModeleOm;
 use App\Models\Notification;
 use App\Models\OmAmendement;
 use App\Models\OmPreuve;
 use App\Models\OrdreMission;
 use App\Models\Organisation;
+use App\Models\Projet;
+use App\Models\Rapport;
+use App\Models\Site;
 use App\Models\User;
+use App\Models\Vehicule;
 use App\Models\Versement;
+use App\Services\DocumentService;
+use App\Services\ModeleOmService;
+use App\Support\Compteur;
 use App\Support\Organisations\Contexte;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +35,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use Tests\TestCase;
 
 /*
  * Critère de sortie du socle multi-organisation : le super administrateur d'une
@@ -36,6 +50,8 @@ const OBJETS = [
     'agent' => 'agent', 'audit' => 'audit', 'bareme' => 'bareme', 'etat' => 'etat', 'lot' => 'lot',
     'mission' => 'mission', 'notification' => 'notification', 'ordre' => 'ordre', 'preuve' => 'preuve',
     'user' => 'user', 'versement' => 'versement',
+    'demande' => 'demande', 'document' => 'document', 'livrable' => 'livrable', 'rapport' => 'rapport',
+    'modele' => 'modele', 'delegation' => 'delegation', 'invitation' => 'invitation',
 ];
 
 /** Lectures sans identifiant : la réponse ne contient rien de B. Valeur : requête. */
@@ -49,11 +65,14 @@ const LECTURES = [
     'paiements/statuts' => '', 'preuves' => '?per_page=100', 'taux' => '',
     'rapports/agents' => '', 'rapports/imputations' => '', 'rapports/mensuel' => '?mois=2026-06', 'rapports/operateurs' => '',
     'rapports/trop-percus' => '', 'rapports/zones' => '',
+    'referentiels' => '', 'demandes' => '?vue=toutes', 'demandes/agents' => '', 'circuit' => '', 'delegations' => '',
+    'modeles-om' => '', 'carnet' => '', 'comptes-rendus' => '', 'admin/invitations' => '',
 ];
 
 /** Lectures où B voit bien ses propres données : prouve que l'absence chez A n'est pas un vide général. */
 const TEMOINS = [
     'admin/users', 'agents', 'agents/recherche', 'audit', 'missions', 'ordres', 'paiements/historique',
+    'referentiels', 'demandes', 'demandes/agents', 'circuit', 'modeles-om', 'carnet', 'comptes-rendus', 'admin/invitations',
     'preuves', 'rapports/agents', 'rapports/imputations', 'admin/settings', 'admin/parametres/application',
 ];
 
@@ -70,6 +89,13 @@ const TRAITEES_AILLEURS = [
     // Suivi de tâche et fichiers (« fichiers et suivis de tâche »).
     'GET paiements/lots/job/{trackingId}', 'GET rapports/export/job/{trackingId}', 'GET rapports/export',
     'GET rapports/export/download', 'POST rapports/export-async',
+    // Référentiels, demande, circuit et modèles (« refuse les identifiants de B dans une demande »).
+    'GET referentiels/{liste}', 'POST referentiels/{liste}', 'PUT referentiels/{liste}/{entree}', 'DELETE referentiels/{liste}/{entree}',
+    'POST demandes', 'POST demandes/chevauchements', 'PUT circuit', 'DELETE circuit', 'POST circuit/publier', 'POST circuit/simuler',
+    'POST delegations', 'POST modeles-om', 'POST modeles-om/apercu', 'POST admin/invitations',
+    // Liens publics (InscriptionTest) et vérification d'un QR code (« limite la vérification »).
+    'GET inscription/modeles', 'POST inscription', 'POST inscription/lire', 'POST inscription/confirmer', 'POST invitation/lire', 'POST invitation/accepter',
+    'GET verifier/{organisation}/{code}',
     // Portail public (« portail »).
     'POST portail/acces', 'GET portail/ordre', 'POST portail/preuves',
     // Session du seul compte connecté (AuthTest, DoubleAuthentificationTest).
@@ -81,6 +107,9 @@ const TABLES = [
     'agents', 'zones_geographiques', 'baremes', 'missions', 'ordre_missions', 'lots_paiement', 'versements',
     'etats_paiement', 'om_amendements', 'om_preuves', 'roles', 'role_permissions', 'user_permissions',
     'notifications', 'users', 'audit_logs',
+    'categories', 'types_prise_en_charge', 'centres_couts', 'projets', 'sites', 'vehicules', 'invitations', 'circuits', 'circuit_etapes',
+    'delegations', 'modeles_om', 'modele_om_versions', 'demandes', 'demande_participants', 'etapes', 'approbations', 'documents_emis',
+    'rapports', 'livrables', 'compteurs',
 ];
 
 /** @return array<int,array{0:string,1:string}> [méthode, uri sans api/] */
@@ -116,8 +145,17 @@ beforeEach(function () {
     $this->orgB = Contexte::plateforme(fn () => Organisation::create(['code' => 'org-b', 'nom' => 'SECRETB Organisation'])->refresh());
 
     $this->b = Contexte::pour($this->orgB->id, function () {
-        $user = User::factory()->superAdmin()->create(['name' => 'SECRETB Compte', 'email' => 'secretb@demo.test']);
+        TestCase::equiper();
         $agent = Agent::factory()->mtn()->create(['nom' => 'SECRETB', 'matricule' => 'SECRETB-1']);
+        $user = User::factory()->superAdmin()->create(['name' => 'SECRETB Compte', 'email' => 'secretb@demo.test', 'agent_id' => $agent->id]);
+        $projet = Projet::create(['code' => 'SECRETB', 'libelle' => 'SECRETB projet']);
+        foreach ([CentreCout::class, Site::class, Vehicule::class] as $liste) {
+            $liste::create(['code' => 'SECRETB', 'libelle' => 'SECRETB']);
+        }
+        ModeleOm::sole()->update(['nom' => 'SECRETB modèle']);
+        Circuit::sole()->etapes()->update(['libelle' => 'SECRETB étape']);
+        Compteur::suivant('SECRETB');
+
         $mission = Mission::factory()->create(['objet' => 'SECRETB mission', 'imputation_budgetaire' => 'SECRETB-IMP']);
         $ordre = OrdreMission::factory()->create([
             'mission_id' => $mission->id, 'agent_id' => $agent->id, 'reference_om' => 'SECRETB-OM', 'statut' => 'VALIDE',
@@ -126,11 +164,25 @@ beforeEach(function () {
             'mission_id' => $mission->id, 'tranche' => 'AVANCE', 'operateur' => 'MTN', 'sequence' => 1, 'statut' => 'GENERE',
             'nom_fichier' => 'paiements/SECRETB.txt', 'nb_lignes' => 1, 'montant_total' => 94500, 'genere_le' => now(), 'genere_par' => $user->id,
         ]);
+        $demande = Demande::create([
+            'numero' => 'SECRETB-DEM', 'statut' => 'SOUMISE', 'tour' => 1, 'demandeur_id' => $user->id, 'demandeur_nom' => 'SECRETB', 'mission_id' => $mission->id, 'objet' => 'SECRETB',
+            'destination' => 'SECRETB', 'zone_code' => 'INTERIEUR', 'date_depart' => '2026-06-01', 'date_retour' => '2026-06-03',
+        ]);
+        $demande->participants()->create(['agent_id' => $agent->id, 'type_prise_en_charge' => 'JOURNEE_COMPLETE']);
+        $demande->etapes()->create(['rang' => 1, 'lieu' => 'SECRETB', 'date_arrivee' => '2026-06-01', 'date_depart' => '2026-06-03']);
+        $demande->approbations()->create(['tour' => 1, 'rang' => 1, 'libelle' => 'SECRETB', 'approbateur' => 'ROLE', 'role' => 'DG']);
+        $document = app(DocumentService::class)->emettre($ordre, $demande, app(ModeleOmService::class)->applicable(null));
+        Storage::disk('local')->put('livrables/SECRETB.pdf', 'SECRETB');
         Storage::disk('local')->put('paiements/SECRETB.txt', 'SECRETB');
         Storage::disk('local')->put('rapports/SECRETB.xlsx', 'SECRETB');
         reglages(['smtpHost' => 'SECRETB.exemple.org', 'appName' => 'SECRETB application']);
 
         return [
+            'demande' => $demande, 'document' => $document, 'modele' => ModeleOm::sole(), 'projet' => $projet,
+            'livrable' => $mission->livrables()->create(['intitule' => 'SECRETB', 'chemin' => 'livrables/SECRETB.pdf', 'nom_original' => 'SECRETB.pdf', 'mime' => 'application/pdf']),
+            'rapport' => Rapport::create(['mission_id' => $mission->id, 'auteur_nom' => 'SECRETB', 'statut' => 'SOUMIS', 'soumis_le' => now()]),
+            'delegation' => Delegation::create(['delegant_id' => $user->id, 'delegataire_id' => User::factory()->dg()->create()->id, 'du' => today(), 'au' => today(), 'motif' => 'SECRETB']),
+            'invitation' => Invitation::create(['email' => 'secretb-invite@demo.test', 'role' => 'LECTEUR', 'secret' => 'SECRETB', 'invitee_par_nom' => 'SECRETB', 'expire_le' => now()->addDay()]),
             'user' => $user, 'agent' => $agent, 'mission' => $mission, 'ordre' => $ordre, 'lot' => $lot,
             'versement' => Versement::factory()->confirme()->create(['ordre_mission_id' => $ordre->id, 'lot_id' => $lot->id, 'date_paiement' => '2026-06-10']),
             'etat' => EtatPaiement::create(['mission_id' => $mission->id, 'tranche' => 'AVANCE', 'numero' => 'SECRETB-ET', 'statut' => 'BROUILLON', 'nb_beneficiaires' => 1, 'montant_total' => 135000, 'montant_avance' => 94500, 'montant_reliquat' => 40500, 'lignes' => []]),
@@ -235,6 +287,40 @@ it('refuse les identifiants d’une autre organisation dans le corps', function 
     ])->assertCreated();
     expect(Agent::where('matricule', 'INJ-1')->sole()->organisation_id)->toBe($this->organisation->id)
         ->and(empreinteDeB($this->orgB))->toEqual($avant);
+});
+
+it('refuse les identifiants d’une autre organisation dans une demande, un circuit ou une délégation', function () {
+    $avant = empreinteDeB($this->orgB);
+    $agent = Agent::factory()->create();
+    $demande = fn (array $x) => $x + [
+        'objet' => 'X', 'destination' => 'X', 'zone_code' => 'INTERIEUR', 'date_depart' => '2026-06-01', 'date_retour' => '2026-06-02', 'etapes' => [],
+        'participants' => [['agent_id' => $agent->id, 'type_prise_en_charge' => 'JOURNEE_COMPLETE']],
+    ];
+    $this->actingAs($this->a);
+
+    $this->postJson('/api/demandes', $demande(['projet_id' => $this->b['projet']->id]))->assertStatus(422)->assertJsonValidationErrors('projet_id');
+    $this->postJson('/api/demandes', $demande(['modele_om_id' => $this->b['modele']->id]))->assertStatus(422)->assertJsonValidationErrors('modele_om_id');
+    $this->postJson('/api/demandes', $demande(['participants' => [['agent_id' => $this->b['agent']->id, 'type_prise_en_charge' => 'JOURNEE_COMPLETE']]]))->assertStatus(422)->assertJsonValidationErrors('participants.0.agent_id');
+    $this->putJson('/api/circuit', ['etapes' => [['libelle' => 'X', 'approbateur' => 'UTILISATEUR', 'utilisateur_id' => $this->b['user']->id]]])->assertStatus(422);
+    $this->putJson('/api/circuit', ['etapes' => [['libelle' => 'X', 'approbateur' => 'ROLE', 'role' => 'DG', 'projets' => [$this->b['projet']->id]]]])->assertStatus(422);
+    $this->postJson('/api/delegations', ['delegataire_id' => $this->b['user']->id, 'du' => today()->toDateString(), 'au' => today()->toDateString(), 'motif' => 'Congé'])->assertStatus(422);
+    $this->postJson('/api/admin/invitations', ['email' => 'z@demo.test', 'role' => 'LECTEUR', 'agent_id' => $this->b['agent']->id])->assertStatus(422);
+    $this->getJson('/api/referentiels/projets')->assertOk()->assertDontSee('SECRETB');
+    $this->putJson('/api/referentiels/projets/'.$this->b['projet']->id, ['libelle' => 'PIRATE'])->assertNotFound();
+    $this->deleteJson('/api/referentiels/projets/'.$this->b['projet']->id)->assertNotFound();
+    // Le même code reste libre ici, et les dates de B n'alertent personne.
+    $this->postJson('/api/referentiels/projets', ['code' => 'SECRETB', 'libelle' => 'Le mien'])->assertCreated();
+    $this->postJson('/api/demandes/chevauchements', ['agents' => [$this->b['agent']->id], 'date_depart' => '2026-01-01', 'date_retour' => '2026-12-31'])->assertOk()->assertJsonPath('data', []);
+
+    expect(empreinteDeB($this->orgB))->toEqual($avant);
+});
+
+it('limite la vérification d’un QR code à l’organisation de son adresse', function () {
+    $code = $this->b['document']->code;
+
+    $this->getJson("/api/verifier/org-test/{$code}")->assertNotFound();
+    $this->getJson("/api/verifier/inconnue/{$code}")->assertNotFound();
+    $this->getJson("/api/verifier/org-b/{$code}")->assertOk()->assertJsonPath('data.reference', 'SECRETB-OM');
 });
 
 it('laisse deux organisations employer les mêmes codes', function () {

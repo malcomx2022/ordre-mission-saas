@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Bareme;
 use App\Models\OrdreMission;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -14,10 +15,6 @@ use Illuminate\Validation\Validator;
  */
 class AmenderOrdreMissionRequest extends FormRequest
 {
-    private const TYPES_INTERIEUR = ['UN_REPAS', 'DEUX_REPAS', 'JOURNEE_COMPLETE'];
-
-    private const TYPES_EXTERIEUR = ['JOURNEE_COMPLETE', 'LOGE_NOURRI', 'LOGE_SEUL', 'NOURRI_SEUL'];
-
     public function authorize(): bool
     {
         return true;
@@ -39,7 +36,7 @@ class AmenderOrdreMissionRequest extends FormRequest
             'nb_jours' => 'nullable|required_without:lignes|integer|min:1',
             // Répartition détaillée (état).
             'lignes' => 'nullable|array',
-            'lignes.*.type' => 'required_with:lignes|in:UN_REPAS,DEUX_REPAS,JOURNEE_COMPLETE,LOGE_NOURRI,LOGE_SEUL,NOURRI_SEUL',
+            'lignes.*.type' => 'required_with:lignes|exists:types_prise_en_charge,code,actif,true',
             'lignes.*.nb_jours' => 'required_with:lignes|integer|min:0',
         ];
     }
@@ -52,7 +49,7 @@ class AmenderOrdreMissionRequest extends FormRequest
                 return;
             }
 
-            $typesAutorises = $ordre->zone_code === 'INTERIEUR' ? self::TYPES_INTERIEUR : self::TYPES_EXTERIEUR;
+            $typesAutorises = Bareme::typesAutorises($ordre->zone_code);
 
             foreach ((array) $this->input('lignes', []) as $j => $ligne) {
                 $t = $ligne['type'] ?? null;

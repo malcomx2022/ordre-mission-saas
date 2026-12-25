@@ -2,6 +2,9 @@
 
 use App\Models\Agent;
 use App\Support\CategorieIndice;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class); // catégories du modèle « administration béninoise »
 
 it('déduit la catégorie depuis l’indice', function (int $indice, string $cat) {
     expect(Agent::determinerCategorie($indice, null))->toBe($cat);

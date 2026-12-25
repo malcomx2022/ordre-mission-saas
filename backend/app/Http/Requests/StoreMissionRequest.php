@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Bareme;
 use App\Support\CategorieIndice;
 use App\Support\ZoneResolver;
 use Illuminate\Foundation\Http\FormRequest;
@@ -9,11 +10,6 @@ use Illuminate\Validation\Validator;
 
 class StoreMissionRequest extends FormRequest
 {
-    /** Types de prise en charge autorisés selon la portée de la zone. */
-    private const TYPES_INTERIEUR = ['UN_REPAS', 'DEUX_REPAS', 'JOURNEE_COMPLETE'];
-
-    private const TYPES_EXTERIEUR = ['JOURNEE_COMPLETE', 'LOGE_NOURRI', 'LOGE_SEUL', 'NOURRI_SEUL'];
-
     public function authorize(): bool
     {
         return true;
@@ -54,7 +50,7 @@ class StoreMissionRequest extends FormRequest
         return [
             'objet' => 'required|string|max:255',
             'destination' => 'required|string|max:255',
-            'zone_code' => 'nullable|in:INTERIEUR,EXT_ZONE_I,EXT_ZONE_II,EXT_ZONE_III',
+            'zone_code' => 'nullable|exists:zones_geographiques,code,actif,true',
             'date_depart' => 'required|date',
             'date_retour' => 'required|date|after_or_equal:date_depart',
             'imputation_budgetaire' => 'nullable|string|max:255',
@@ -70,12 +66,12 @@ class StoreMissionRequest extends FormRequest
             'ordres.*.categorie' => 'nullable|'.CategorieIndice::regleIn(),
             // Requis uniquement en mode simple : en répartition détaillée, ce sont
             // les `lignes` qui portent les types (le type est alors déduit).
-            'ordres.*.type_prise_en_charge' => 'nullable|required_without:ordres.*.lignes|in:UN_REPAS,DEUX_REPAS,JOURNEE_COMPLETE,LOGE_NOURRI,LOGE_SEUL,NOURRI_SEUL',
+            'ordres.*.type_prise_en_charge' => 'nullable|required_without:ordres.*.lignes|exists:types_prise_en_charge,code,actif,true',
             'ordres.*.nb_jours' => 'nullable|integer|min:1',
             // Répartition détaillée des jours par type (état). Optionnelle :
             // si absente, per diem = type_prise_en_charge × nb_jours.
             'ordres.*.lignes' => 'nullable|array',
-            'ordres.*.lignes.*.type' => 'required_with:ordres.*.lignes|in:UN_REPAS,DEUX_REPAS,JOURNEE_COMPLETE,LOGE_NOURRI,LOGE_SEUL,NOURRI_SEUL',
+            'ordres.*.lignes.*.type' => 'required_with:ordres.*.lignes|exists:types_prise_en_charge,code,actif,true',
             'ordres.*.lignes.*.nb_jours' => 'required_with:ordres.*.lignes|integer|min:0',
             // Montant de transport (colonne TRANSPORT), ajouté au total.
             'ordres.*.montant_transport' => 'nullable|integer|min:0',
@@ -101,7 +97,7 @@ class StoreMissionRequest extends FormRequest
             }
 
             // Cohérence type de prise en charge ↔ portée de la zone.
-            $typesAutorises = $zone === 'INTERIEUR' ? self::TYPES_INTERIEUR : self::TYPES_EXTERIEUR;
+            $typesAutorises = Bareme::typesAutorises($zone);
 
             foreach ((array) $this->input('ordres', []) as $i => $ordre) {
                 $type = $ordre['type_prise_en_charge'] ?? null;

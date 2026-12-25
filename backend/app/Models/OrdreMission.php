@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Un ordre de mission = 1 enregistrement = 1 bénéficiaire (mono-bénéficiaire),
@@ -162,6 +163,17 @@ class OrdreMission extends Model
     public function scopeJustifies(Builder $query): Builder
     {
         return $query->whereHas('preuves', fn (Builder $p) => $p->where('statut', OmPreuve::ACCEPTEE));
+    }
+
+    /** Versions émises de l'ordre (une seule est valide). */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(DocumentEmis::class)->orderByDesc('version');
+    }
+
+    public function documentValide(): HasOne
+    {
+        return $this->hasOne(DocumentEmis::class)->where('statut', 'VALIDE');
     }
 
     /** Journal des amendements (rallonge / réduction des jours facturés). */

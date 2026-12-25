@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\EtatPaiement;
 use App\Models\OrdreMission;
+use App\Models\TypePriseEnCharge;
 use App\Models\User;
 use App\Models\Versement;
+use App\Models\ZoneGeographique;
 use App\Support\CategorieIndice;
 use App\Support\MontantEnLettres;
 use App\Support\Parametres;
@@ -19,22 +21,6 @@ use Illuminate\Validation\ValidationException;
 
 class PdfGenerator
 {
-    private const ZONES = [
-        'INTERIEUR' => 'Intérieur (Bénin)',
-        'EXT_ZONE_I' => 'Extérieur — Zone I',
-        'EXT_ZONE_II' => 'Extérieur — Zone II',
-        'EXT_ZONE_III' => 'Extérieur — Zone III',
-    ];
-
-    private const TYPES = [
-        'UN_REPAS' => 'Un repas',
-        'DEUX_REPAS' => 'Deux repas',
-        'JOURNEE_COMPLETE' => 'Journée complète',
-        'LOGE_NOURRI' => 'Logé + nourri',
-        'LOGE_SEUL' => 'Logé seul',
-        'NOURRI_SEUL' => 'Nourri seul',
-    ];
-
     /** Libellés officiels des intervenants du circuit (blocs de signature). */
     private const LIBELLE_CONTROLE = 'Le Contrôleur — vérification';
 
@@ -88,9 +74,10 @@ class PdfGenerator
 
         $fmt = fn (int $n) => number_format($n, 0, ',', ' ');
 
+        $types = TypePriseEnCharge::pluck('libelle', 'code');
         // Détail des lignes de per diem (état) : type × taux × nb_jours = montant.
         $lignes = array_map(fn (array $l) => [
-            'type' => self::TYPES[$l['type']] ?? $l['type'],
+            'type' => $types[$l['type']] ?? $l['type'],
             'taux' => $fmt((int) $l['taux']),
             'nb_jours' => (int) $l['nb_jours'],
             'montant' => $fmt((int) $l['montant']),
@@ -119,8 +106,8 @@ class PdfGenerator
             'grade' => $agent->grade,
             'objet' => $mission?->objet,
             'destination' => $mission?->destination,
-            'zone' => self::ZONES[$ordre->zone_code] ?? $ordre->zone_code,
-            'type_prise_en_charge' => self::TYPES[$ordre->type_prise_en_charge] ?? $ordre->type_prise_en_charge,
+            'zone' => ZoneGeographique::libellePour($ordre->zone_code),
+            'type_prise_en_charge' => $types[$ordre->type_prise_en_charge] ?? $ordre->type_prise_en_charge,
             'date_depart' => $mission?->date_depart?->format('d/m/Y'),
             'date_retour' => $mission?->date_retour?->format('d/m/Y'),
             'nb_jours' => $ordre->nb_jours,

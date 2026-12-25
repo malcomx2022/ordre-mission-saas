@@ -31,6 +31,11 @@ class OmAmendement extends Model
         'amende_par',
         'amende_par_nom',
         'amende_le',
+        'demande_id',
+        'date_depart_avant', 'date_depart_apres',
+        'date_retour_avant', 'date_retour_apres',
+        'destination_avant', 'destination_apres',
+        'zone_code_avant', 'zone_code_apres',
     ];
 
     protected function casts(): array
@@ -43,6 +48,10 @@ class OmAmendement extends Model
             'montant_total_apres' => 'integer',
             'delta_montant' => 'integer',
             'amende_le' => 'datetime',
+            'date_depart_avant' => 'date',
+            'date_depart_apres' => 'date',
+            'date_retour_avant' => 'date',
+            'date_retour_apres' => 'date',
         ];
     }
 

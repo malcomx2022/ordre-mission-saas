@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\User;
+use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -71,6 +72,16 @@ class UserFactory extends Factory
     public function controleur(): static
     {
         return $this->role(User::ROLE_CONTROLEUR);
+    }
+
+    public function responsable(): static
+    {
+        return $this->role(Permissions::RESPONSABLE);
+    }
+
+    public function missionnaire(): static
+    {
+        return $this->role(Permissions::MISSIONNAIRE);
     }
 
     public function lecteur(): static

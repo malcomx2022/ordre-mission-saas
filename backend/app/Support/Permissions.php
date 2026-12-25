@@ -27,6 +27,12 @@ class Permissions
 
     public const LECTEUR = 'LECTEUR';
 
+    /** Demande ses missions, tient son carnet et rend son rapport ; ne voit que ses dossiers. */
+    public const MISSIONNAIRE = 'MISSIONNAIRE';
+
+    /** Encadre : approuve les demandes et valide les rapports de mission. */
+    public const RESPONSABLE = 'RESPONSABLE';
+
     /**
      * Exploitant de la plateforme : crée et suspend les organisations, tient les
      * sauvegardes. Hors PROFILS : aucune organisation ne peut l'attribuer, et il ne
@@ -43,6 +49,8 @@ class Permissions
         self::DG,
         self::CONTROLEUR,
         self::LECTEUR,
+        self::RESPONSABLE,
+        self::MISSIONNAIRE,
     ];
 
     public const LIBELLES = [
@@ -54,6 +62,8 @@ class Permissions
         self::DG => 'Directeur Général',
         self::CONTROLEUR => 'Contrôleur',
         self::LECTEUR => 'Lecteur',
+        self::RESPONSABLE => 'Responsable',
+        self::MISSIONNAIRE => 'Missionnaire',
         self::EXPLOITANT => 'Exploitant de la plateforme',
     ];
 
@@ -115,6 +125,29 @@ class Permissions
     /** Édition de la matrice rôle → permissions (RBAC flexible) : SUPER_ADMIN uniquement. */
     public const ROLES_GERER = 'roles.gerer';
 
+    // ── Mission de bout en bout ──
+
+    /** Demander une mission ou un avenant. Chacun voit ses propres demandes sans autre droit. */
+    public const DEMANDES_CREER = 'demandes.creer';
+
+    /** Voir toutes les demandes de l'organisation. */
+    public const DEMANDES_CONSULTER = 'demandes.consulter';
+
+    /** Pouvoir être désigné par le circuit : autorise le DÉPLACEMENT, jamais le paiement. */
+    public const DEMANDES_APPROUVER = 'demandes.approuver';
+
+    /** Son carnet de mission : itinéraire, ordre, rapport et livrables. Aucun montant. */
+    public const CARNET_CONSULTER = 'carnet.consulter';
+
+    /** Valider le TRAVAIL rendu : rapports de mission et livrables. */
+    public const COMPTES_RENDUS_VALIDER = 'comptes_rendus.valider';
+
+    public const REFERENTIELS_GERER = 'referentiels.gerer';
+
+    public const CIRCUITS_GERER = 'circuits.gerer';
+
+    public const MODELES_GERER = 'modeles.gerer';
+
     /** Toutes les clés de permission existantes. */
     /** Réservée à l'EXPLOITANT. Hors TOUTES : même un SUPER_ADMIN d'organisation ne l'a pas. */
     public const PLATEFORME_GERER = 'plateforme.gerer';
@@ -133,6 +166,9 @@ class Permissions
         self::SUPERADMINS_GERER,
         self::PARAMETRES_GERER,
         self::ROLES_GERER,
+        self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER,
+        self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
+        self::REFERENTIELS_GERER, self::CIRCUITS_GERER, self::MODELES_GERER,
     ];
 
     /**
@@ -153,6 +189,8 @@ class Permissions
             self::RAPPORTS_CONSULTER,
             self::AUDIT_CONSULTER,
             self::UTILISATEURS_GERER,
+            self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::CARNET_CONSULTER,
+            self::REFERENTIELS_GERER, self::CIRCUITS_GERER, self::MODELES_GERER,
         ],
         self::GESTIONNAIRE_OM => [
             self::DASHBOARD_CONSULTER,
@@ -161,6 +199,7 @@ class Permissions
             self::PAIEMENTS_CONSULTER,
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
+            self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::CARNET_CONSULTER, self::REFERENTIELS_GERER,
         ],
         self::AGENT_FINANCIER => [
             self::DASHBOARD_CONSULTER,
@@ -170,6 +209,7 @@ class Permissions
             self::PAIEMENTS_PREUVES,
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
+            self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::CARNET_CONSULTER,
         ],
         self::DAF => [
             self::DASHBOARD_CONSULTER,
@@ -179,6 +219,7 @@ class Permissions
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
             self::AUDIT_CONSULTER,
+            self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER, self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
         ],
         self::DG => [
             self::DASHBOARD_CONSULTER,
@@ -188,6 +229,7 @@ class Permissions
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
             self::AUDIT_CONSULTER,
+            self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER, self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
         ],
         self::CONTROLEUR => [
             self::DASHBOARD_CONSULTER,
@@ -197,11 +239,21 @@ class Permissions
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
             self::AUDIT_CONSULTER,
+            self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER, self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
         ],
         self::LECTEUR => [
             self::DASHBOARD_CONSULTER,
             self::OM_CONSULTER,
             self::RAPPORTS_CONSULTER,
+            self::DEMANDES_CONSULTER,
+        ],
+        self::RESPONSABLE => [
+            self::PERSONNEL_CONSULTER,
+            self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER,
+            self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
+        ],
+        self::MISSIONNAIRE => [
+            self::DEMANDES_CREER, self::CARNET_CONSULTER,
         ],
     ];
 

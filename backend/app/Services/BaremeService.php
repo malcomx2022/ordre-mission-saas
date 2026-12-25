@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Bareme;
 use App\Models\OrdreMission;
+use App\Models\ZoneGeographique;
 use App\Support\CategorieIndice;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -85,14 +86,10 @@ class BaremeService
         });
     }
 
-    /** Zone jumelle partageant les mêmes taux (règle métier) : EXT_ZONE_II ↔ EXT_ZONE_III. */
+    /** Zone jumelle partageant les mêmes taux (EXT_ZONE_II ↔ EXT_ZONE_III dans le modèle administration). */
     private function zoneJumelle(string $zone): ?string
     {
-        return match ($zone) {
-            'EXT_ZONE_II' => 'EXT_ZONE_III',
-            'EXT_ZONE_III' => 'EXT_ZONE_II',
-            default => null,
-        };
+        return ZoneGeographique::where('code', $zone)->value('jumelle');
     }
 
     /**

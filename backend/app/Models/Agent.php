@@ -27,6 +27,7 @@ class Agent extends Model
         'telephone',
         'operateur',
         'actif',
+        'responsable_id',
     ];
 
     protected function casts(): array
@@ -41,6 +42,12 @@ class Agent extends Model
     public function ordresMission()
     {
         return $this->hasMany(OrdreMission::class);
+    }
+
+    /** Responsable hiérarchique (étape « responsable » du circuit d'approbation). */
+    public function responsable()
+    {
+        return $this->belongsTo(self::class, 'responsable_id');
     }
 
     public function getNomCompletAttribute(): string

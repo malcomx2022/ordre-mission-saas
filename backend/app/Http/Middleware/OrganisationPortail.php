@@ -20,7 +20,8 @@ class OrganisationPortail
     public function handle(Request $request, Closure $next): Response
     {
         $jeton = JetonPortail::lire($request);
-        $code = $request->input('organisation');
+        // Saisi (portail des preuves) ou porté par l'adresse (vérification d'un QR code).
+        $code = $request->route('organisation') ?? $request->input('organisation');
 
         $organisation = Contexte::plateforme(fn () => match (true) {
             $jeton !== null => Organisation::where('actif', true)->find($jeton['organisation']),

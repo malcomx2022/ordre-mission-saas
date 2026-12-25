@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Organisations\AppartientOrganisation;
+use App\Support\ZoneResolver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -12,11 +13,6 @@ class Bareme extends Model
     use HasFactory;
 
     protected $table = 'baremes';
-
-    /** Types de prise en charge autorisés selon la portée de la zone. */
-    public const TYPES_INTERIEUR = ['UN_REPAS', 'DEUX_REPAS', 'JOURNEE_COMPLETE'];
-
-    public const TYPES_EXTERIEUR = ['JOURNEE_COMPLETE', 'LOGE_NOURRI', 'LOGE_SEUL', 'NOURRI_SEUL'];
 
     protected $fillable = [
         'categorie',
@@ -47,7 +43,9 @@ class Bareme extends Model
     /** Types de prise en charge autorisés pour une zone donnée. */
     public static function typesAutorises(string $zoneCode): array
     {
-        return $zoneCode === 'INTERIEUR' ? self::TYPES_INTERIEUR : self::TYPES_EXTERIEUR;
+        return TypePriseEnCharge::where('actif', true)
+            ->whereIn('portee', ['TOUTES', ZoneResolver::portee($zoneCode)])
+            ->orderBy('rang')->pluck('code')->all();
     }
 
     /** Le type de prise en charge est-il compatible avec la portée de la zone ? */

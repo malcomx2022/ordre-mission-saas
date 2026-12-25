@@ -7,6 +7,7 @@ use App\Models\OmPreuve;
 use App\Models\OrdreMission;
 use App\Models\User;
 use App\Models\Versement;
+use App\Support\FichierControle;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -64,7 +65,7 @@ class PreuveService
 
         // Le contenu réel est vérifié AVANT toute écriture : un fichier refusé
         // n'interrompt pas un dépôt à moitié écrit sur le disque.
-        $controles = array_map(fn (UploadedFile $f) => $this->controlerFichier($f), $fichiers);
+        $controles = array_map(fn (UploadedFile $f) => FichierControle::verifier($f), $fichiers);
 
         $ecrits = [];
 
@@ -84,7 +85,7 @@ class PreuveService
                         'depot' => $depot ?? 'EN-COURS',
                         'source' => $source,
                         'statut' => OmPreuve::SOUMISE,
-                        'nom_original' => Str::limit($this->nomPropre($fichier->getClientOriginalName()), 250, ''),
+                        'nom_original' => Str::limit(FichierControle::nomPropre($fichier->getClientOriginalName(), 'preuve'), 250, ''),
                         'chemin' => $chemin,
                         'mime' => $mime,
                         'taille' => (int) $fichier->getSize(),
@@ -442,35 +443,6 @@ class PreuveService
             ->exists();
     }
 
-    /**
-     * Vérifie le type d'après le CONTENU du fichier (pas l'extension annoncée).
-     *
-     * @return array{0:string, 1:string} [mime, extension]
-     */
-    private function controlerFichier(UploadedFile $fichier): array
-    {
-        $chemin = $fichier->getRealPath();
-        $nom = $fichier->getClientOriginalName();
-
-        if ($chemin === false || ! is_readable($chemin)) {
-            throw ValidationException::withMessages(['fichiers' => ["Le fichier « {$nom} » n'a pas pu être lu."]]);
-        }
-
-        $entete = (string) file_get_contents($chemin, false, null, 0, 5);
-        if ($entete === '%PDF-') {
-            return ['application/pdf', 'pdf'];
-        }
-
-        $image = @getimagesize($chemin);
-        if ($image !== false && in_array($image[2] ?? null, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)) {
-            return $image[2] === IMAGETYPE_PNG ? ['image/png', 'png'] : ['image/jpeg', 'jpg'];
-        }
-
-        throw ValidationException::withMessages([
-            'fichiers' => ["Le fichier « {$nom} » n'est ni un PDF ni une photo (JPG, PNG)."],
-        ]);
-    }
-
     /** « pdm-2026-342552145483 » → « PDM-2026-342552145483 » ; vide → null. */
     private function normaliserReference(?string $reference): ?string
     {
@@ -484,15 +456,6 @@ class PreuveService
         $valeur = trim((string) $valeur);
 
         return $valeur === '' ? null : Str::limit($valeur, 250, '');
-    }
-
-    /** Nom d'origine affichable : sans chemin ni caractères de contrôle. */
-    private function nomPropre(string $nom): string
-    {
-        $nom = basename(str_replace('\\', '/', $nom));
-        $nom = preg_replace('/[\x00-\x1F\x7F]/u', '', $nom) ?? '';
-
-        return $nom === '' ? 'preuve' : $nom;
     }
 
     /** Le brouillon de l'état des reliquats suit les décisions sur les preuves. */

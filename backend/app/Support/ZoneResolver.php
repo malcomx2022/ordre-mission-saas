@@ -2,12 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\ZoneGeographique;
 use Illuminate\Support\Str;
 
-/**
- * Déduction du code de zone du barème à partir d'une destination libre.
- * S'appuie sur la table de correspondance config('benin.zones').
- */
+/** Déduction de la zone du barème à partir d'une destination libre, d'après les lieux de chaque zone. */
 class ZoneResolver
 {
     /** Déduit le code de zone, ou null si la destination est inconnue. */
@@ -19,12 +17,11 @@ class ZoneResolver
 
         $cible = self::normaliser($destination);
 
-        foreach (config('benin.zones', []) as $code => $destinations) {
-            foreach ($destinations as $candidat) {
-                $candidat = self::normaliser($candidat);
+        foreach (ZoneGeographique::where('actif', true)->orderBy('rang')->get() as $zone) {
+            foreach ($zone->mots_cles ?? [] as $lieu) {
                 // Correspondance exacte ou destination contenant le libellé de référence.
-                if ($cible === $candidat || str_contains($cible, $candidat)) {
-                    return $code;
+                if (str_contains($cible, self::normaliser($lieu))) {
+                    return $zone->code;
                 }
             }
         }
@@ -32,10 +29,10 @@ class ZoneResolver
         return null;
     }
 
-    /** Portée (INTERIEUR / EXTERIEUR) déduite d'un code de zone. */
+    /** Portée (INTERIEUR / EXTERIEUR) d'une zone de l'organisation. */
     public static function portee(string $zoneCode): string
     {
-        return $zoneCode === 'INTERIEUR' ? 'INTERIEUR' : 'EXTERIEUR';
+        return ZoneGeographique::where('code', $zoneCode)->value('portee') ?? 'EXTERIEUR';
     }
 
     private static function normaliser(string $valeur): string

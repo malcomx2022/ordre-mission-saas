@@ -29,6 +29,12 @@ class Mission extends Model
         'imputation_budgetaire',
         'prise_en_charge_tiers',
         'observations',
+        'origine',
+        'projet_id',
+        'centre_cout_id',
+        'vehicule_id',
+        'annulee_le',
+        'motif_annulation',
     ];
 
     protected function casts(): array
@@ -37,12 +43,56 @@ class Mission extends Model
             'date_depart' => 'date',
             'date_retour' => 'date',
             'prise_en_charge_tiers' => 'boolean',
+            'annulee_le' => 'datetime',
         ];
     }
 
     public function ordresMission(): HasMany
     {
         return $this->hasMany(OrdreMission::class);
+    }
+
+    /** Créée dans la plateforme (demande approuvée), ou reprise d'un système externe. */
+    public function estInterne(): bool
+    {
+        return $this->origine === 'INTERNE';
+    }
+
+    /** Demande d'origine et avenants. */
+    public function demandes(): HasMany
+    {
+        return $this->hasMany(Demande::class)->orderBy('id');
+    }
+
+    /** Itinéraire en vigueur. */
+    public function etapes(): HasMany
+    {
+        return $this->hasMany(Etape::class)->orderBy('rang');
+    }
+
+    public function livrables(): HasMany
+    {
+        return $this->hasMany(Livrable::class)->orderBy('id');
+    }
+
+    public function rapport(): HasOne
+    {
+        return $this->hasOne(Rapport::class);
+    }
+
+    public function projet(): BelongsTo
+    {
+        return $this->belongsTo(Projet::class);
+    }
+
+    public function centreCout(): BelongsTo
+    {
+        return $this->belongsTo(CentreCout::class);
+    }
+
+    public function vehicule(): BelongsTo
+    {
+        return $this->belongsTo(Vehicule::class);
     }
 
     /** États de paiement de la mission (un par tranche : avances, reliquats). */

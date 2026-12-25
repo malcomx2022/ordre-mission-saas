@@ -12,6 +12,9 @@ return [
     // Tentatives de connexion par minute (par IP, et par e-mail × IP).
     'tentatives_connexion' => (int) env('TENTATIVES_CONNEXION', 5),
 
+    // Une organisation peut-elle s'inscrire seule ? Sinon, seul l'exploitant en crée.
+    'inscription_ouverte' => (bool) env('INSCRIPTION_OUVERTE', true),
+
     // Double authentification exigée des profils sensibles (cf. App\Support\Mfa).
     'mfa_obligatoire' => (bool) env('MFA_OBLIGATOIRE', true),
 

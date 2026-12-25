@@ -3,10 +3,6 @@
 namespace App\Support;
 
 use App\Models\User;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +20,7 @@ final class Mfa
 {
     /** Permissions qui engagent l'organisation ou donnent la main sur les comptes. */
     public const SENSIBLES = [
+        Permissions::DEMANDES_APPROUVER, Permissions::CIRCUITS_GERER,
         Permissions::OM_VISER,
         Permissions::OM_APPROUVER,
         Permissions::PAIEMENTS_GENERER,
@@ -51,9 +48,8 @@ final class Mfa
         $user->forceFill(['mfa_secret' => $secret, 'mfa_dernier_pas' => null])->saveQuietly();
 
         $url = (new Google2FA)->getQRCodeUrl(Parametres::nomApplication(), $user->email, $secret);
-        $svg = (new Writer(new ImageRenderer(new RendererStyle(220, 1), new SvgImageBackEnd)))->writeString($url);
 
-        return ['secret' => $secret, 'qr' => 'data:image/svg+xml;base64,'.base64_encode($svg)];
+        return ['secret' => $secret, 'qr' => CodeQr::dataUri($url)];
     }
 
     /**

@@ -13,8 +13,9 @@ info:
     n'accède à aucune donnée métier (**403**). Organisation suspendue : **403**
     (`code: ORGANISATION_SUSPENDUE`).
 
-    **Périmètre** : l'API ne crée pas les OM (système externe les émet, on les retranscrit) et
-    ne réalise aucun paiement (fichiers déposés à la main sur les plateformes des
+    **Périmètre** : un ordre de mission est soit retranscrit d'un système externe
+    (`POST /missions`), soit issu d'une demande approuvée (`/demandes`). Approuver un
+    déplacement n'autorise aucun paiement, et l'API ne réalise aucun paiement (fichiers déposés à la main sur les plateformes des
     opérateurs, puis confirmés manuellement). Aucune API système externe, aucune API opérateur.
 
     **Authentification** : `POST /auth/login` pose un cookie `HttpOnly` ; les écritures
@@ -68,6 +69,16 @@ tags:
     description: Réservé à l'exploitant (organisations et sauvegardes)
   - name: Notifications
     description: Notifications in-app de l'utilisateur connecté
+  - name: Inscription
+    description: PUBLIC — ouverture d'une organisation et acceptation d'une invitation, par liens reçus par e-mail
+  - name: Référentiels
+    description: Listes propres à l'organisation (catégories, zones, prises en charge, projets…)
+  - name: Demandes
+    description: Demandes de mission et avenants, circuit d'approbation, délégations
+  - name: Modèles et documents
+    description: Modèles d'ordre versionnés, documents émis, vérification publique
+  - name: Carnet
+    description: Missions du compte connecté, rapport et livrables — sans aucun montant
   - name: Agents
     description: Référentiel des bénéficiaires (téléphone et opérateur font foi)
   - name: Missions
@@ -222,17 +233,17 @@ components:
     Categorie:
       type: string
       description: |
-        Catégorie d'indice reprise du système externe. Les anciens codes `ORDRE_1/2/3` sont
-        acceptés en entrée (filtres, import) et traduits ; ils ne sont plus produits.
-      enum: [INDICE_SUP_800, INDICE_400_799, INDICE_INF_400]
+        Code d'une catégorie de l'organisation (`GET /referentiels`). Les anciens codes
+        `ORDRE_1/2/3` sont acceptés en entrée (filtres, import) et traduits.
+      example: INDICE_SUP_800
     Zone:
       type: string
-      description: "`EXT_ZONE_II` et `EXT_ZONE_III` ont des taux identiques."
-      enum: [INTERIEUR, EXT_ZONE_I, EXT_ZONE_II, EXT_ZONE_III]
+      description: Code d'une zone de l'organisation (`GET /referentiels`).
+      example: INTERIEUR
     TypePriseEnCharge:
       type: string
-      description: Repas ⇒ `INTERIEUR` ; hébergement (`LOGE_*`, `NOURRI_SEUL`) ⇒ extérieur.
-      enum: [UN_REPAS, DEUX_REPAS, JOURNEE_COMPLETE, LOGE_NOURRI, LOGE_SEUL, NOURRI_SEUL]
+      description: Code d'un type de prise en charge applicable à la zone (`GET /referentiels`).
+      example: JOURNEE_COMPLETE
     Operateur:
       type: string
       enum: [MTN, MOOV]
@@ -285,6 +296,240 @@ components:
         - superadmins.gerer
         - parametres.gerer
         - roles.gerer
+        - demandes.creer
+        - demandes.consulter
+        - demandes.approuver
+        - carnet.consulter
+        - comptes_rendus.valider
+        - referentiels.gerer
+        - circuits.gerer
+        - modeles.gerer
+
+    # ── Demandes, circuit et carnet ──
+    Option:
+      type: object
+      properties: { code: { type: string }, libelle: { type: string } }
+    EntreeReferentiel:
+      type: object
+      description: Champs communs ; chaque liste y ajoute les siens (seuils d'indice, zones, bailleur, adresse…).
+      additionalProperties: true
+      properties:
+        id: { type: integer }
+        code: { type: string, maxLength: 40, description: Non modifiable après création. }
+        libelle: { type: string, maxLength: 150 }
+        actif: { type: boolean }
+        ordre: { type: integer }
+    ParticipantDemande:
+      type: object
+      required: [agent_id, type_prise_en_charge]
+      properties:
+        agent_id: { type: integer }
+        role: { type: string, enum: [PARTICIPANT, CAV] }
+        type_prise_en_charge: { $ref: '#/components/schemas/TypePriseEnCharge' }
+        nb_jours: { type: integer, minimum: 1, nullable: true, description: Durée de la mission si absent. }
+        montant_transport: { type: integer, minimum: 0 }
+        nom: { type: string, readOnly: true }
+        matricule: { type: string, readOnly: true }
+        montant_estime: { type: integer, nullable: true, readOnly: true }
+    EtapeMission:
+      type: object
+      required: [lieu, date_arrivee, date_depart]
+      properties:
+        lieu: { type: string, maxLength: 200 }
+        site_id: { type: integer, nullable: true }
+        date_arrivee: { type: string, format: date }
+        date_depart: { type: string, format: date }
+        activites: { type: string, nullable: true }
+        contact_nom: { type: string, nullable: true }
+        contact_telephone: { type: string, nullable: true }
+    DemandeInput:
+      type: object
+      required: [objet, destination, zone_code, date_depart, date_retour, participants, etapes]
+      properties:
+        objet: { type: string, maxLength: 255 }
+        contexte: { type: string, nullable: true }
+        destination: { type: string, maxLength: 255 }
+        zone_code: { $ref: '#/components/schemas/Zone' }
+        date_depart: { type: string, format: date }
+        date_retour: { type: string, format: date }
+        projet_id: { type: integer, nullable: true }
+        centre_cout_id: { type: integer, nullable: true }
+        vehicule_id: { type: integer, nullable: true }
+        modele_om_id: { type: integer, nullable: true, description: Modèle par défaut si absent. }
+        moyen_transport: { type: string, nullable: true }
+        prise_en_charge_tiers: { type: boolean }
+        autres_frais: { type: integer, minimum: 0 }
+        motif: { type: string, nullable: true, description: Obligatoire à l'envoi d'un avenant. }
+        participants: { type: array, items: { $ref: '#/components/schemas/ParticipantDemande' } }
+        etapes: { type: array, items: { $ref: '#/components/schemas/EtapeMission' } }
+        livrables:
+          type: array
+          items: { type: object, properties: { intitule: { type: string }, echeance: { type: string, format: date, nullable: true } } }
+    Demande:
+      allOf:
+        - $ref: '#/components/schemas/DemandeInput'
+        - type: object
+          properties:
+            id: { type: integer }
+            numero: { type: string, example: DEM-2026-0001 }
+            type: { type: string, enum: [INITIALE, AVENANT] }
+            statut: { type: string, enum: [BROUILLON, SOUMISE, A_CORRIGER, APPROUVEE, REFUSEE, ANNULEE] }
+            demandeur_nom: { type: string }
+            est_demandeur: { type: boolean }
+            modifiable: { type: boolean }
+            mission_id: { type: integer, nullable: true }
+            montant_estime: { type: integer }
+            soumise_le: { type: string, format: date-time, nullable: true }
+            decidee_le: { type: string, format: date-time, nullable: true }
+            etape_courante: { type: string, nullable: true }
+            approbations: { type: array, items: { $ref: '#/components/schemas/Approbation' } }
+            a_decider: { type: boolean, description: Le compte connecté peut décider l'étape en cours. }
+            approbateurs: { type: array, items: { type: string } }
+            chevauchements: { type: array, items: { $ref: '#/components/schemas/Chevauchement' } }
+            mission: { type: object, nullable: true, description: Ordres émis et leurs documents. }
+    Approbation:
+      type: object
+      properties:
+        id: { type: integer }
+        tour: { type: integer }
+        rang: { type: integer }
+        libelle: { type: string }
+        statut: { type: string, enum: [EN_ATTENTE, APPROUVEE, REFUSEE, CORRECTION, SANS_OBJET] }
+        par: { type: string, nullable: true }
+        fonction: { type: string, nullable: true }
+        pour: { type: string, nullable: true, description: "Délégant, si la décision a été rendue par délégation." }
+        commentaire: { type: string, nullable: true }
+        le: { type: string, format: date-time, nullable: true }
+    Chevauchement:
+      type: object
+      description: Alerte non bloquante. Référence et destination masquées sans droit de consultation.
+      additionalProperties: true
+      properties:
+        agent_id: { type: integer }
+        reference: { type: string, nullable: true }
+        destination: { type: string, nullable: true }
+        jours_communs: { type: integer }
+    EtapeCircuit:
+      type: object
+      required: [libelle, approbateur]
+      properties:
+        rang: { type: integer, readOnly: true }
+        libelle: { type: string, maxLength: 120 }
+        approbateur: { type: string, enum: [RESPONSABLE, ROLE, UTILISATEUR] }
+        role: { type: string, nullable: true }
+        utilisateur_id: { type: integer, nullable: true }
+        montant_min: { type: integer, nullable: true, description: Étape requise à partir de ce montant. }
+        zones: { type: array, nullable: true, items: { type: string } }
+        projets: { type: array, nullable: true, items: { type: integer } }
+        sur_projet: { type: boolean, description: Étape requise si la demande porte un projet. }
+    Circuit:
+      type: object
+      properties:
+        version: { type: integer }
+        statut: { type: string, enum: [BROUILLON, PUBLIE, ARCHIVE] }
+        publie_le: { type: string, format: date-time, nullable: true }
+        publie_par: { type: string, nullable: true }
+        anomalies: { type: array, items: { type: string }, description: Empêchent la publication. }
+        etapes: { type: array, items: { $ref: '#/components/schemas/EtapeCircuit' } }
+    Delegation:
+      type: object
+      properties:
+        id: { type: integer }
+        de: { type: string }
+        a: { type: string }
+        du: { type: string, format: date }
+        au: { type: string, format: date }
+        motif: { type: string }
+        donnee: { type: boolean, description: Vrai si le compte connecté est le délégant. }
+        etat: { type: string, enum: [A_VENIR, EN_COURS, TERMINEE, REVOQUEE] }
+    ContenuModele:
+      type: object
+      required: [titre, numerotation, blocs, champs_obligatoires]
+      properties:
+        titre: { type: string, maxLength: 120 }
+        numerotation: { type: string, example: 'OM/{SIGLE}/{ANNEE}/{NUMERO}' }
+        blocs: { type: array, items: { type: string } }
+        champs_obligatoires: { type: array, items: { type: string } }
+        mentions: { type: string, nullable: true }
+    ModeleOm:
+      type: object
+      properties:
+        id: { type: integer }
+        nom: { type: string }
+        par_defaut: { type: boolean }
+        actif: { type: boolean }
+        publiee: { type: object, nullable: true, description: "Version en vigueur (version, contenu, publie_le, publie_par)." }
+        brouillon: { type: object, nullable: true }
+    Verification:
+      type: object
+      description: Tout ce que révèle un QR code. Ni nom, ni destination, ni montant.
+      properties:
+        organisation: { type: string }
+        reference: { type: string }
+        version: { type: integer }
+        etat: { type: string, enum: [VALIDE, TERMINE, REMPLACE, REVOQUE, NON_CONFORME] }
+        du: { type: string }
+        au: { type: string }
+        emis_le: { type: string }
+        retire_le: { type: string, nullable: true }
+    CarnetMission:
+      type: object
+      description: Une mission du compte connecté. Aucun montant — ces réponses sont gardées sur le téléphone.
+      properties:
+        id: { type: integer }
+        objet: { type: string }
+        destination: { type: string }
+        date_depart: { type: string, format: date }
+        date_retour: { type: string, format: date }
+        reference: { type: string }
+        role: { type: string }
+        annulee: { type: boolean }
+        motif_annulation: { type: string, nullable: true }
+        participants: { type: array, items: { type: object } }
+        moyen_transport: { type: string, nullable: true }
+        vehicule: { type: string, nullable: true }
+        projet: { type: string, nullable: true }
+        ordre: { type: object, nullable: true, description: 'Document en vigueur : document_id, version, visas, verification (adresse), qr (image).' }
+        etapes: { type: array, items: { $ref: '#/components/schemas/EtapeMission' } }
+        livrables: { type: array, items: { $ref: '#/components/schemas/Livrable' } }
+        rapport: { allOf: [{ $ref: '#/components/schemas/Rapport' }], nullable: true }
+        rapport_ouvert: { type: boolean }
+    Livrable:
+      type: object
+      properties:
+        id: { type: integer }
+        intitule: { type: string }
+        echeance: { type: string, format: date, nullable: true }
+        statut: { type: string, enum: [ATTENDU, REMIS] }
+        fichier: { type: string, nullable: true }
+        depose_par: { type: string, nullable: true }
+        depose_le: { type: string, format: date-time, nullable: true }
+    Rapport:
+      type: object
+      properties:
+        statut: { type: string, enum: [BROUILLON, SOUMIS, A_COMPLETER, VALIDE] }
+        auteur: { type: string, nullable: true }
+        depart_reel: { type: string, format: date, nullable: true }
+        retour_reel: { type: string, format: date, nullable: true }
+        activites: { type: string, nullable: true }
+        resultats: { type: string, nullable: true }
+        difficultes: { type: string, nullable: true }
+        recommandations: { type: string, nullable: true }
+        soumis_le: { type: string, format: date-time, nullable: true }
+        decide_par: { type: string, nullable: true }
+        decide_le: { type: string, format: date-time, nullable: true }
+        commentaire: { type: string, nullable: true }
+    Invitation:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        role: { type: string }
+        role_libelle: { type: string }
+        invitee_par: { type: string, nullable: true }
+        expire_le: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        etat: { type: string, enum: [EN_ATTENTE, ACCEPTEE, REVOQUEE, EXPIREE] }
 
     # ── Enveloppes ──
     Message:
@@ -384,6 +629,8 @@ components:
         telephone: { type: string, description: "National, 10 chiffres, débute par 01.", example: "0167000455" }
         operateur: { $ref: '#/components/schemas/Operateur' }
         actif: { type: boolean }
+        responsable_id: { type: integer, nullable: true, description: Responsable hiérarchique (approbateur de ses missions). }
+        responsable_nom: { type: string, nullable: true, description: Chargé avec la fiche. }
         ordres_mission:
           type: array
           description: Chargé sur la fiche détail.
@@ -405,6 +652,7 @@ components:
         telephone: { type: string, description: "Unique ; cohérent avec l'opérateur." }
         operateur: { $ref: '#/components/schemas/Operateur' }
         actif: { type: boolean }
+        responsable_id: { type: integer, nullable: true }
 
     Mission:
       type: object
@@ -418,6 +666,9 @@ components:
         imputation_budgetaire: { type: string, nullable: true }
         prise_en_charge_tiers: { type: boolean, description: "Vrai ⇒ exonération (aucun frais, aucun versement)." }
         observations: { type: string, nullable: true }
+        origine: { type: string, enum: [EXTERNE, INTERNE], description: "INTERNE : issue d'une demande approuvée ; ne se modifie que par avenant." }
+        annulee_le: { type: string, format: date-time, nullable: true }
+        demande_id: { type: integer, nullable: true, description: Chargé sur la fiche détail d'un OM. }
         ordres_mission:
           type: array
           items: { $ref: '#/components/schemas/OrdreMission' }
@@ -508,6 +759,16 @@ components:
           type: array
           description: Chargé sur la fiche détail, du plus récent au plus ancien.
           items: { $ref: '#/components/schemas/OmAmendement' }
+        documents:
+          type: array
+          description: Versions émises par la plateforme, chargées sur la fiche détail.
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              version: { type: integer }
+              statut: { type: string, enum: [VALIDE, REMPLACE, REVOQUE] }
+              emis_le: { type: string, format: date-time }
         verification: { $ref: '#/components/schemas/Signature' }
         visa_daf: { $ref: '#/components/schemas/Signature' }
         validation_dg: { $ref: '#/components/schemas/Signature' }
@@ -3599,3 +3860,776 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ResultatCommande' }
+
+  # ── Lot 1 : de la demande au rapport ──
+  /inscription/modeles:
+    get:
+      tags: [Inscription]
+      summary: "Modèles d'organisation proposés, et ouverture des inscriptions"
+      security: []
+      responses:
+        '200':
+          description: "Modèles d'organisation proposés, et ouverture des inscriptions"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, properties: { ouverte: { type: boolean }, modeles: { type: array, items: { type: object } } } }, message: { type: string } } }
+  /inscription:
+    post:
+      tags: [Inscription]
+      summary: "Demander l'ouverture d'une organisation (réponse identique si l'adresse est déjà connue)"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { organisation: { type: string }, sigle: { type: string }, modele: { type: string }, nom: { type: string }, email: { type: string } } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /inscription/lire:
+    post:
+      tags: [Inscription]
+      summary: "Contenu du lien reçu"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { jeton: { type: string } } }
+      responses:
+        '200':
+          description: "Contenu du lien reçu"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /inscription/confirmer:
+    post:
+      tags: [Inscription]
+      summary: "Créer l'organisation et son premier compte"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { jeton: { type: string }, password: { type: string }, password_confirmation: { type: string } } }
+      responses:
+        '201':
+          description: "Créer l'organisation et son premier compte"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /invitation/lire:
+    post:
+      tags: [Inscription]
+      summary: "Contenu d'une invitation"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { jeton: { type: string } } }
+      responses:
+        '200':
+          description: "Contenu d'une invitation"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /invitation/accepter:
+    post:
+      tags: [Inscription]
+      summary: "Créer son compte à partir d'une invitation"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { jeton: { type: string }, nom: { type: string }, password: { type: string }, password_confirmation: { type: string } } }
+      responses:
+        '201':
+          description: "Créer son compte à partir d'une invitation"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /verifier/{organisation}/{code}:
+    parameters:
+      - { name: organisation, in: path, required: true, schema: { type: string } }
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Modèles et documents]
+      summary: "Vérifier un ordre de mission par son QR code"
+      security: []
+      responses:
+        '200':
+          description: "Vérifier un ordre de mission par son QR code"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Verification' }, message: { type: string } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /referentiels:
+    get:
+      tags: [Référentiels]
+      summary: "Toutes les listes actives, pour les formulaires"
+      responses:
+        '200':
+          description: "Toutes les listes actives, pour les formulaires"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+  /referentiels/{liste}:
+    parameters:
+      - { name: liste, in: path, required: true, schema: { type: string, enum: [categories, zones, types, centres, projets, sites, vehicules] } }
+    get:
+      tags: [Référentiels]
+      summary: "Une liste complète, entrées inactives comprises"
+      x-permission: referentiels.gerer
+      responses:
+        '200':
+          description: "Une liste complète, entrées inactives comprises"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/EntreeReferentiel' } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Référentiels]
+      summary: "Ajouter une entrée"
+      x-permission: referentiels.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntreeReferentiel' }
+      responses:
+        '201':
+          description: "Ajouter une entrée"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/EntreeReferentiel' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /referentiels/{liste}/{entree}:
+    parameters:
+      - { name: liste, in: path, required: true, schema: { type: string, enum: [categories, zones, types, centres, projets, sites, vehicules] } }
+      - { name: entree, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Référentiels]
+      summary: "Modifier ou désactiver une entrée"
+      x-permission: referentiels.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntreeReferentiel' }
+      responses:
+        '200':
+          description: "Modifier ou désactiver une entrée"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/EntreeReferentiel' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Référentiels]
+      summary: "Supprimer une entrée jamais employée"
+      x-permission: referentiels.gerer
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /demandes:
+    get:
+      tags: [Demandes]
+      summary: "Ses demandes, celles à décider (`vue=a_decider`) ou toutes (`vue=toutes`, avec `demandes.consulter`)"
+      parameters:
+        - { name: vue, in: query, schema: { type: string, enum: [mes, a_decider, toutes] } }
+        - { name: statut, in: query, schema: { type: string } }
+        - { name: recherche, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "Ses demandes, celles à décider"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Demande' } }, message: { type: string } } }
+    post:
+      tags: [Demandes]
+      summary: "Créer un brouillon"
+      x-permission: demandes.creer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DemandeInput' }
+      responses:
+        '201':
+          description: "Créer un brouillon"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Demande' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /demandes/agents:
+    get:
+      tags: [Demandes]
+      summary: "Rechercher une personne à envoyer en mission (nom et matricule seulement)"
+      x-permission: demandes.creer
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "Rechercher une personne à envoyer en mission"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /demandes/chevauchements:
+    post:
+      tags: [Demandes]
+      summary: "Ces personnes sont-elles déjà en mission à ces dates ?"
+      x-permission: demandes.creer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { agents: { type: array, items: { type: integer } }, date_depart: { type: string, format: date }, date_retour: { type: string, format: date }, demande_id: { type: integer } } }
+      responses:
+        '200':
+          description: "Ces personnes sont-elles déjà en mission à ces dates ?"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Chevauchement' } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /demandes/{demande}:
+    parameters:
+      - { name: demande, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Demandes]
+      summary: "Détail — 404 pour qui n'est ni demandeur, ni approbateur, ni consultant"
+      responses:
+        '200':
+          description: "Détail — 404 pour qui n'est ni demandeur, ni approbateur, ni consultant"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Demande' }, message: { type: string } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Demandes]
+      summary: "Modifier son brouillon ou sa demande renvoyée"
+      x-permission: demandes.creer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DemandeInput' }
+      responses:
+        '200':
+          description: "Modifier son brouillon ou sa demande renvoyée"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Demande' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /demandes/{demande}/soumettre:
+    parameters:
+      - { name: demande, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Demandes]
+      summary: "Envoyer dans le circuit"
+      x-permission: demandes.creer
+      responses:
+        '200':
+          description: "Envoyer dans le circuit"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Demande' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /demandes/{demande}/annuler:
+    parameters:
+      - { name: demande, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Demandes]
+      summary: "Annuler sa demande non décidée"
+      x-permission: demandes.creer
+      responses:
+        '200':
+          description: "Annuler sa demande non décidée"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Demande' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /demandes/{demande}/decider:
+    parameters:
+      - { name: demande, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Demandes]
+      summary: "Décider l'étape en cours ; la dernière approbation émet les ordres (403 pour une personne de la mission)"
+      x-permission: demandes.approuver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { decision: { type: string, enum: [APPROUVEE, REFUSEE, CORRECTION] }, commentaire: { type: string } } }
+      responses:
+        '200':
+          description: "Décider l'étape en cours ; la dernière approbation émet les ordres"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Demande' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /missions/{mission}/avenant:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Demandes]
+      summary: "Ouvrir un avenant à une mission émise ici"
+      x-permission: demandes.creer
+      responses:
+        '201':
+          description: "Ouvrir un avenant à une mission émise ici"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Demande' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /missions/{mission}/annuler:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Demandes]
+      summary: "Annuler une mission et révoquer ses ordres (422 si un paiement est engagé)"
+      x-permission: demandes.approuver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { motif: { type: string } } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /delegations:
+    get:
+      tags: [Demandes]
+      summary: "Délégations données et reçues"
+      x-permission: demandes.approuver
+      responses:
+        '200':
+          description: "Délégations données et reçues"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, properties: { delegations: { type: array, items: { $ref: '#/components/schemas/Delegation' } }, delegataires: { type: array, items: { type: object } } } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Demandes]
+      summary: "Déléguer ses approbations pour une période"
+      x-permission: demandes.approuver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { delegataire_id: { type: integer }, du: { type: string, format: date }, au: { type: string, format: date }, motif: { type: string } } }
+      responses:
+        '201':
+          description: "Déléguer ses approbations pour une période"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Delegation' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /delegations/{delegation}/revoquer:
+    parameters:
+      - { name: delegation, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Demandes]
+      summary: "Révoquer sa délégation"
+      x-permission: demandes.approuver
+      responses:
+        '200':
+          description: "Révoquer sa délégation"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Delegation' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /circuit:
+    get:
+      tags: [Demandes]
+      summary: "Circuit publié, brouillon et approbateurs possibles"
+      x-permission: circuits.gerer
+      responses:
+        '200':
+          description: "Circuit publié, brouillon et approbateurs possibles"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, properties: { publie: { $ref: '#/components/schemas/Circuit' }, brouillon: { $ref: '#/components/schemas/Circuit' }, profils: { type: array, items: { $ref: '#/components/schemas/Option' } }, comptes: { type: array, items: { type: object } } } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Demandes]
+      summary: "Enregistrer le brouillon"
+      x-permission: circuits.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { etapes: { type: array, items: { $ref: '#/components/schemas/EtapeCircuit' } } } }
+      responses:
+        '200':
+          description: "Enregistrer le brouillon"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Circuit' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Demandes]
+      summary: "Abandonner le brouillon"
+      x-permission: circuits.gerer
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /circuit/publier:
+    post:
+      tags: [Demandes]
+      summary: "Publier le brouillon pour les prochaines demandes"
+      x-permission: circuits.gerer
+      responses:
+        '200':
+          description: "Publier le brouillon pour les prochaines demandes"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Circuit' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /circuit/simuler:
+    post:
+      tags: [Demandes]
+      summary: "Essayer une demande fictive"
+      x-permission: circuits.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { montant: { type: integer }, zone_code: { type: string }, projet_id: { type: integer }, agent_id: { type: integer } } }
+      responses:
+        '200':
+          description: "Essayer une demande fictive"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /modeles-om:
+    get:
+      tags: [Modèles et documents]
+      summary: "Modèles d'ordre, blocs et champs disponibles"
+      x-permission: modeles.gerer
+      responses:
+        '200':
+          description: "Modèles d'ordre, blocs et champs disponibles"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, properties: { modeles: { type: array, items: { $ref: '#/components/schemas/ModeleOm' } }, blocs: { type: array, items: { $ref: '#/components/schemas/Option' } }, champs: { type: array, items: { $ref: '#/components/schemas/Option' } } } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Modèles et documents]
+      summary: "Créer un modèle"
+      x-permission: modeles.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { nom: { type: string } } }
+      responses:
+        '201':
+          description: "Créer un modèle"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/ModeleOm' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /modeles-om/apercu:
+    post:
+      tags: [Modèles et documents]
+      summary: "PDF d'essai, données fictives"
+      x-permission: modeles.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { contenu: { $ref: '#/components/schemas/ContenuModele' } } }
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /modeles-om/{modele}:
+    parameters:
+      - { name: modele, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Modèles et documents]
+      summary: "Enregistrer le brouillon d'un modèle"
+      x-permission: modeles.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { nom: { type: string }, contenu: { $ref: '#/components/schemas/ContenuModele' } } }
+      responses:
+        '200':
+          description: "Enregistrer le brouillon d'un modèle"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/ModeleOm' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /modeles-om/{modele}/publier:
+    parameters:
+      - { name: modele, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Modèles et documents]
+      summary: "Publier une version, figée ensuite"
+      x-permission: modeles.gerer
+      responses:
+        '200':
+          description: "Publier une version, figée ensuite"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/ModeleOm' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /modeles-om/{modele}/reglage:
+    parameters:
+      - { name: modele, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Modèles et documents]
+      summary: "Modèle par défaut, activation"
+      x-permission: modeles.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { par_defaut: { type: boolean }, actif: { type: boolean } } }
+      responses:
+        '200':
+          description: "Modèle par défaut, activation"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/ModeleOm' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /documents/{document}/pdf:
+    parameters:
+      - { name: document, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Modèles et documents]
+      summary: "Ordre émis (bénéficiaire, demandeur ou droit de consultation ; 409 si le contenu a été altéré)"
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /carnet:
+    get:
+      tags: [Carnet]
+      summary: "Ses missions"
+      x-permission: carnet.consulter
+      responses:
+        '200':
+          description: "Ses missions"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /carnet/{mission}:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Carnet]
+      summary: "Une de ses missions"
+      x-permission: carnet.consulter
+      responses:
+        '200':
+          description: "Une de ses missions"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/CarnetMission' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /carnet/{mission}/rapport:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Carnet]
+      summary: "Enregistrer le rapport"
+      x-permission: carnet.consulter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Rapport' }
+      responses:
+        '200':
+          description: "Enregistrer le rapport"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/CarnetMission' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /carnet/{mission}/rapport/soumettre:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Carnet]
+      summary: "Envoyer le rapport pour validation"
+      x-permission: carnet.consulter
+      responses:
+        '200':
+          description: "Envoyer le rapport pour validation"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/CarnetMission' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /carnet/{mission}/livrables:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Carnet]
+      summary: "Remettre un livrable (5 Mo, PDF ou image)"
+      x-permission: carnet.consulter
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [fichier], properties: { livrable_id: { type: integer }, intitule: { type: string }, fichier: { type: string, format: binary } } }
+      responses:
+        '200':
+          description: "Remettre un livrable"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/CarnetMission' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /livrables/{livrable}/fichier:
+    parameters:
+      - { name: livrable, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Carnet]
+      summary: "Télécharger un livrable (participant ou validateur)"
+      responses:
+        '200': { $ref: '#/components/responses/Fichier' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /comptes-rendus:
+    get:
+      tags: [Carnet]
+      summary: "Rapports par statut (à valider par défaut)"
+      x-permission: comptes_rendus.valider
+      parameters:
+        - { name: statut, in: query, schema: { type: string, enum: [SOUMIS, A_COMPLETER, VALIDE] } }
+      responses:
+        '200':
+          description: "Rapports par statut"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /comptes-rendus/{rapport}:
+    parameters:
+      - { name: rapport, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Carnet]
+      summary: "Un rapport et ses livrables"
+      x-permission: comptes_rendus.valider
+      responses:
+        '200':
+          description: "Un rapport et ses livrables"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /comptes-rendus/{rapport}/decider:
+    parameters:
+      - { name: rapport, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Carnet]
+      summary: "Valider ou renvoyer un rapport (jamais le sien ; n'autorise aucun paiement)"
+      x-permission: comptes_rendus.valider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { decision: { type: string, enum: [VALIDE, A_COMPLETER] }, commentaire: { type: string } } }
+      responses:
+        '200':
+          description: "Valider ou renvoyer un rapport"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/invitations:
+    get:
+      tags: [Administration]
+      summary: "Invitations envoyées"
+      x-permission: utilisateurs.gerer
+      responses:
+        '200':
+          description: "Invitations envoyées"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Invitation' } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Administration]
+      summary: "Inviter une personne par e-mail (lien valable 7 jours)"
+      x-permission: utilisateurs.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { email: { type: string }, role: { type: string }, agent_id: { type: integer } } }
+      responses:
+        '201':
+          description: "Inviter une personne par e-mail"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Invitation' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/invitations/{invitation}/revoquer:
+    parameters:
+      - { name: invitation, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Administration]
+      summary: "Révoquer une invitation"
+      x-permission: utilisateurs.gerer
+      responses:
+        '200':
+          description: "Révoquer une invitation"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Invitation' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }

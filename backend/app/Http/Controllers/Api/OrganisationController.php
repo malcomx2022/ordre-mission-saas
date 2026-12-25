@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * Espace de l'EXPLOITANT : cycle de vie des organisations clientes. Il voit leur
@@ -38,6 +39,7 @@ class OrganisationController extends Controller
             'code' => ['required', 'string', 'min:2', 'max:40', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', 'unique:organisations,code'],
             'nom' => ['required', 'string', 'max:150'],
             'sigle' => ['nullable', 'string', 'max:30'],
+            'modele' => ['sometimes', Rule::in(array_keys(config('modeles_organisation')))],
             'bareme_modele' => ['sometimes', 'boolean'],
             'admin_name' => ['required', 'string', 'max:255'],
             'admin_email' => ['required', 'email', 'max:255', new EmailDisponible],

@@ -3,10 +3,14 @@
 namespace App\Services;
 
 use App\Jobs\SendNotification;
+use App\Models\Approbation;
+use App\Models\Demande;
 use App\Models\EtatPaiement;
 use App\Models\LotPaiement;
+use App\Models\Mission;
 use App\Models\Notification;
 use App\Models\OrdreMission;
+use App\Models\Rapport;
 use App\Models\User;
 use App\Support\NotificationContenu;
 use App\Support\Parametres;
@@ -134,16 +138,73 @@ class NotificationService
             ->with('permissionOverrides')
             ->get()
             ->filter(fn (User $u) => array_intersect($permissions, $u->permissions()) !== [])
-            ->each(function (User $u) use ($type, $data) {
-                Notification::create([
-                    'user_id' => $u->id,
-                    'type' => $type,
-                    'titre' => NotificationContenu::sujet($type, $data),
-                    'message' => NotificationContenu::corps($type, $data),
-                    'data' => $data,
-                ]);
+            ->each(fn (User $u) => $this->envoyer($u, $type, $data));
+    }
 
-                SendNotification::dispatch($u->id, $type, $data);
-            });
+    // ── Demandes de mission et rapports : des personnes désignées, pas une permission ──
+
+    /** @param  iterable<User>  $approbateurs */
+    public function demandeAApprouver(Demande $demande, Approbation $etape, iterable $approbateurs): void
+    {
+        $this->prevenir($approbateurs, 'demande_a_approuver', $this->resumeDemande($demande) + ['etape' => $etape->libelle]);
+    }
+
+    public function demandeDecidee(Demande $demande, string $type, ?string $commentaire = null): void
+    {
+        $this->prevenir([$demande->demandeur], $type, $this->resumeDemande($demande) + ['motif' => $commentaire ?: '—']);
+    }
+
+    /** L'ordre est émis : chaque personne en mission disposant d'un compte retrouve son carnet. */
+    public function ordresEmis(Mission $mission): void
+    {
+        $agents = $mission->ordresMission()->whereNotIn('statut', ['REJETE', 'ANNULE'])->pluck('agent_id');
+        $this->prevenir(User::whereIn('agent_id', $agents)->get(), 'ordre_emis', [
+            'mission' => $mission->objet, 'destination' => $mission->destination, 'depart' => $mission->date_depart->format('d/m/Y'),
+        ]);
+    }
+
+    public function rapportSoumis(Rapport $rapport): void
+    {
+        $this->notifier(['comptes_rendus.valider'], 'rapport_soumis', ['mission' => $rapport->mission->objet, 'auteur' => $rapport->auteur_nom]);
+    }
+
+    public function rapportDecide(Rapport $rapport): void
+    {
+        $this->prevenir([User::find($rapport->auteur_id)], $rapport->statut === 'VALIDE' ? 'rapport_valide' : 'rapport_a_completer', [
+            'mission' => $rapport->mission->objet, 'motif' => $rapport->commentaire ?: '—',
+        ]);
+    }
+
+    /** @return array<string,mixed> */
+    private function resumeDemande(Demande $demande): array
+    {
+        return ['numero' => $demande->numero, 'mission' => $demande->objet, 'destination' => $demande->destination, 'demandeur' => $demande->demandeur_nom];
+    }
+
+    /** @param  iterable<User|null>  $comptes */
+    private function prevenir(iterable $comptes, string $type, array $data): void
+    {
+        if (! Parametres::notificationActive($type)) {
+            return;
+        }
+        foreach ($comptes as $compte) {
+            if ($compte?->actif) {
+                $this->envoyer($compte, $type, $data);
+            }
+        }
+    }
+
+    private function envoyer(User $u, string $type, array $data): void
+    {
+        Notification::create([
+            'user_id' => $u->id,
+            'type' => $type,
+            'titre' => NotificationContenu::sujet($type, $data),
+            'message' => NotificationContenu::corps($type, $data),
+            'data' => $data,
+        ]);
+
+        // Après l'écriture seulement : aucun e-mail pour une décision finalement annulée.
+        SendNotification::dispatch($u->id, $type, $data)->afterCommit();
     }
 }

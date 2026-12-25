@@ -49,6 +49,10 @@ class OrdreMissionResource extends JsonResource
                     'amende_par_nom' => $a->amende_par_nom,
                     'amende_le' => $a->amende_le?->toISOString(),
                 ])->values()),
+            // Versions du document émis par la plateforme, la dernière en tête.
+            'documents' => $this->whenLoaded('documents', fn () => $this->documents->map(fn ($d) => [
+                'id' => $d->id, 'version' => $d->version, 'statut' => $d->statut, 'emis_le' => $d->emis_le->toISOString(),
+            ])),
             // ── Signature de validation (OM par OM, une étape) ──
             'verification' => $this->etape($this->verifie_nom, $this->verifie_le, $this->verifie_fonction, $this->signature_verif_hash),
             'visa_daf' => $this->etape($this->visa_daf_nom, $this->visa_daf_le, $this->visa_daf_fonction, $this->signature_daf_hash),

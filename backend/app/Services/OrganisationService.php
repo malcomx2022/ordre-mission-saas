@@ -6,7 +6,6 @@ use App\Models\Organisation;
 use App\Models\User;
 use App\Support\Organisations\Contexte;
 use Database\Seeders\BaremeSeeder;
-use Database\Seeders\ZoneSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -14,14 +13,16 @@ use Illuminate\Support\Str;
 class OrganisationService
 {
     /**
-     * Crée l'organisation, ses zones et son premier super administrateur. Tout ou rien.
+     * Crée l'organisation d'après un modèle (référentiels, circuit, modèle d'ordre) et son
+     * premier super administrateur. Tout ou rien.
      *
      * Le barème reste vide sauf demande : des montants par défaut pris pour ceux de
      * l'organisation paieraient des missions au mauvais taux. Sans barème, la création
      * d'un ordre est refusée.
      *
-     * @param  array{code:string,nom:string,sigle?:?string,bareme_modele?:bool,admin_name:string,admin_email:string}  $data
-     * @return array{organisation:Organisation, admin:User, mot_de_passe:string}
+     * @param  array{code:string,nom:string,sigle?:?string,modele?:string,bareme_modele?:bool,admin_name:string,admin_email:string,admin_password?:string}  $data
+     *                                                                                                                                                             admin_password : choisi par la personne elle-même (inscription) ; absent, un mot de passe temporaire est produit
+     * @return array{organisation:Organisation, admin:User, mot_de_passe:?string}
      */
     public function creer(array $data, ?User $auteur = null): array
     {
@@ -32,23 +33,48 @@ class OrganisationService
                 'sigle' => $data['sigle'] ?? null,
             ]));
 
-            $motDePasse = Str::password(16);
-            $admin = Contexte::pour($organisation->id, function () use ($data, $motDePasse) {
-                app(ZoneSeeder::class)->run();
-                if ($data['bareme_modele'] ?? false) {
+            $modele = $data['modele'] ?? 'ADMINISTRATION_BJ';
+            $choisi = $data['admin_password'] ?? null;
+            $motDePasse = $choisi ?? Str::password(16);
+            $admin = Contexte::pour($organisation->id, function () use ($data, $modele, $choisi, $motDePasse) {
+                app(ReferentielService::class)->installer($modele);
+                $this->equiper($modele);
+                // Le barème modèle emploie les codes de l'administration béninoise.
+                if (($data['bareme_modele'] ?? false) && $modele === 'ADMINISTRATION_BJ') {
                     app(BaremeSeeder::class)->run();
                 }
 
                 $admin = new User(['name' => $data['admin_name'], 'email' => $data['admin_email'], 'password' => $motDePasse]);
-                $admin->forceFill(['role' => User::ROLE_SUPER_ADMIN, 'actif' => true, 'must_change_password' => true])->save();
+                $admin->forceFill(['role' => User::ROLE_SUPER_ADMIN, 'actif' => true, 'must_change_password' => $choisi === null])->save();
 
                 return $admin;
             });
 
-            $this->tracer($auteur, 'CREATE_ORGANISATION', $organisation, ['admin' => $admin->email]);
+            $this->tracer($auteur, 'CREATE_ORGANISATION', $organisation, ['admin' => $admin->email, 'modele' => $modele, 'inscription' => $choisi !== null]);
 
-            return ['organisation' => $organisation->refresh(), 'admin' => $admin, 'mot_de_passe' => $motDePasse];
+            return ['organisation' => Contexte::plateforme(fn () => $organisation->refresh()), 'admin' => $admin, 'mot_de_passe' => $choisi === null ? $motDePasse : null];
         });
+    }
+
+    /** Circuit d'approbation et modèle d'ordre de départ, que l'organisation adapte ensuite. */
+    public function equiper(string $modele): void
+    {
+        $definition = config("modeles_organisation.{$modele}");
+        app(CircuitService::class)->installer($definition['circuit']);
+        app(ModeleOmService::class)->installer($definition['modele_om']);
+    }
+
+    /** Code court et libre, tiré du sigle ou du nom : il figure dans l'adresse du portail et des QR codes. */
+    public function codeLibre(string $nom): string
+    {
+        $base = trim(Str::limit(Str::slug($nom), 30, ''), '-');
+        $base = strlen($base) >= 2 ? $base : 'organisation';
+        $pris = Contexte::plateforme(fn () => Organisation::where('code', 'like', $base.'%')->pluck('code')->all());
+        for ($code = $base, $i = 2; in_array($code, $pris, true); $i++) {
+            $code = "{$base}-{$i}";
+        }
+
+        return $code;
     }
 
     /** Suspend ou réactive : les sessions ouvertes sont fermées, aucune donnée n'est touchée. */

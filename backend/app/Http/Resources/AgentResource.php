@@ -23,6 +23,8 @@ class AgentResource extends JsonResource
             'telephone' => $this->telephone,
             'operateur' => $this->operateur,
             'actif' => $this->actif,
+            'responsable_id' => $this->responsable_id,
+            'responsable_nom' => $this->whenLoaded('responsable', fn () => $this->responsable?->nom_complet),
             'ordres_mission' => OrdreMissionResource::collection($this->whenLoaded('ordresMission')),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

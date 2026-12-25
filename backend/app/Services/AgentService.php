@@ -79,7 +79,7 @@ class AgentService
 
     public function afficher(Agent $agent): Agent
     {
-        return $agent->load('ordresMission');
+        return $agent->load(['ordresMission', 'responsable']);
     }
 
     public function modifier(Agent $agent, array $data, ?User $user = null): Agent
@@ -273,7 +273,11 @@ class AgentService
 
         $erreurs = array_values($validator->errors()->all());
 
-        if ($data['indice'] === null && $data['salaire_brut'] === null) {
+        if (! CategorieIndice::parSeuils()) {
+            if (! $data['categorie']) {
+                $erreurs[] = 'La catégorie est requise.';
+            }
+        } elseif ($data['indice'] === null && $data['salaire_brut'] === null) {
             $erreurs[] = "L'indice ou le salaire brut est requis pour déterminer la catégorie.";
         }
 

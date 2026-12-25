@@ -5,14 +5,21 @@ use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BackupController;
 use App\Http\Controllers\Api\BaremeController;
+use App\Http\Controllers\Api\CarnetController;
+use App\Http\Controllers\Api\CircuitController;
+use App\Http\Controllers\Api\DemandeController;
+use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\EtatPaiementController;
+use App\Http\Controllers\Api\InscriptionController;
 use App\Http\Controllers\Api\MissionController;
+use App\Http\Controllers\Api\ModeleOmController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrganisationController;
 use App\Http\Controllers\Api\PaiementController;
 use App\Http\Controllers\Api\PortailPreuveController;
 use App\Http\Controllers\Api\PreuveController;
 use App\Http\Controllers\Api\RapportController;
+use App\Http\Controllers\Api\ReferentielController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\SignatureController;
@@ -51,6 +58,19 @@ Route::prefix('portail')->middleware(['throttle:portail', OrganisationPortail::c
     Route::get('ordre', [PortailPreuveController::class, 'ordre']);
     Route::post('preuves', [PortailPreuveController::class, 'deposer']);
 });
+
+// ── Inscription d'une organisation et invitation d'un membre (liens reçus par e-mail) ──
+Route::get('inscription/modeles', [InscriptionController::class, 'modeles'])->middleware('throttle:portail');
+Route::middleware('throttle:login')->group(function () {
+    Route::post('inscription', [InscriptionController::class, 'demander']);
+    Route::post('inscription/lire', [InscriptionController::class, 'lire']);
+    Route::post('inscription/confirmer', [InscriptionController::class, 'confirmer']);
+    Route::post('invitation/lire', [InscriptionController::class, 'lireInvitation']);
+    Route::post('invitation/accepter', [InscriptionController::class, 'accepterInvitation']);
+});
+
+// ── Vérification PUBLIQUE d'un ordre de mission par son QR code (validité seulement) ──
+Route::get('verifier/{organisation}/{code}', [DocumentController::class, 'verifier'])->middleware(['throttle:portail', OrganisationPortail::class]);
 
 // ── Routes protégées par Sanctum + rate limiting global ──
 // ForcePasswordChange bloque l'API tant qu'un changement de mot de passe est requis
@@ -93,6 +113,70 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
         Route::get('notifications', [NotificationController::class, 'index']);
         Route::post('notifications/lues', [NotificationController::class, 'marquerToutLu']);
         Route::post('notifications/{notification}/lu', [NotificationController::class, 'marquerLu']);
+
+        // ── Référentiels de l'organisation : lus par tous les formulaires, gérés à part ──
+        Route::get('referentiels', [ReferentielController::class, 'index']);
+        Route::middleware('permission:referentiels.gerer')->group(function () {
+            Route::get('referentiels/{liste}', [ReferentielController::class, 'show']);
+            Route::post('referentiels/{liste}', [ReferentielController::class, 'store']);
+            Route::put('referentiels/{liste}/{entree}', [ReferentielController::class, 'update'])->whereNumber('entree');
+            Route::delete('referentiels/{liste}/{entree}', [ReferentielController::class, 'destroy'])->whereNumber('entree');
+        });
+
+        // ── Demandes de mission : chacun voit les siennes et celles qu'il doit décider (filtré par le contrôleur) ──
+        Route::get('demandes', [DemandeController::class, 'index']);
+        Route::middleware('permission:demandes.creer')->group(function () {
+            Route::get('demandes/agents', [DemandeController::class, 'agents']);
+            Route::post('demandes/chevauchements', [DemandeController::class, 'chevauchements']);
+            Route::post('demandes', [DemandeController::class, 'store']);
+            Route::put('demandes/{demande}', [DemandeController::class, 'update']);
+            Route::post('demandes/{demande}/soumettre', [DemandeController::class, 'soumettre']);
+            Route::post('demandes/{demande}/annuler', [DemandeController::class, 'annuler']);
+            Route::post('missions/{mission}/avenant', [DemandeController::class, 'avenant']);
+        });
+        Route::get('demandes/{demande}', [DemandeController::class, 'show']);
+        Route::middleware('permission:demandes.approuver')->group(function () {
+            Route::post('demandes/{demande}/decider', [DemandeController::class, 'decider']);
+            Route::post('missions/{mission}/annuler', [DemandeController::class, 'annulerMission']);
+            Route::get('delegations', [CircuitController::class, 'delegations']);
+            Route::post('delegations', [CircuitController::class, 'deleguer']);
+            Route::post('delegations/{delegation}/revoquer', [CircuitController::class, 'revoquerDelegation']);
+        });
+        // Document émis : bénéficiaire, demandeur ou droit de consultation (contrôlé par le contrôleur).
+        Route::get('documents/{document}/pdf', [DocumentController::class, 'pdf']);
+
+        // ── Circuit d'approbation et modèles d'ordre ──
+        Route::middleware('permission:circuits.gerer')->group(function () {
+            Route::get('circuit', [CircuitController::class, 'show']);
+            Route::put('circuit', [CircuitController::class, 'update']);
+            Route::delete('circuit', [CircuitController::class, 'abandonner']);
+            Route::post('circuit/publier', [CircuitController::class, 'publier']);
+            Route::post('circuit/simuler', [CircuitController::class, 'simuler']);
+        });
+        Route::middleware('permission:modeles.gerer')->group(function () {
+            Route::get('modeles-om', [ModeleOmController::class, 'index']);
+            Route::post('modeles-om', [ModeleOmController::class, 'store']);
+            Route::post('modeles-om/apercu', [ModeleOmController::class, 'apercu'])->middleware('throttle:export');
+            Route::put('modeles-om/{modele}', [ModeleOmController::class, 'update']);
+            Route::post('modeles-om/{modele}/publier', [ModeleOmController::class, 'publier']);
+            Route::put('modeles-om/{modele}/reglage', [ModeleOmController::class, 'regler']);
+        });
+
+        // ── Carnet de mission (ses propres missions, sans aucun montant) ──
+        Route::middleware('permission:carnet.consulter')->group(function () {
+            Route::get('carnet', [CarnetController::class, 'index']);
+            Route::get('carnet/{mission}', [CarnetController::class, 'show'])->whereNumber('mission');
+            Route::put('carnet/{mission}/rapport', [CarnetController::class, 'enregistrerRapport'])->whereNumber('mission');
+            Route::post('carnet/{mission}/rapport/soumettre', [CarnetController::class, 'soumettreRapport'])->whereNumber('mission');
+            Route::post('carnet/{mission}/livrables', [CarnetController::class, 'remettreLivrable'])->whereNumber('mission');
+        });
+        // Livrable : participant ou validateur (contrôlé par le contrôleur).
+        Route::get('livrables/{livrable}/fichier', [CarnetController::class, 'livrable']);
+        Route::middleware('permission:comptes_rendus.valider')->group(function () {
+            Route::get('comptes-rendus', [CarnetController::class, 'rapports']);
+            Route::get('comptes-rendus/{rapport}', [CarnetController::class, 'rapport']);
+            Route::post('comptes-rendus/{rapport}/decider', [CarnetController::class, 'decider']);
+        });
 
         // Agents (référentiel personnel)
         Route::middleware('permission:personnel.consulter')->group(function () {
@@ -246,6 +330,11 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
                 Route::post('users/{user}/statut', [UserController::class, 'setActif']);
                 Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
                 Route::post('users/{user}/mfa/reinitialiser', [UserController::class, 'reinitialiserMfa']);
+
+                // Invitations par e-mail : la personne choisit elle-même son mot de passe.
+                Route::get('invitations', [InscriptionController::class, 'invitations']);
+                Route::post('invitations', [InscriptionController::class, 'inviter']);
+                Route::post('invitations/{invitation}/revoquer', [InscriptionController::class, 'revoquer']);
 
                 // Matrice rôle → permissions : lecture ouverte à l'administrateur.
                 Route::get('roles', [RoleController::class, 'index']);
