@@ -29,7 +29,15 @@ prestataire ; la plateforme ne détient jamais de fonds.
 Le connecteur FedaPay suit sa documentation ([docs](https://github.com/fedapay/docs), [SDK PHP](https://github.com/fedapay/fedapay-php),
 relevés le 25/12/2026). Il a été éprouvé contre un prestataire **fictif**, jamais contre FedaPay. Il faut :
 
-1. un compte marchand et des clés d'essai, avec l'adresse IP du serveur autorisée ;
+1. un compte d'essai et sa clé secrète `sk_sandbox…` ; depuis le 20/11/2026, FedaPay refuse tout dépôt tant que l'adresse IP du serveur
+   n'est pas autorisée dans son tableau de bord. Puis, depuis `backend/` :
+
+   ```bash
+   read -rs FEDAPAY_CLE_ESSAI && export FEDAPAY_CLE_ESSAI && php artisan paiement:homologuer
+   ```
+
+   La commande crée, envoie, relit et retire des dépôts fictifs, n'écrit rien en base et refuse une clé réelle. Le bac à sable ne connaît
+   qu'un mode, `momo_test` : seuls les numéros 64000001 et 66000001 y sont payés ;
 2. un petit lot d'essai comprenant un numéro refusé et une notification reçue ;
 3. confirmer avec FedaPay les statuts d'un dépôt et l'effet d'un second envoi, que sa documentation ne précise pas ;
 4. un premier lot réel d'un seul versement.

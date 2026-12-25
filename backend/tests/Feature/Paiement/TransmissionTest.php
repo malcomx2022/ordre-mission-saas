@@ -16,7 +16,9 @@ use App\Services\Paiement\Prestataires\SignatureHorodatee;
 use App\Services\TransmissionService;
 use App\Support\Organisations\Contexte;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\FedaPayFictif;
@@ -82,7 +84,19 @@ it('paie chaque versement une fois et clôt le lot avec la référence du presta
         ->and(Versement::pluck('reference_operateur')->sort()->values()->all())->toBe(['FEDAPAY-FP1', 'FEDAPAY-FP2'])
         ->and(array_column($this->feda->sorties, 'montant'))->toEqualCanonicalizing([1000, 2000])
         ->and($this->feda->depots[1]['telephone'])->toBe('+2290190000001')
-        ->and($this->feda->depots[1]['mode'])->toBe('mtn_open');
+        ->and($this->feda->depots[1]['mode'])->toBe('momo_test');   // seul mode du bac à sable
+});
+
+it('emploie le mode de l’opérateur en réel', function () {
+    $this->connexion->update(['environnement' => 'REEL', 'cle_api' => 'sk_live_x']);
+    Http::swap(new HttpFactory);
+    Http::fake([
+        '*/merchant/*' => Http::response([], 404),
+        '*/v1/payouts/start' => Http::response([['id' => 7, 'status' => 'sent', 'amount' => 1000, 'reference' => 'R7']]),
+        '*/v1/payouts' => Http::response(['id' => 7, 'status' => 'pending', 'amount' => 1000], 201),
+    ]);
+    expect(transmettre($this, lotGenere($this))->statut)->toBe('REUSSIE');   // réponses sans enveloppe
+    Http::assertSent(fn ($r) => $r->url() === 'https://api.fedapay.com/v1/payouts' && $r['mode'] === 'mtn_open');
 });
 
 it('ne paie pas deux fois quand l’appel est répété', function () {

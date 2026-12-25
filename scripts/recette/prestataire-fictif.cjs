@@ -29,7 +29,7 @@ function demarrer(port) {
       const corps = morceaux.length ? JSON.parse(Buffer.concat(morceaux).toString('utf8') || '{}') : {}
 
       if (req.method === 'POST' && chemin === '/v1/payouts') {
-        const id = depots.size + 1
+        const id = Math.max(0, ...depots.keys()) + 1
         depots.set(id, { id, reference: `FP${Date.now()}${id}`, status: 'pending', amount: corps.amount, mode: corps.mode, merchant_reference: corps.merchant_reference, telephone: corps.customer.phone_number.number })
         return rendre(201, { 'v1/payout': depots.get(id) })
       }
@@ -45,6 +45,11 @@ function demarrer(port) {
         if (issue === '11') return void req.socket.destroy()
         if (issue === '12') return undefined
         return rendre(200, { 'v1/payouts': [d] })
+      }
+      if (req.method === 'DELETE') {
+        depots.delete(Number(chemin.split('/').pop()))
+        res.writeHead(204)
+        return res.end()
       }
       if (req.method === 'GET') {
         if (chemin === '/v1/payouts') return rendre(200, { 'v1/payouts': [...depots.values()] })

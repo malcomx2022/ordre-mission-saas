@@ -41,7 +41,8 @@ class ConnecteurFedaPay implements Connecteur
             $depot = $this->depot($this->appeler('post', '/v1/payouts', [
                 'amount' => $instruction->montant,
                 'currency' => ['iso' => $instruction->devise],
-                'mode' => Prestataires::operateurs('FEDAPAY')[$instruction->operateur],
+                'mode' => $this->connexion->environnement === 'TEST'
+                    ? config('paiement.prestataires.FEDAPAY.mode_essai') : Prestataires::operateurs('FEDAPAY')[$instruction->operateur],
                 'description' => "Mission {$instruction->versement->ordreMission->reference_om}",
                 'merchant_reference' => $instruction->reference,
                 // Ni e-mail ni matricule : le prestataire ne reçoit que ce qui sert à payer.
@@ -131,11 +132,11 @@ class ConnecteurFedaPay implements Connecteur
         );
     }
 
-    /** Un dépôt arrive seul (`v1/payout`) ou en liste (`v1/payouts`) après un envoi. */
+    /** Un dépôt arrive seul (`v1/payout`) ou en liste après un envoi, avec ou sans enveloppe selon la page de documentation. */
     private function depot(Response $reponse): array
     {
         $json = $reponse->json();
-        $depot = is_array($json) ? ($json['v1/payout'] ?? $json['v1/payouts'][0] ?? $json['payouts'][0] ?? $json) : null;
+        $depot = is_array($json) ? ($json['v1/payout'] ?? $json['v1/payouts'][0] ?? $json['payouts'][0] ?? $json[0] ?? $json) : null;
 
         return is_array($depot) ? $depot : throw new PrestataireInjoignable('Réponse illisible du prestataire.');
     }

@@ -57,6 +57,8 @@ return [
                 'CI' => ['MTN' => 'mtn_ci'],
                 'TG' => ['MOOV' => 'moov_tg', 'YAS' => 'togocel'],
             ],
+            // Le bac à sable ne connaît plus les modes des opérateurs : un seul mode, pour tous.
+            'mode_essai' => 'momo_test',
             'adresses' => [
                 'TEST' => env('FEDAPAY_URL_TEST', 'https://sandbox-api.fedapay.com'),
                 'REEL' => 'https://api.fedapay.com',

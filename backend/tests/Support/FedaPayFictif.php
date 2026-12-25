@@ -88,8 +88,8 @@ final class FedaPayFictif
     private function envoyer(Request $r): mixed
     {
         $id = $r['payouts'][0]['id'];
-        $this->depots[$id]['status'] = $this->issue;
-        if ($this->issue === 'failed') {
+        $this->depots[$id]['status'] = $issue = str_ends_with($this->depots[$id]['telephone'], '0197000013') ? 'failed' : $this->issue;
+        if ($issue === 'failed') {
             $this->depots[$id]['last_error_message'] = 'Compte inactif';
         } else {
             $this->sorties[] = ['telephone' => $this->depots[$id]['telephone'], 'montant' => $this->depots[$id]['amount']];
