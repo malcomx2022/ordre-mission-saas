@@ -83,11 +83,11 @@ async function envoyerRefus(motif: string) {
             <h2 class="font-display font-bold text-gray-800 mb-2">Dépenses</h2>
             <p v-if="o.compte" class="text-xs text-gray-500 font-body mb-2">Budget de la mission : {{ montantFr(o.compte.frais_mission) }} retenus sur {{ montantFr(o.compte.budget) }} approuvés.</p>
             <ul v-if="o.depenses.length" class="divide-y divide-gray-100">
-              <li v-for="d in o.depenses" :key="d.id" class="py-3"><DepenseLigne :depense="d" /><DecisionDepense :depense="d" :ferme="!depensesOuvertes" @change="charger" /></li>
+              <li v-for="d in o.depenses" :key="d.id" class="py-3"><DepenseLigne :depense="d" /><DecisionDepense :depense="d" :bailleur="o.bailleur?.libelle" :ferme="!depensesOuvertes" @change="charger" /></li>
             </ul>
             <p v-else class="text-sm font-body text-gray-500">Aucune dépense déclarée.</p>
             <template v-if="depensesOuvertes && can('depenses.verifier')">
-              <DepenseForm v-if="saisie" class="mt-3" :natures="o.natures" :envoyer="envoyerDepense" @annuler="saisie = false" @enregistree="saisie = false; charger()" />
+              <DepenseForm v-if="saisie" class="mt-3" :natures="o.natures" :devises="o.devises" :bailleur="o.bailleur" :envoyer="envoyerDepense" @annuler="saisie = false" @enregistree="saisie = false; charger()" />
               <AppButton v-else type="button" size="sm" variant="outline" class="mt-3" @click="saisie = true">Saisir une pièce remise au guichet</AppButton>
             </template>
           </AppCard>

@@ -7,9 +7,10 @@ import { depensesService } from '@/services/terrain'
 import { useActions } from '@/composables/useActions'
 import { useAuth } from '@/composables/useAuth'
 import { CHAMP, ETIQUETTE, montantFr } from '@/utils/mission'
+import { enDevise } from '@/composables/usePays'
 import type { Depense } from '@/types'
 
-const props = defineProps<{ depense: Depense; ferme?: boolean }>()
+const props = defineProps<{ depense: Depense; ferme?: boolean; bailleur?: string }>()
 const emit = defineEmits<{ change: [] }>()
 const { can } = useAuth()
 const { enCours, erreurs, agir, toast } = useActions()
@@ -18,9 +19,13 @@ const aAutoriser = computed(() => !props.ferme && props.depense.statut === 'A_AU
 
 const choix = ref<'RETENIR' | 'REFUSER' | 'ACCORDER' | 'REJETER' | null>(null)
 const retenu = ref(0)
+const horsBailleur = ref('')
+const ecarter = ref(false)
 function ouvrir(c: NonNullable<typeof choix.value>) {
   erreurs.value = {}
   retenu.value = props.depense.montant_retenu || props.depense.montant
+  horsBailleur.value = ''
+  ecarter.value = false
   choix.value = c
 }
 const TEXTES = {
@@ -38,7 +43,7 @@ async function envoyer(motif: string) {
       toast.success('Décision enregistrée.')
       return
     }
-    const statut = await depensesService.verifier(id, { accepte: c === 'RETENIR', montant_retenu: c === 'RETENIR' ? retenu.value : null, motif: motif || null })
+    const statut = await depensesService.verifier(id, { accepte: c === 'RETENIR', montant_retenu: c === 'RETENIR' ? retenu.value : null, motif: motif || null, hors_bailleur: c === 'RETENIR' && ecarter.value ? horsBailleur.value.trim() : null })
     if (statut === 'A_AUTORISER') toast.warning('Le budget approuvé est dépassé : la direction doit autoriser cette dépense.')
     else toast.success('Décision enregistrée.')
   })
@@ -61,7 +66,11 @@ async function envoyer(motif: string) {
     </template>
     <DialogueMotif :show="!!choix" v-bind="TEXTES[choix ?? 'RETENIR']" :facultatif="choix === 'RETENIR'" :danger="choix === 'REFUSER' || choix === 'REJETER'" :en-cours="enCours === 'decision'" :erreurs="erreurs" @close="choix = null" @envoyer="envoyer">
       <p class="text-sm font-body text-gray-700 break-words">{{ depense.libelle }} : {{ montantFr(depense.montant) }} déclarés.</p>
-      <label v-if="choix === 'RETENIR'" class="block"><span :class="ETIQUETTE">Montant retenu (FCFA) *</span><input v-model.number="retenu" type="number" inputmode="numeric" min="1" :max="depense.montant" step="1" required :class="CHAMP" name="montant_retenu"></label>
+      <label v-if="choix === 'RETENIR'" class="block"><span :class="ETIQUETTE">Montant retenu {{ enDevise }} *</span><input v-model.number="retenu" type="number" inputmode="numeric" min="1" :max="depense.montant" step="1" required :class="CHAMP" name="montant_retenu"></label>
+      <template v-if="choix === 'RETENIR' && bailleur">
+        <label class="min-h-10 flex items-center gap-2 text-sm font-body text-gray-700"><input v-model="ecarter" type="checkbox" name="ecarter" class="w-4 h-4 rounded border-gray-300 text-marque-500"> Ne pas l’imputer à {{ bailleur }}</label>
+        <label v-if="ecarter" class="block"><span :class="ETIQUETTE">Pourquoi *</span><input v-model="horsBailleur" required minlength="5" maxlength="500" :class="CHAMP" name="hors_bailleur"></label>
+      </template>
     </DialogueMotif>
   </div>
 </template>

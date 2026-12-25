@@ -112,3 +112,4 @@ export interface AuditLog {
   utilisateur?: { id: number; name: string; email: string; role: UserRole } | null
   created_at: string
 }
+export type { BailleurRef } from '@/utils/referentiels'

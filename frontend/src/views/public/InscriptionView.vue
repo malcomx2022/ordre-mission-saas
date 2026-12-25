@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import PagePublique from '@/components/shared/PagePublique.vue'
 import AppAlert from '@/components/shared/AppAlert.vue'
 import AppButton from '@/components/shared/AppButton.vue'
-import { inscriptionService, type ModeleOrganisation } from '@/services/inscription'
+import { inscriptionService, modelesPour, type ModeleOrganisation, type PaysOuvert } from '@/services/inscription'
 import { getErrorMessage, getValidationErrors } from '@/composables/useApi'
 import { CHAMP, ETIQUETTE } from '@/utils/mission'
 
 const ouverte = ref<boolean | null>(null)
 const modeles = ref<ModeleOrganisation[]>([])
-const form = ref({ organisation: '', sigle: '', modele: '', nom: '', email: '' })
+const pays = ref<PaysOuvert[]>([])
+const form = ref({ organisation: '', sigle: '', pays: '', modele: '', nom: '', email: '' })
+const proposes = computed(() => modelesPour(modeles.value, form.value.pays))
+watch(proposes, (l) => { if (!l.some((m) => m.code === form.value.modele)) form.value.modele = l[0]?.code ?? '' })
 const erreurs = ref<Record<string, string[]>>({})
 const echec = ref('')
 const enCours = ref(false)
@@ -20,7 +23,8 @@ onMounted(async () => {
     const r = await inscriptionService.modeles()
     modeles.value = r.modeles
     ouverte.value = r.ouverte
-    form.value.modele = r.modeles[0]?.code ?? ''
+    pays.value = r.pays
+    form.value.pays = r.pays_defaut
   } catch (e) {
     echec.value = getErrorMessage(e, 'Le service ne répond pas. Réessayez dans un instant.')
   }
@@ -57,10 +61,14 @@ async function envoyer() {
         <label class="block"><span :class="ETIQUETTE">Votre nom *</span><input v-model="form.nom" required maxlength="255" autocomplete="name" name="nom" :class="CHAMP"><span v-if="erreurs.nom" class="text-[11px] text-red-600">{{ erreurs.nom[0] }}</span></label>
         <label class="block"><span :class="ETIQUETTE">Votre adresse e-mail *</span><input v-model="form.email" type="email" required maxlength="255" autocomplete="email" name="email" :class="CHAMP"><span v-if="erreurs.email" class="text-[11px] text-red-600">{{ erreurs.email[0] }}</span></label>
       </div>
+      <label v-if="pays.length > 1" class="block"><span :class="ETIQUETTE">Pays *</span>
+        <select v-model="form.pays" required name="pays" :class="CHAMP"><option v-for="p in pays" :key="p.code" :value="p.code">{{ p.nom }} ({{ p.devise }})</option></select>
+        <span v-if="erreurs.pays" class="text-[11px] text-red-600">{{ erreurs.pays[0] }}</span><span v-else class="text-[11px] text-gray-500">Il fixe la devise, les numéros de téléphone et les opérateurs. Il ne pourra plus changer.</span>
+      </label>
       <fieldset>
         <legend :class="ETIQUETTE">Point de départ (tout se modifie ensuite) *</legend>
         <div class="space-y-2">
-          <label v-for="m in modeles" :key="m.code" class="flex items-start gap-3 border rounded-xl p-3 cursor-pointer" :class="form.modele === m.code ? 'border-marque-500 bg-marque-50' : 'border-gray-200'">
+          <label v-for="m in proposes" :key="m.code" class="flex items-start gap-3 border rounded-xl p-3 cursor-pointer" :class="form.modele === m.code ? 'border-marque-500 bg-marque-50' : 'border-gray-200'">
             <input v-model="form.modele" type="radio" name="modele" :value="m.code" required class="mt-1 text-marque-500">
             <span class="min-w-0"><span class="block text-sm font-display font-semibold text-gray-800">{{ m.libelle }}</span><span class="block text-xs font-body text-gray-500">{{ m.description }}</span></span>
           </label>

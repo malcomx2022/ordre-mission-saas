@@ -363,6 +363,7 @@ components:
       type: object
       required: [objet, destination, zone_code, date_depart, date_retour, participants, etapes]
       properties:
+        cle_saisie: { type: string, format: uuid, description: "Clé d'idempotence : la même saisie rejouée n'est enregistrée qu'une fois" }
         objet: { type: string, maxLength: 255 }
         contexte: { type: string, nullable: true }
         destination: { type: string, maxLength: 255 }
@@ -588,7 +589,8 @@ components:
         id: { type: integer }
         intitule: { type: string }
         echeance: { type: string, format: date, nullable: true }
-        statut: { type: string, enum: [ATTENDU, REMIS] }
+        statut: { type: string, enum: [PREVU, REMIS] }
+        exige_par: { type: string, nullable: true, description: "Bailleur qui exige la pièce : manquante, elle se remet même une fois le rapport validé" }
         fichier: { type: string, nullable: true }
         depose_par: { type: string, nullable: true }
         depose_le: { type: string, format: date-time, nullable: true }
@@ -1026,6 +1028,7 @@ components:
       type: object
       description: Ce que l'agent voit de SON OM — numéro Mobile Money masqué, aucune donnée d'un autre bénéficiaire.
       properties:
+        symbole: { type: string, description: "Symbole de la devise de l'organisation" }
         reference_om: { type: string }
         beneficiaire: { type: string, nullable: true }
         mission:
@@ -4613,7 +4616,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/Rapport' }
+            schema: { allOf: [ { $ref: '#/components/schemas/Rapport' }, { type: object, properties: { cle_saisie: { type: string, format: uuid, description: "Clé d'idempotence : la même saisie rejouée n'est enregistrée qu'une fois" }, hors_connexion: { type: boolean, description: "Saisi sans réseau : déclaré, jamais corroboré d'office" }, saisi_le: { type: string, format: date-time, description: "Heure du téléphone, exigée hors connexion ; 31 jours au plus" } } } ] }
       responses:
         '200':
           description: "Enregistrer le rapport"
@@ -4728,7 +4731,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [organisation, jeton], properties: { organisation: { type: string }, jeton: { type: string } } }
+            schema: { type: object, required: [organisation, jeton], properties: { organisation: { type: string }, jeton: { type: string }, langue: { type: string, enum: [fr, en, pt], default: fr } } }
       responses:
         '200':
           description: "Lire un visa d'accueil (public, jeton du lien reçu ; aucun montant)"
@@ -4746,7 +4749,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [organisation, jeton, certification], properties: { organisation: { type: string }, jeton: { type: string }, nom: { type: string }, fonction: { type: string }, ordres: { type: array, items: { type: integer } }, arrivee: { type: string, format: date }, depart: { type: string, format: date }, observation: { type: string }, certification: { type: boolean } } }
+            schema: { type: object, required: [organisation, jeton, certification], properties: { organisation: { type: string }, jeton: { type: string }, langue: { type: string, enum: [fr, en, pt], default: fr }, nom: { type: string }, fonction: { type: string }, ordres: { type: array, items: { type: integer } }, arrivee: { type: string, format: date }, depart: { type: string, format: date }, observation: { type: string }, certification: { type: boolean } } }
       responses:
         '200':
           description: "Attester une arrivée, puis un départ (public)"
@@ -4764,7 +4767,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [organisation, jeton], properties: { organisation: { type: string }, jeton: { type: string } } }
+            schema: { type: object, required: [organisation, jeton], properties: { organisation: { type: string }, jeton: { type: string }, langue: { type: string, enum: [fr, en, pt], default: fr } } }
       responses:
         '200': { $ref: '#/components/responses/Pdf' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -4780,7 +4783,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [sens], properties: { sens: { type: string, enum: [ARRIVEE, DEPART] }, etape_id: { type: integer }, date: { type: string, format: date }, latitude: { type: number }, longitude: { type: number }, precision: { type: number }, code: { type: string }, note: { type: string } } }
+            schema: { type: object, required: [sens], properties: { sens: { type: string, enum: [ARRIVEE, DEPART] }, etape_id: { type: integer }, date: { type: string, format: date }, latitude: { type: number }, longitude: { type: number }, precision: { type: number }, code: { type: string }, note: { type: string }, cle_saisie: { type: string, format: uuid, description: "Clé d'idempotence : la même saisie rejouée n'est enregistrée qu'une fois" }, hors_connexion: { type: boolean, description: "Saisi sans réseau : déclaré, jamais corroboré d'office" }, saisi_le: { type: string, format: date-time, description: "Heure du téléphone, exigée hors connexion ; 31 jours au plus" } } }
       responses:
         '201':
           description: "Signaler son arrivée ou son départ (position facultative, code affiché sur place, ou après coup)"
@@ -4862,6 +4865,8 @@ paths:
       tags: [Carnet]
       summary: "Attestation à faire signer sur papier"
       x-permission: carnet.consulter
+      parameters:
+        - { name: langue, in: query, schema: { type: string, enum: [fr, en, pt], default: fr } }
       responses:
         '200': { $ref: '#/components/responses/Pdf' }
         '403': { $ref: '#/components/responses/Forbidden' }

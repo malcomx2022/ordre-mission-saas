@@ -1,4 +1,6 @@
 import { beforeEach } from 'vitest'
+import { pays } from '../../composables/usePays'
+import { BENIN } from '../../../e2e/donnees-pays'
 import { definirReferentiels } from '../../utils/referentiels'
 
 /** Référentiels du modèle « Administration béninoise », chargés avant chaque test. */
@@ -15,6 +17,7 @@ export const REFERENTIELS = {
     { id: 3, code: 'EXT_ZONE_II', libelle: 'Extérieur — Zone II', portee: 'EXTERIEUR' as const, jumelle: 'EXT_ZONE_III' },
     { id: 4, code: 'EXT_ZONE_III', libelle: 'Extérieur — Zone III', portee: 'EXTERIEUR' as const, jumelle: 'EXT_ZONE_II' },
   ],
+  centres: [], projets: [], bailleurs: [], sites: [], vehicules: [], modeles_om: [],
   types: [
     { id: 1, code: 'UN_REPAS', libelle: 'Un repas', portee: 'INTERIEUR' as const },
     { id: 2, code: 'DEUX_REPAS', libelle: 'Deux repas', portee: 'INTERIEUR' as const },
@@ -25,4 +28,7 @@ export const REFERENTIELS = {
   ],
 }
 
-beforeEach(() => definirReferentiels(REFERENTIELS))
+beforeEach(() => {
+  definirReferentiels(REFERENTIELS)
+  pays.value = BENIN
+})

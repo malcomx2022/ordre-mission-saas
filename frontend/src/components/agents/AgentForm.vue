@@ -2,7 +2,8 @@
 /* eslint-disable vue/no-mutating-props -- édition directe de l'objet formulaire réactif fourni par la vue */
 import { computed, ref, watch } from 'vue'
 import AppButton from '@/components/shared/AppButton.vue'
-import { categorieDeduite, operateurPour, telephoneValide } from '@/utils/benin'
+import { categorieDeduite } from '@/utils/saisie'
+import { enDevise, operateurLabel, operateurPour, operateurs, pays, telephoneValide } from '@/composables/usePays'
 import AppCombobox from '@/components/shared/AppCombobox.vue'
 import { categorieLabel, useReferentiels } from '@/composables/useReferentiels'
 import { agentsService } from '@/services/agents'
@@ -84,7 +85,7 @@ function err(champ: string): string | null {
         <input v-model.number="form.indice" type="number" min="0" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-body focus:outline-none focus:border-marque-500">
       </div>
       <div>
-        <label class="text-[11px] text-gray-500 font-body block mb-1">Salaire brut (FCFA)</label>
+        <label class="text-[11px] text-gray-500 font-body block mb-1">Salaire brut {{ enDevise }}</label>
         <input v-model.number="form.salaire_brut" type="number" min="0" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-body focus:outline-none focus:border-marque-500">
       </div>
       <div>
@@ -101,26 +102,26 @@ function err(champ: string): string | null {
       </div>
       <div></div>
       <div>
-        <label class="text-[11px] text-gray-500 font-body block mb-1">Téléphone (10 chiffres, 01…)</label>
+        <label class="text-[11px] text-gray-500 font-body block mb-1">Téléphone <template v-if="pays">({{ pays.telephone.exemple }})</template></label>
         <input
           v-model="form.telephone"
           type="text"
-          maxlength="10"
+          inputmode="tel"
+          maxlength="20"
           class="w-full px-4 py-2.5 rounded-xl border text-sm font-body focus:outline-none focus:border-marque-500"
           :class="form.telephone && !telOk ? 'border-red-400' : 'border-gray-200'"
         >
-        <p v-if="form.telephone && !telOk" class="text-[11px] text-red-500 mt-1">Format invalide : 10 chiffres débutant par 01.</p>
+        <p v-if="form.telephone && !telOk" class="text-[11px] text-red-500 mt-1">{{ pays?.telephone.regle }}</p>
         <p v-else-if="err('telephone')" class="text-[11px] text-red-500 mt-1">{{ err('telephone') }}</p>
       </div>
       <div>
         <label class="text-[11px] text-gray-500 font-body block mb-1">Opérateur</label>
         <select v-model="form.operateur" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-body focus:outline-none focus:border-marque-500">
-          <option value="MTN">MTN</option>
-          <option value="MOOV">MOOV</option>
+          <option v-for="o in operateurs" :key="o.code" :value="o.code">{{ o.libelle }}</option>
         </select>
         <p v-if="operateurIncoherent" class="text-[11px] text-gold-600 mt-1">
-          Le numéro correspond à {{ operateurDeduit }}.
-          <button type="button" class="underline font-semibold" @click="appliquerOperateurDeduit">Appliquer {{ operateurDeduit }}</button>
+          Le numéro correspond à {{ operateurLabel(operateurDeduit) }}.
+          <button type="button" class="underline font-semibold" @click="appliquerOperateurDeduit">Appliquer {{ operateurLabel(operateurDeduit) }}</button>
         </p>
       </div>
     </div>

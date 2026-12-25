@@ -8,6 +8,7 @@ import { agentsService } from '@/services/agents'
 import { ordresService } from '@/services/ordres'
 import { useAuth } from '@/composables/useAuth'
 import { categorieLabel } from '@/composables/useReferentiels'
+import { operateurLabel, symbole, teinteOperateur } from '@/composables/usePays'
 import type { Agent, OrdreMission } from '@/types'
 
 const route = useRoute()
@@ -70,11 +71,11 @@ function statutVariant(s: string) {
               <span>Matricule : <strong>{{ agent.matricule }}</strong></span>
               <span>IFU : {{ agent.ifu || '—' }}</span>
               <span>Indice : {{ agent.indice ?? '—' }}</span>
-              <span>Salaire brut : {{ agent.salaire_brut ? fmt(agent.salaire_brut) + ' FCFA' : '—' }}</span>
+              <span>Salaire brut : {{ agent.salaire_brut ? fmt(agent.salaire_brut) + ' ' + symbole : '—' }}</span>
               <span>Responsable : {{ agent.responsable_nom || '—' }}</span>
               <span>Téléphone : <span class="font-mono">{{ agent.telephone }}</span></span>
               <span>Opérateur :
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" :class="agent.operateur === 'MTN' ? 'bg-gold-50 text-gold-600' : 'bg-blue-50 text-blue-600'">{{ agent.operateur }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" :class="teinteOperateur(agent.operateur)">{{ operateurLabel(agent.operateur) }}</span>
               </span>
             </div>
           </div>
@@ -85,7 +86,7 @@ function statutVariant(s: string) {
             </div>
             <div class="text-center px-4 py-3 bg-marque-50 rounded-xl">
               <p class="text-2xl font-display font-bold text-marque-700">{{ fmt(stats.montant) }}</p>
-              <p class="text-[11px] font-body text-marque-600">Total FCFA</p>
+              <p class="text-[11px] font-body text-marque-600">Total {{ symbole }}</p>
             </div>
           </div>
         </div>

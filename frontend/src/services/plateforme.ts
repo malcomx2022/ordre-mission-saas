@@ -10,9 +10,33 @@ export interface OrganisationCliente {
   suspendue_le: string | null
   created_at: string | null
   nb_comptes?: number
+  pays?: string
+}
+
+/** Analyses consignées avant d'ouvrir un pays : l'application les garde, elle ne les fait pas. */
+export interface AnalysesPays {
+  juridique_par: string
+  juridique_le: string
+  juridique_reference: string
+  securite_par: string
+  securite_le: string
+  conclusions: string
+}
+
+export interface PaysPlateforme {
+  code: string
+  nom: string
+  devise: string
+  indicatif: string
+  operateurs: string[]
+  origine: boolean
+  ouvert: boolean
+  nb_organisations: number
+  historique: (AnalysesPays & { id: number; ouvert_par_nom: string; ouvert_le: string; ferme_le: string | null; ferme_par_nom: string | null; motif_fermeture: string | null })[]
 }
 
 export interface NouvelleOrganisation {
+  pays: string
   code: string
   nom: string
   sigle: string | null
@@ -54,6 +78,18 @@ export const plateformeService = {
 
   async reactiver(id: number): Promise<void> {
     await api.post(`/api/plateforme/organisations/${id}/reactiver`)
+  },
+
+  async pays(): Promise<PaysPlateforme[]> {
+    return unwrap((await api.get('/api/plateforme/pays')).data)
+  },
+
+  async ouvrirPays(code: string, analyses: AnalysesPays): Promise<PaysPlateforme[]> {
+    return unwrap((await api.post(`/api/plateforme/pays/${code}/ouvrir`, analyses)).data)
+  },
+
+  async fermerPays(code: string, motif: string): Promise<PaysPlateforme[]> {
+    return unwrap((await api.post(`/api/plateforme/pays/${code}/fermer`, { motif })).data)
   },
 
   async journal(): Promise<LigneJournal[]> {

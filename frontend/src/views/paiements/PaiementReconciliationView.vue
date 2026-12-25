@@ -20,7 +20,7 @@ onMounted(charger)
     <div class="max-w-5xl mx-auto space-y-5">
       <AppCard>
         <ol class="list-decimal pl-5 space-y-1 text-sm font-body text-gray-700">
-          <li>Générez le fichier du lot et déposez-le sur la plateforme de MTN ou de Moov.</li>
+          <li>Générez le fichier du lot et déposez-le sur la plateforme de l’opérateur.</li>
           <li>Téléchargez le relevé que l’opérateur rend, puis importez-le ici.</li>
           <li>L’application propose payé ou échec ; vous décidez de chaque versement.</li>
         </ol>

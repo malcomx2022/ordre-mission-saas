@@ -12,6 +12,7 @@ import { getErrorMessage, getValidationErrors } from '@/composables/useApi'
 import { useReferentiels, zoneLabel, zoneParDefaut } from '@/composables/useReferentiels'
 import { useToast } from '@/composables/useToast'
 import { CHAMP, ETIQUETTE, dateFr, montantFr } from '@/utils/mission'
+import { enDevise } from '@/composables/usePays'
 import type { CircuitEtape, EtatCircuit, Simulation } from '@/types'
 
 const toast = useToast()
@@ -159,7 +160,7 @@ const ICONE = 'w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opa
                   <legend class="sr-only">Conditions de l’étape {{ i + 1 }}</legend>
                   <p class="text-xs font-body text-gray-500 mb-3">Conditions (sans condition, l’étape s’applique à toutes les demandes)</p>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <label class="block"><span :class="ETIQUETTE">À partir d’un montant estimé de (FCFA)</span><input v-model.number="e.montant_min" type="number" min="0" placeholder="Tout montant" :class="CHAMP"></label>
+                    <label class="block"><span :class="ETIQUETTE">À partir d’un montant estimé de {{ enDevise }}</span><input v-model.number="e.montant_min" type="number" min="0" placeholder="Tout montant" :class="CHAMP"></label>
                     <label class="min-h-10 flex items-center gap-2 text-sm font-body text-gray-700 sm:pt-5"><input v-model="e.sur_projet" type="checkbox" class="w-4 h-4 rounded border-gray-300 text-marque-500"> Missions rattachées à un projet</label>
                     <div class="sm:col-span-2"><p :class="ETIQUETTE">Zones</p>
                       <div class="flex flex-wrap gap-x-4"><label v-for="z in zones" :key="z.code" class="min-h-10 inline-flex items-center gap-2 text-sm font-body text-gray-700"><input v-model="e.zones" type="checkbox" :value="z.code" class="w-4 h-4 rounded border-gray-300 text-marque-500"> {{ z.libelle_court || z.libelle }}</label></div>
@@ -184,7 +185,7 @@ const ICONE = 'w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opa
           <h2 class="font-display font-bold text-gray-800">Essayer le circuit</h2>
           <p class="text-xs font-body text-gray-500 mb-4">Décrivez une demande : vous verrez qui devra l’approuver{{ edition ? ', selon le brouillon' : '' }}.</p>
           <form class="grid grid-cols-1 sm:grid-cols-2 gap-4" @submit.prevent="essayer">
-            <label class="block"><span :class="ETIQUETTE">Montant estimé (FCFA)</span><input v-model.number="cas.montant" type="number" min="0" required :class="CHAMP" name="montant"></label>
+            <label class="block"><span :class="ETIQUETTE">Montant estimé {{ enDevise }}</span><input v-model.number="cas.montant" type="number" min="0" required :class="CHAMP" name="montant"></label>
             <label class="block"><span :class="ETIQUETTE">Zone</span><select v-model="cas.zone_code" required :class="CHAMP"><option v-for="z in zones" :key="z.code" :value="z.code">{{ z.libelle_court || z.libelle }}</option></select></label>
             <label v-if="projets.length" class="block"><span :class="ETIQUETTE">Projet</span><select v-model="cas.projet_id" :class="CHAMP"><option :value="null">Aucun</option><option v-for="p in projets" :key="p.id" :value="p.id">{{ p.libelle }}</option></select></label>
             <div><span :class="ETIQUETTE">Demandeur (pour trouver son responsable)</span><AppCombobox v-model="(cas.agent_id as number | null)" :fetcher="chercher" placeholder="Nom ou matricule…" /></div>

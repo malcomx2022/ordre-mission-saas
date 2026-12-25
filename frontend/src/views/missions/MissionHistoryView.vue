@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import { useApi } from '@/composables/useApi'
+import { symbole } from '@/composables/usePays'
 import { ACTIONS_PREUVE, decisionAnnulee, libelleDecisionAnnulee } from '@/utils/audit'
 
 const route = useRoute()
@@ -76,7 +77,7 @@ function formatDetails(details: unknown): string {
     if (annulee) elements.push(libelleDecisionAnnulee(annulee))
     return elements.filter(Boolean).join(' · ')
   }
-  if (d.motif && d.nb_jours != null) return `${d.nb_jours} jour(s), écart ${d.delta ?? 0} FCFA — ${d.motif}`
+  if (d.motif && d.nb_jours != null) return `${d.nb_jours} jour(s), écart ${d.delta ?? 0} ${symbole.value} — ${d.motif}`
   if (d.motif) return d.motif
   if (d.statut) return `Statut : ${d.statut}`
   return JSON.stringify(details)

@@ -45,7 +45,7 @@ async function retirer(id: number) {
         </li>
       </ul>
       <p v-else class="text-sm font-body text-gray-500 mb-3">Transport, carburant, hébergement… Déclarez ici ce que vos indemnités ne couvrent pas, avec la pièce.</p>
-      <DepenseForm v-if="saisie" :natures="d.natures" :envoyer="envoyer" @annuler="saisie = false" @enregistree="saisie = false; charger()" />
+      <DepenseForm v-if="saisie" :natures="d.natures" :devises="d.devises" :bailleur="d.bailleur" :envoyer="envoyer" @annuler="saisie = false" @enregistree="saisie = false; charger()" />
       <AppButton v-else-if="d.ouvert" type="button" variant="outline" data-test="ajouter-depense" @click="saisie = true">Ajouter une dépense</AppButton>
       <div v-if="d.liquidation" class="mt-4 pt-4 border-t border-gray-100">
         <h3 class="font-display font-semibold text-gray-800 text-sm mb-1">Votre compte, {{ d.liquidation.jours_retenus }} jour(s) retenu(s)</h3>

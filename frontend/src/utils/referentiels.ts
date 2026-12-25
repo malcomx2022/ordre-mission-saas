@@ -12,7 +12,9 @@ export interface Reference {
 export interface CategorieRef extends Reference { indice_min?: number | null; salaire_min?: number | null }
 export interface ZoneRef extends Reference { portee: 'INTERIEUR' | 'EXTERIEUR'; mots_cles?: string[]; jumelle?: string | null }
 export interface TypeRef extends Reference { portee: 'INTERIEUR' | 'EXTERIEUR' | 'TOUTES' }
-export interface ProjetRef extends Reference { bailleur?: string | null; date_debut?: string | null; date_fin?: string | null }
+export interface ProjetRef extends Reference { bailleur_id?: number | null; budget?: number | null; date_debut?: string | null; date_fin?: string | null }
+/** Règles d'un financeur : ce qu'il prend en charge et ce qu'il exige. */
+export interface BailleurRef extends Reference { natures: string[]; pieces: string[]; indemnites: boolean; justificatif_obligatoire: boolean; consignes?: string | null }
 export interface SiteRef extends Reference { adresse?: string | null; contact_nom?: string | null; contact_telephone?: string | null }
 export interface VehiculeRef extends Reference { places?: number | null }
 export interface ModeleOmRef { id: number; nom: string; par_defaut: boolean; champs_obligatoires: string[] }
@@ -23,6 +25,7 @@ export interface Referentiels {
   types: TypeRef[]
   centres: Reference[]
   projets: ProjetRef[]
+  bailleurs: BailleurRef[]
   sites: SiteRef[]
   vehicules: VehiculeRef[]
   modeles_om: ModeleOmRef[]
@@ -31,7 +34,7 @@ export interface Referentiels {
 }
 
 const VIDES: Referentiels = {
-  categories: [], zones: [], types: [], centres: [], projets: [], sites: [], vehicules: [], modeles_om: [],
+  categories: [], zones: [], types: [], centres: [], projets: [], bailleurs: [], sites: [], vehicules: [], modeles_om: [],
   categorie_par_seuils: false,
 }
 

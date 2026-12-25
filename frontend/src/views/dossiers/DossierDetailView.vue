@@ -80,7 +80,7 @@ const synthese = computed(() => {
             <li class="break-words"><span class="font-semibold">Rapport</span> :
               <template v-if="d.rapport">{{ STATUTS_RAPPORT[d.rapport.statut as StatutRapport].label.toLowerCase() }}, rédigé par {{ d.rapport.auteur }}<template v-if="d.rapport.decide_par">, examiné par {{ d.rapport.decide_par }}</template></template><template v-else>non rendu</template>
             </li>
-            <li v-for="l in d.livrables" :key="`l${l.id}`" class="break-words"><span class="font-semibold">Livrable</span> : {{ l.intitule }}, {{ l.fichier ? 'remis' : 'non remis' }}</li>
+            <li v-for="l in d.livrables" :key="`l${l.id}`" class="break-words"><span class="font-semibold">Livrable</span> : {{ l.intitule }}, {{ l.fichier ? 'remis' : 'non remis' }}<template v-if="l.exige_par"> (exigé par {{ l.exige_par }})</template></li>
           </ul>
         </AppCard>
 
@@ -99,7 +99,7 @@ const synthese = computed(() => {
               <ul v-if="o.preuves.length"><li v-for="p in o.preuves" :key="p.id">{{ p.nom ?? 'Pièce' }}, {{ PREUVES[p.statut] ?? p.statut }}</li></ul><p v-else class="text-gray-500">Aucune preuve</p>
             </section>
             <section><h3>Dépenses</h3>
-              <ul v-if="o.depenses.length" class="space-y-1"><li v-for="x in o.depenses" :key="x.id">{{ x.libelle }}, {{ montantFr(x.statut === 'ACCEPTEE' ? x.montant_retenu : x.montant) }} <AppBadge :variant="STATUTS_DEPENSE[x.statut].variant">{{ STATUTS_DEPENSE[x.statut].label }}</AppBadge></li></ul><p v-else class="text-gray-500">Aucune dépense</p>
+              <ul v-if="o.depenses.length" class="space-y-1"><li v-for="x in o.depenses" :key="x.id">{{ x.libelle }}, {{ montantFr(x.statut === 'ACCEPTEE' ? x.montant_retenu : x.montant) }} <AppBadge :variant="STATUTS_DEPENSE[x.statut].variant">{{ STATUTS_DEPENSE[x.statut].label }}</AppBadge><template v-if="x.charge"> · {{ x.charge === 'BAILLEUR' ? 'bailleur' : 'organisation' }}</template></li></ul><p v-else class="text-gray-500">Aucune dépense</p>
             </section>
             <section><h3>Compte et règlements</h3>
               <p v-if="o.liquidation">{{ montantFr(o.liquidation.total) }} dus pour {{ o.liquidation.jours_retenus }} jour(s) <AppBadge :variant="STATUTS_LIQUIDATION[o.liquidation.statut].variant">{{ STATUTS_LIQUIDATION[o.liquidation.statut].label }}</AppBadge></p>

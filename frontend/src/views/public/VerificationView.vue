@@ -3,9 +3,11 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import PagePublique from '@/components/shared/PagePublique.vue'
+import ChoixLangue from '@/components/shared/ChoixLangue.vue'
 import AppAlert from '@/components/shared/AppAlert.vue'
 import { inscriptionService } from '@/services/inscription'
 import { getErrorMessage } from '@/composables/useApi'
+import { t } from '@/utils/langue'
 import type { Verification } from '@/types'
 
 const { organisation, code } = useRoute().params as { organisation: string; code: string }
@@ -32,17 +34,18 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PagePublique titre="Vérification d’un ordre de mission">
-    <AppAlert v-if="echec" type="error" role="alert">{{ echec }}</AppAlert>
-    <p v-else-if="!v" class="text-sm font-body text-gray-500">Vérification…</p>
+  <PagePublique :titre="t('Vérification d’un ordre de mission')">
+    <ChoixLangue />
+    <AppAlert v-if="echec" type="error" role="alert">{{ t(echec) }}</AppAlert>
+    <p v-else-if="!v" class="text-sm font-body text-gray-500">{{ t('Vérification…') }}</p>
     <template v-else>
-      <AppAlert :type="ETATS[v.etat].type" role="status"><p class="font-display font-bold text-base">{{ ETATS[v.etat].titre }}</p><p>{{ ETATS[v.etat].texte }}</p></AppAlert>
+      <AppAlert :type="ETATS[v.etat].type" role="status"><p class="font-display font-bold text-base">{{ t(ETATS[v.etat].titre) }}</p><p>{{ t(ETATS[v.etat].texte) }}</p></AppAlert>
       <dl class="mt-5 grid grid-cols-1 gap-3 text-sm font-body [&_dt]:text-[11px] [&_dt]:text-gray-500 [&_dd]:text-gray-800 [&_dd]:break-words">
-        <div><dt>Organisation</dt><dd>{{ v.organisation }}</dd></div>
-        <div><dt>Référence</dt><dd class="font-semibold">{{ v.reference }} (version {{ v.version }})</dd></div>
-        <div><dt>Période</dt><dd>du {{ v.du }} au {{ v.au }}</dd></div>
-        <div><dt>Émis le</dt><dd>{{ v.emis_le }}</dd></div>
-        <div v-if="v.retire_le"><dt>Retiré le</dt><dd>{{ v.retire_le }}</dd></div>
+        <div><dt>{{ t('Organisation') }}</dt><dd>{{ v.organisation }}</dd></div>
+        <div><dt>{{ t('Référence') }}</dt><dd class="font-semibold">{{ v.reference }} ({{ t('version') }} {{ v.version }})</dd></div>
+        <div><dt>{{ t('Période') }}</dt><dd>{{ t('du {du} au {au}', { du: v.du, au: v.au }) }}</dd></div>
+        <div><dt>{{ t('Émis le') }}</dt><dd>{{ v.emis_le }}</dd></div>
+        <div v-if="v.retire_le"><dt>{{ t('Retiré le') }}</dt><dd>{{ v.retire_le }}</dd></div>
       </dl>
     </template>
   </PagePublique>

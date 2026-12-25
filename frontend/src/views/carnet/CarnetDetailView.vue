@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppCard from '@/components/shared/AppCard.vue'
@@ -7,6 +7,7 @@ import AppAlert from '@/components/shared/AppAlert.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import HorsConnexion from '@/components/demandes/HorsConnexion.vue'
+import SaisiesEnAttente from '@/components/demandes/SaisiesEnAttente.vue'
 import CarnetPassages from '@/components/terrain/CarnetPassages.vue'
 import CarnetDepenses from '@/components/terrain/CarnetDepenses.vue'
 import RapportLecture from '@/components/demandes/RapportLecture.vue'
@@ -14,6 +15,7 @@ import { carnetService } from '@/services/carnet'
 import { demandesService } from '@/services/demandes'
 import { getErrorMessage, getValidationErrors } from '@/composables/useApi'
 import { enLigne } from '@/composables/useConnexion'
+import { deposer as deposerSaisie, envois, sansReponse, useSaisies } from '@/composables/useSaisies'
 import { useToast } from '@/composables/useToast'
 import { CHAMP, ETIQUETTE, STATUTS_RAPPORT, aujourdhui, dateFr, periodeFr } from '@/utils/mission'
 import { RUBRIQUES_RAPPORT, type Carnet, type RapportSaisie } from '@/types'
@@ -26,9 +28,15 @@ const enCours = ref('')
 const erreurs = ref<Record<string, string[]>>({})
 const rapport = ref<RapportSaisie>({ depart_reel: '', retour_reel: '', activites: '', resultats: '', difficultes: '', recommandations: '' })
 
+const { saisies } = useSaisies(id)
+/** Version du rapport sur laquelle on écrit : le serveur refuse d'en écraser une plus récente. */
+const version = ref(0)
 function reprendreRapport(m: Carnet) {
+  version.value = m.rapport?.version ?? 0
+  // Texte gardé sur l'appareil et pas encore parti : c'est lui que l'on continue.
+  const attente = saisies.value.find((s) => s.type === 'rapport' && !s.conflit && !s.refus)
   // Dates prévues proposées d'emblée : il suffit de les corriger si la réalité a différé.
-  const r = m.rapport
+  const r = attente?.type === 'rapport' ? attente.donnees : m.rapport
   rapport.value = {
     depart_reel: r?.depart_reel ?? m.date_depart, retour_reel: r?.retour_reel ?? m.date_retour,
     activites: r?.activites ?? '', resultats: r?.resultats ?? '', difficultes: r?.difficultes ?? '', recommandations: r?.recommandations ?? '',
@@ -51,12 +59,17 @@ const AIDES: Record<keyof typeof RUBRIQUES_RAPPORT, string> = {
   recommandations: 'Suites à donner, décisions attendues.',
 }
 
-async function agir(cle: string, action: () => Promise<Carnet>, message: string) {
+// Une saisie en attente vient de partir : la mission est relue, rapport compris.
+watch(envois, async () => {
+  try { c.value = await carnetService.get(id); reprendreRapport(c.value) } catch { /* l'écran garde ce qu'il montre */ }
+})
+
+async function agir(cle: string, action: () => Promise<Carnet>, message = '') {
   enCours.value = cle
   erreurs.value = {}
   try {
     c.value = await action()
-    toast.success(message)
+    if (message) toast.success(message)
   } catch (e) {
     erreurs.value = getValidationErrors(e)
     if (!Object.keys(erreurs.value).length) toast.error(getErrorMessage(e))
@@ -65,11 +78,37 @@ async function agir(cle: string, action: () => Promise<Carnet>, message: string)
   }
 }
 const donnees = () => Object.fromEntries(Object.entries(rapport.value).map(([k, v]) => [k, v || null])) as unknown as RapportSaisie
-const enregistrer = () => agir('rapport', () => carnetService.enregistrerRapport(id, donnees()), 'Rapport enregistré.')
+async function garder(conflit = false) {
+  const { depart_reel, retour_reel, activites, resultats, difficultes, recommandations } = donnees()
+  try {
+    await deposerSaisie({ type: 'rapport', mission: id, titre: c.value!.objet, donnees: { depart_reel, retour_reel, activites, resultats, difficultes, recommandations, version: version.value } }, conflit ? { conflit, hors_connexion: false } : {})
+    if (conflit) toast.warning('Le rapport a changé entre-temps. Votre texte est gardé en haut de l’écran : choisissez la version à conserver.')
+    else toast.success('Rapport gardé sur cet appareil. Il partira au retour du réseau.')
+  } catch {
+    toast.error('Ce navigateur refuse de garder des données : attendez le réseau avant de fermer cette page.')
+  }
+}
+/** Enregistre en ligne ; sans réponse du serveur ou en cas de conflit, le texte reste sur l'appareil. */
+async function ecrire(): Promise<Carnet | null> {
+  try {
+    const m = await carnetService.enregistrerRapport(id, { ...donnees(), version: version.value })
+    toast.success('Rapport enregistré.')
+    version.value = m.rapport?.version ?? 0
+    return m
+  } catch (e) {
+    const conflit = (e as { response?: { status?: number } }).response?.status === 409
+    if (!conflit && !sansReponse(e)) throw e
+    await garder(conflit)
+    return null
+  }
+}
+const enregistrer = () => (enLigne.value ? agir('rapport', async () => (await ecrire()) ?? c.value!) : garder())
 const envoyer = () => agir('envoi', async () => {
-  await carnetService.enregistrerRapport(id, donnees())
-  return carnetService.soumettreRapport(id)
-}, 'Rapport envoyé pour validation.')
+  if (!(await ecrire())) return c.value!
+  const m = await carnetService.soumettreRapport(id)
+  toast.success('Rapport envoyé pour validation.')
+  return m
+})
 
 // ── Livrables ──
 const intitule = ref('')
@@ -99,6 +138,7 @@ const FICHIERS = 'image/jpeg,image/png,application/pdf'
   <AppLayout :title="c?.objet ?? 'Mission'" :subtitle="c?.reference ?? ''">
     <div class="max-w-4xl mx-auto space-y-5">
       <HorsConnexion />
+      <SaisiesEnAttente :mission="id" />
       <AppAlert v-if="echec" type="error" role="alert">{{ echec }} <router-link to="/carnet" class="underline font-semibold">Retour au carnet</router-link></AppAlert>
       <p v-else-if="!c" class="text-center text-sm text-gray-400 font-body py-10">Chargement…</p>
       <template v-else>
@@ -157,10 +197,10 @@ const FICHIERS = 'image/jpeg,image/png,application/pdf'
                 <p class="text-gray-800 break-words">{{ l.intitule }}</p>
                 <p class="text-xs text-gray-500 break-words">
                   <template v-if="l.fichier">Remis par {{ l.depose_par }} le {{ dateFr(l.depose_le) }} : <button type="button" class="min-h-10 text-left font-semibold text-marque-600 underline break-all" @click="telecharger(() => carnetService.livrable(l.id, l.fichier!))">{{ l.fichier }}</button></template>
-                  <template v-else-if="l.echeance">Attendu pour le {{ dateFr(l.echeance) }}</template><template v-else>À remettre</template>
+                  <template v-else-if="l.echeance">Attendu pour le {{ dateFr(l.echeance) }}</template><template v-else>À remettre</template><template v-if="l.exige_par"> · exigé par {{ l.exige_par }}</template>
                 </p>
               </div>
-              <label v-if="c.rapport_ouvert && enLigne" class="min-h-10 inline-flex items-center px-3 rounded-lg text-sm font-display font-semibold text-marque-600 hover:bg-marque-50 cursor-pointer">
+              <label v-if="enLigne && (c.rapport_ouvert || (l.exige_par && !l.fichier))" class="min-h-10 inline-flex items-center px-3 rounded-lg text-sm font-display font-semibold text-marque-600 hover:bg-marque-50 cursor-pointer">
                 {{ enCours === `livrable-${l.id}` ? 'Envoi…' : l.fichier ? 'Remplacer' : 'Déposer' }}
                 <input type="file" class="sr-only" :accept="FICHIERS" :disabled="!!enCours" @change="deposer($event, l.id)">
               </label>
@@ -196,7 +236,7 @@ const FICHIERS = 'image/jpeg,image/png,application/pdf'
               <textarea v-model="rapport[champ]" rows="4" maxlength="20000" :class="CHAMP" :name="champ"></textarea>
             </label>
             <div class="flex flex-wrap justify-end gap-3">
-              <AppButton type="submit" variant="outline" :loading="enCours === 'rapport'" :disabled="!!enCours || !enLigne">Enregistrer</AppButton>
+              <AppButton type="submit" variant="outline" :loading="enCours === 'rapport'" :disabled="!!enCours" data-test="enregistrer-rapport">{{ enLigne ? 'Enregistrer' : 'Garder sur l’appareil' }}</AppButton>
               <AppButton type="button" :loading="enCours === 'envoi'" :disabled="!!enCours || !enLigne" data-test="envoyer-rapport" @click="envoyer">Envoyer pour validation</AppButton>
             </div>
           </form>

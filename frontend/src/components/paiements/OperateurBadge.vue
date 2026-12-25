@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import AppBadge from '@/components/shared/AppBadge.vue'
+import { operateurLabel, teinteOperateur } from '@/composables/usePays'
 import type { Operateur } from '@/types'
 
-defineProps<{
-  operateur: Operateur
-}>()
+defineProps<{ operateur: Operateur }>()
 </script>
 
 <template>
-  <AppBadge :variant="operateur === 'MTN' ? 'warning' : 'info'">{{ operateur }}</AppBadge>
+  <span class="inline-block px-2.5 py-1 rounded-lg text-[11px] font-body font-semibold" :class="teinteOperateur(operateur)">{{ operateurLabel(operateur) }}</span>
 </template>

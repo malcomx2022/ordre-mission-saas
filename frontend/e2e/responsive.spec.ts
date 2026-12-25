@@ -1,3 +1,4 @@
+import { APPLICATION } from './donnees-pays'
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import { ETATS_MISSION_SIGNEE, HISTORIQUE_ORDRE_AMENDE, ORDRE_AMENDE, PREUVES_ORDRE_AMENDE } from './donnees-detail'
 import { REPONSES_MISSION } from './donnees-mission'
@@ -29,7 +30,7 @@ const PERMISSIONS = [
 const USER = { id: 1, name: 'Admin SUPER', email: 'superadmin@demo.test', role: 'SUPER_ADMIN', must_change_password: false }
 
 /** Écrans de l'exploitant de la plateforme (compte hors organisation). */
-const PLATEFORME = ['/plateforme/organisations', '/plateforme/sauvegardes', '/plateforme/journal', '/plateforme/abonnements']
+const PLATEFORME = ['/plateforme/organisations', '/plateforme/sauvegardes', '/plateforme/journal', '/plateforme/abonnements', '/plateforme/pays']
 const EXPLOITANT = { ...USER, name: 'Exploitant', role: 'EXPLOITANT' }
 const ORGANISATIONS = [
   { id: 1, code: 'agence-de-demonstration-nord', nom: 'Agence de Démonstration du Nord', sigle: 'ADN', actif: true, suspendue_le: null, created_at: '2026-12-01T08:00:00Z', nb_comptes: 11 },
@@ -43,7 +44,7 @@ const PUBLICS = ['/login', '/mot-de-passe-oublie', '/preuve', '/inscription', '/
 const CONNECTES = [
   '/', '/agents', '/agents/nouveau', '/agents/import', '/mon-profil',
   '/ordres', '/ordres/nouveau', '/missions', '/etats',
-  '/paiements', '/paiements/mtn', '/paiements/moov', '/paiements/statuts', '/paiements/reconciliation',
+  '/paiements', '/paiements/generer', '/paiements/statuts', '/paiements/reconciliation',
   '/paiements/historique', '/paiements/regularisations', '/preuves',
   '/taux', '/taux/configurer',
   '/rapports', '/rapports/mensuel', '/rapports/agents', '/rapports/trop-percus', '/rapports/export',
@@ -54,6 +55,7 @@ const CONNECTES = [
   '/carnet', '/demandes', '/demandes/toutes', '/demandes/a-approuver', '/demandes/nouvelle', '/delegations', '/comptes-rendus',
   '/presences', '/presences/codes', '/depenses', '/liquidations', '/dossiers',
   '/paiements/transmissions', '/comptabilite', '/admin/prestataire-paiement', '/admin/abonnement',
+  '/taux-change', '/rapports/bailleurs', '/rapports/analyses', '/demandes/hors-connexion',
 ]
 
 /**
@@ -98,6 +100,10 @@ const DETAILS: Record<string, string> = {
   '/admin/prestataire-paiement': 'agence-de-demonstration-nord/fedapay',
   '/admin/abonnement': 'VIREMENT-2026-11-0000000000000981',
   '/plateforme/abonnements': 'Ancienne offre',
+  '/plateforme/pays': '3 organisation(s)',
+  '/taux-change': 'BCEAO, cours moyen',
+  '/rapports/bailleurs': 'Eau potable rurale, phase 3',
+  '/rapports/analyses': 'Péage réglé la veille du départ.',
 }
 const HORS_ORGANISATION = new Set([...PUBLICS, ...PLATEFORME])
 
@@ -127,7 +133,7 @@ function reponseApi(path: string): unknown {
   if (path.endsWith('/api/auth/me')) return { data: USER }
   if (path.endsWith('/api/auth/me/permissions')) return { data: PERMISSIONS }
   if (path.endsWith('/parametres/part-avance')) return { data: 70 }
-  if (path.endsWith('/parametres/application')) return { data: { nom: 'Ordres de mission', operateurs: { MTN: true, MOOV: true }, abonnement: { etat: 'EN_RETARD', fin: '2026-12-14', limite_grace: '2026-12-29' } } }
+  if (path.endsWith('/parametres/application')) return { data: { ...APPLICATION, abonnement: { etat: 'EN_RETARD', fin: '2026-12-14', limite_grace: '2026-12-29' } } }
   if (path.endsWith('/api/ordres/17')) return ORDRE_AMENDE
   if (path.endsWith('/api/ordres/17/preuves')) return PREUVES_ORDRE_AMENDE
   if (path.endsWith('/api/ordres/17/historique')) return HISTORIQUE_ORDRE_AMENDE

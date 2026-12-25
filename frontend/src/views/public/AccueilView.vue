@@ -3,14 +3,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import PagePublique from '@/components/shared/PagePublique.vue'
+import ChoixLangue from '@/components/shared/ChoixLangue.vue'
 import AppAlert from '@/components/shared/AppAlert.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import { accueilService } from '@/services/terrain'
 import { saveBlob } from '@/services/http'
 import { getErrorMessage } from '@/composables/useApi'
 import { useActions } from '@/composables/useActions'
-import { CHAMP, ETIQUETTE, aujourdhui, dateFr, periodeFr } from '@/utils/mission'
+import { CHAMP, ETIQUETTE, aujourdhui, dateFr } from '@/utils/mission'
 import { instantFr } from '@/utils/terrain'
+import { t } from '@/utils/langue'
 import type { Accueil } from '@/types'
 
 const route = useRoute()
@@ -41,47 +43,48 @@ const signer = () => agir('signer', async () => {
   const suite = { depart: f.depart || null, observation: f.observation.trim() || null, certification: f.certification }
   // Déjà signée : seul le départ, encore inconnu à l'arrivée, peut s'ajouter.
   reprendre(await accueilService.signer(organisation, jeton, signature.value ? suite : { nom: f.nom.trim(), fonction: f.fonction.trim(), ordres: f.ordres, arrivee: f.arrivee, ...suite }))
-}, 'Merci : l’attestation est signée.')
+}, t('Merci : l’attestation est signée.'))
 const telecharger = () => agir('pdf', async () => saveBlob(await accueilService.attestation(organisation, jeton), 'attestation-de-passage.pdf'))
 </script>
 
 <template>
-  <PagePublique titre="Attester un passage">
-    <AppAlert v-if="echec" type="error" role="alert">{{ echec }}</AppAlert>
-    <p v-else-if="!a" class="text-sm font-body text-gray-500">Chargement…</p>
+  <PagePublique :titre="t('Attester un passage')">
+    <ChoixLangue />
+    <AppAlert v-if="echec" type="error" role="alert">{{ t(echec) }}</AppAlert>
+    <p v-else-if="!a" class="text-sm font-body text-gray-500">{{ t('Chargement…') }}</p>
     <div v-else class="space-y-5">
       <dl class="grid grid-cols-1 gap-3 text-sm font-body [&_dt]:text-[11px] [&_dt]:text-gray-500 [&_dd]:text-gray-800 [&_dd]:break-words">
-        <div><dt>Mission</dt><dd class="font-semibold">{{ a.objet }}</dd></div>
-        <div><dt>Lieu</dt><dd>{{ a.lieu }}</dd></div>
-        <div><dt>Passage prévu</dt><dd>{{ periodeFr(a.date_arrivee, a.date_depart) }}</dd></div>
+        <div><dt>{{ t('Mission') }}</dt><dd class="font-semibold">{{ a.objet }}</dd></div>
+        <div><dt>{{ t('Lieu') }}</dt><dd>{{ a.lieu }}</dd></div>
+        <div><dt>{{ t('Passage prévu') }}</dt><dd>{{ t('du {du} au {au}', { du: dateFr(a.date_arrivee), au: dateFr(a.date_depart) }) }}</dd></div>
       </dl>
 
       <AppAlert v-if="signature" type="success" role="status">
-        <p class="font-display font-bold">Attestation signée</p>
-        <p>{{ signature.nom }}, {{ signature.fonction }}, le {{ instantFr(signature.le) }}. Arrivée le {{ dateFr(signature.arrivee) }}<template v-if="signature.depart">, départ le {{ dateFr(signature.depart) }}</template>.</p>
+        <p class="font-display font-bold">{{ t('Attestation signée') }}</p>
+        <p>{{ t('{nom}, {fonction}, le {le}. Arrivée le {arrivee}', { nom: signature.nom, fonction: signature.fonction, le: instantFr(signature.le), arrivee: dateFr(signature.arrivee) }) }}<template v-if="signature.depart">, {{ t('départ le {depart}', { depart: dateFr(signature.depart) }) }}</template>.</p>
         <p class="mt-1">{{ a.personnes.filter((p) => signature!.ordres.includes(p.id)).map((p) => p.nom).join(', ') }}</p>
       </AppAlert>
-      <AppButton v-if="signature" type="button" variant="outline" class="w-full" :loading="enCours === 'pdf'" @click="telecharger">Télécharger l’attestation</AppButton>
+      <AppButton v-if="signature" type="button" variant="outline" class="w-full" :loading="enCours === 'pdf'" @click="telecharger">{{ t('Télécharger l’attestation') }}</AppButton>
 
       <form v-if="!a.close && (!signature || !signature.depart)" class="space-y-4" @submit.prevent="signer">
         <AppAlert v-if="Object.keys(erreurs).length" type="error" role="alert"><p v-for="m in Object.values(erreurs).flat()" :key="m">{{ m }}</p></AppAlert>
         <template v-if="!signature">
           <fieldset>
-            <legend :class="ETIQUETTE">Personnes que vous avez reçues *</legend>
+            <legend :class="ETIQUETTE">{{ t('Personnes que vous avez reçues') }} *</legend>
             <label v-for="p in a.personnes" :key="p.id" class="min-h-10 flex items-center gap-3 text-sm font-body text-gray-800"><input v-model="form.ordres" type="checkbox" :value="p.id" name="ordres" class="w-4 h-4 shrink-0 rounded border-gray-300 text-marque-500"><span class="min-w-0 break-words">{{ p.nom }} <span class="text-xs text-gray-500">{{ p.reference }}</span></span></label>
           </fieldset>
-          <label class="block"><span :class="ETIQUETTE">Votre nom *</span><input v-model="form.nom" required maxlength="150" autocomplete="name" :class="CHAMP" name="nom"></label>
-          <label class="block"><span :class="ETIQUETTE">Votre fonction *</span><input v-model="form.fonction" required maxlength="150" autocomplete="organization-title" :class="CHAMP" name="fonction"></label>
-          <label class="block"><span :class="ETIQUETTE">Arrivée le *</span><input v-model="form.arrivee" type="date" required :max="aujourdhui()" :class="CHAMP" name="arrivee"></label>
+          <label class="block"><span :class="ETIQUETTE">{{ t('Votre nom') }} *</span><input v-model="form.nom" required maxlength="150" autocomplete="name" :class="CHAMP" name="nom"></label>
+          <label class="block"><span :class="ETIQUETTE">{{ t('Votre fonction') }} *</span><input v-model="form.fonction" required maxlength="150" autocomplete="organization-title" :class="CHAMP" name="fonction"></label>
+          <label class="block"><span :class="ETIQUETTE">{{ t('Arrivée le') }} *</span><input v-model="form.arrivee" type="date" required :max="aujourdhui()" :class="CHAMP" name="arrivee"></label>
         </template>
-        <p v-else class="text-sm font-body text-gray-600">Le départ n’était pas encore connu : vous pouvez l’ajouter.</p>
-        <label class="block"><span :class="ETIQUETTE">Départ le{{ signature ? ' *' : ' (si la mission est repartie)' }}</span><input v-model="form.depart" type="date" :required="!!signature" :max="aujourdhui()" :class="CHAMP" name="depart"></label>
-        <label v-if="!signature" class="block"><span :class="ETIQUETTE">Observation (facultatif)</span><textarea v-model="form.observation" rows="3" maxlength="2000" :class="CHAMP" name="observation"></textarea></label>
-        <label class="min-h-10 flex items-start gap-3 text-sm font-body text-gray-700"><input v-model="form.certification" type="checkbox" required name="certification" class="mt-1 w-4 h-4 shrink-0 rounded border-gray-300 text-marque-500"><span>Je certifie l’exactitude de ces informations. Mon nom, ma fonction et l’heure de signature sont conservés au dossier de la mission.</span></label>
-        <AppButton type="submit" class="w-full" :loading="enCours === 'signer'">{{ signature ? 'Ajouter le départ' : 'Signer l’attestation' }}</AppButton>
+        <p v-else class="text-sm font-body text-gray-600">{{ t('Le départ n’était pas encore connu : vous pouvez l’ajouter.') }}</p>
+        <label class="block"><span :class="ETIQUETTE">{{ t('Départ le') }} {{ signature ? '*' : t('(si la mission est repartie)') }}</span><input v-model="form.depart" type="date" :required="!!signature" :max="aujourdhui()" :class="CHAMP" name="depart"></label>
+        <label v-if="!signature" class="block"><span :class="ETIQUETTE">{{ t('Observation (facultatif)') }}</span><textarea v-model="form.observation" rows="3" maxlength="2000" :class="CHAMP" name="observation"></textarea></label>
+        <label class="min-h-10 flex items-start gap-3 text-sm font-body text-gray-700"><input v-model="form.certification" type="checkbox" required name="certification" class="mt-1 w-4 h-4 shrink-0 rounded border-gray-300 text-marque-500"><span>{{ t('Je certifie l’exactitude de ces informations. Mon nom, ma fonction et l’heure de signature sont conservés au dossier de la mission.') }}</span></label>
+        <AppButton type="submit" class="w-full" :loading="enCours === 'signer'">{{ t(signature ? 'Ajouter le départ' : 'Signer l’attestation') }}</AppButton>
       </form>
-      <p v-if="!signature && !a.close" class="text-xs text-gray-500 font-body">Lien valable jusqu’au {{ instantFr(a.expire_le) }}.</p>
-      <AppAlert v-if="a.close" type="info">Le dossier de cette mission est clos.</AppAlert>
+      <p v-if="!signature && !a.close" class="text-xs text-gray-500 font-body">{{ t('Lien valable jusqu’au {le}.', { le: instantFr(a.expire_le) }) }}</p>
+      <AppAlert v-if="a.close" type="info">{{ t('Le dossier de cette mission est clos.') }}</AppAlert>
     </div>
   </PagePublique>
 </template>

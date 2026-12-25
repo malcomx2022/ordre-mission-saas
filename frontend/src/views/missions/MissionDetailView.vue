@@ -23,6 +23,7 @@ import { categorieLabel, zoneLabel } from '@/composables/useReferentiels'
 import { STATUTS_DOCUMENT, dateFr } from '@/utils/mission'
 import type { Permission } from '@/utils/permissions'
 import type { OrdreMission } from '@/types'
+import { symbole } from '@/composables/usePays'
 import type { LignePerDiemInput } from '@/types/mission'
 
 const route = useRoute()
@@ -384,9 +385,9 @@ onMounted(load)
               </dd>
             </template>
             <template v-if="ordre.montant_transport && ordre.montant_transport > 0">
-              <dt class="text-gray-400">Transport</dt><dd>{{ fmt(ordre.montant_transport) }} FCFA</dd>
+              <dt class="text-gray-400">Transport</dt><dd>{{ fmt(ordre.montant_transport) }} {{ symbole }}</dd>
             </template>
-            <dt class="text-gray-400">Total</dt><dd class="font-display font-bold text-marque-700">{{ fmt(ordre.montant_total) }} FCFA</dd>
+            <dt class="text-gray-400">Total</dt><dd class="font-display font-bold text-marque-700">{{ fmt(ordre.montant_total) }} {{ symbole }}</dd>
             <dt class="text-gray-400">{{ libelles.avance }}</dt><dd>{{ fmt(ordre.avance) }}</dd>
             <dt class="text-gray-400">{{ libelles.reliquat }}</dt><dd>{{ fmt(ordre.reliquat) }}</dd>
           </dl>
@@ -428,7 +429,7 @@ onMounted(load)
           <li v-for="a in ordre.amendements" :key="a.id" class="border-l-4 border-gold-400 pl-4 py-1">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-body">
               <span class="font-display font-semibold text-gray-800">{{ a.nb_jours_avant }} j → {{ a.nb_jours_apres }} j</span>
-              <span class="text-gray-500">{{ fmt(a.montant_total_avant) }} → {{ fmt(a.montant_total_apres) }} FCFA</span>
+              <span class="text-gray-500">{{ fmt(a.montant_total_avant) }} → {{ fmt(a.montant_total_apres) }} {{ symbole }}</span>
               <span
                 class="px-2 py-0.5 rounded-full text-[11px] font-bold"
                 :class="a.delta_montant >= 0 ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'"

@@ -25,6 +25,8 @@ import type { UserRole } from '../types'
  */
 
 /** Routes authentifiées ouvertes à tout profil : elles ne touchent que le compte lui-même. */
+/** Écran ouvert à la place du formulaire de demande quand le réseau manque. */
+const SANS_RESEAU = ['/demandes/hors-connexion']
 const ROUTES_LIBRES = ['/mon-profil', '/changer-mot-de-passe', '/double-authentification']
 
 /** Routes publiques ou techniques, hors périmètre du RBAC. */
@@ -143,7 +145,7 @@ describe('menu latéral', () => {
       .map((r) => r.path)
       .filter(
         (p) =>
-          !parametrees.test(p) && !depuisLeMenu.has(p) && !ROUTES_LIBRES.includes(p),
+          !parametrees.test(p) && !depuisLeMenu.has(p) && !ROUTES_LIBRES.includes(p) && !SANS_RESEAU.includes(p),
       )
 
     expect(inaccessibles).toEqual([])
@@ -181,6 +183,8 @@ describe('accès effectif par profil', () => {
       '/rapports',
       '/rapports/mensuel',
       '/rapports/agents',
+      '/rapports/analyses',
+      '/rapports/bailleurs',
       '/rapports/trop-percus',
       '/rapports/export',
     ])
@@ -226,7 +230,7 @@ describe('rendu du menu', () => {
     const wrapper = await monter('/paiements', 'AGENT_FINANCIER')
     const liens = wrapper.findAll('a').map((a) => a.attributes('href'))
 
-    expect(liens).toContain('/paiements/mtn')
+    expect(liens).toContain('/paiements/generer')
     expect(liens).toContain('/paiements/statuts')
     // Section Rapports fermée : ses sous-écrans restent masqués.
     expect(liens).not.toContain('/rapports/mensuel')

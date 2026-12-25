@@ -7,6 +7,7 @@ import AgentForm from '@/components/agents/AgentForm.vue'
 import { agentsService } from '@/services/agents'
 import { useToast } from '@/composables/useToast'
 import { getValidationErrors } from '@/composables/useApi'
+import { operateurs } from '@/composables/usePays'
 import type { AgentFormData } from '@/types'
 
 const route = useRoute()
@@ -22,7 +23,7 @@ const serverErrors = ref<Record<string, string[]>>({})
 const form = reactive<AgentFormData>({
   nom: '', prenoms: '', matricule: '', ifu: '', grade: '',
   indice: null, salaire_brut: null, categorie: undefined,
-  telephone: '', operateur: 'MTN', actif: true, responsable_id: null,
+  telephone: '', operateur: operateurs.value[0]?.code ?? '', actif: true, responsable_id: null,
 })
 
 onMounted(async () => {

@@ -13,6 +13,7 @@ import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/composables/useApi'
 import { usePartAvance } from '@/composables/usePartAvance'
 import { useAuth } from '@/composables/useAuth'
+import { operateurs, symbole } from '@/composables/usePays'
 import type { LotPaiement, LotPreview, Operateur, TrancheVersement } from '@/types'
 
 const props = defineProps<{ operateurInitial?: Operateur }>()
@@ -21,7 +22,7 @@ const { can } = useAuth()
 
 const missionId = ref<number | null>(null)
 const tranche = ref<TrancheVersement>('AVANCE')
-const operateur = ref<Operateur>(props.operateurInitial ?? 'MTN')
+const operateur = ref<Operateur>(props.operateurInitial ?? operateurs.value[0]?.code ?? '')
 
 const apercu = ref<LotPreview | null>(null)
 const lot = ref<LotPaiement | null>(null)
@@ -35,7 +36,7 @@ const avancePct = computed(() => apercu.value?.part_avance ?? partAvance.value)
 const reliquatPct = computed(() => 100 - avancePct.value)
 
 const fmt = (v: number) => v.toLocaleString('fr-FR')
-const extension = computed(() => (operateur.value === 'MTN' ? '.txt' : '.xlsx'))
+const extension = computed(() => `.${operateurs.value.find((o) => o.code === operateur.value)?.extension ?? 'xlsx'}`)
 const confirme = computed(() => lot.value?.statut === 'CONFIRME')
 // Dernier lot confirmé ET rien de nouveau à payer : la sélection est soldée.
 // Un lot transmis est figé comme un lot confirmé : la suite part dans un lot complémentaire.
@@ -252,8 +253,7 @@ async function marquerErreur() {
         <div>
           <label class="text-[11px] text-gray-500 font-body block mb-1">Opérateur</label>
           <select v-model="operateur" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-body focus:outline-none focus:border-marque-500">
-            <option value="MTN">MTN (.txt)</option>
-            <option value="MOOV">Moov (.xlsx)</option>
+            <option v-for="o in operateurs" :key="o.code" :value="o.code">{{ o.libelle }} (.{{ o.extension }})</option>
           </select>
         </div>
       </div>
@@ -342,7 +342,7 @@ async function marquerErreur() {
               <tfoot>
                 <tr class="border-t-2 border-gray-100 font-display font-bold text-marque-700">
                   <td class="py-2" colspan="3">{{ apercu.nb_lignes }} ligne(s)</td>
-                  <td class="text-right">{{ fmt(apercu.total) }} FCFA</td>
+                  <td class="text-right">{{ fmt(apercu.total) }} {{ symbole }}</td>
                 </tr>
               </tfoot>
             </table>
@@ -369,7 +369,7 @@ async function marquerErreur() {
       <div v-if="lot" data-test="confirmation-paiement" class="text-sm font-body text-gray-700 space-y-3">
         <p>
           Lot <strong>{{ lot.operateur }} / {{ lot.tranche }}</strong><template v-if="(lot.sequence ?? 1) > 1"> (complémentaire n° {{ lot.sequence }})</template> :
-          {{ lot.nb_lignes }} ligne(s), <strong>{{ fmt(lot.montant_total) }} FCFA</strong>.
+          {{ lot.nb_lignes }} ligne(s), <strong>{{ fmt(lot.montant_total) }} {{ symbole }}</strong>.
         </p>
         <p>Ne confirmez qu’après le dépôt réussi du fichier sur la plateforme {{ lot.operateur }}. Les versements seront soldés et ne pourront plus repartir dans un fichier.</p>
       </div>

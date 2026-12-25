@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppCard from '@/components/shared/AppCard.vue'
@@ -7,6 +7,7 @@ import AgentForm from '@/components/agents/AgentForm.vue'
 import { agentsService } from '@/services/agents'
 import { useToast } from '@/composables/useToast'
 import { getValidationErrors } from '@/composables/useApi'
+import { operateurs } from '@/composables/usePays'
 import type { AgentFormData } from '@/types'
 
 const router = useRouter()
@@ -24,10 +25,13 @@ const form = reactive<AgentFormData>({
   salaire_brut: null,
   categorie: undefined,
   telephone: '',
-  operateur: 'MTN',
+  operateur: operateurs.value[0]?.code ?? '',
   actif: true,
   responsable_id: null,
 })
+
+// Le profil du pays peut arriver après l'ouverture de l'écran.
+watch(operateurs, (liste) => { if (!form.operateur) form.operateur = liste[0]?.code ?? '' })
 
 async function submit() {
   submitting.value = true

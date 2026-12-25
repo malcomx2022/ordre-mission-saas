@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { operateurs, pays } from '@/composables/usePays'
 import { ref, computed, onMounted, watch } from 'vue'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import OrganisationIdentite from '@/components/admin/OrganisationIdentite.vue'
@@ -31,7 +32,7 @@ const anneeExplicite = ref(false)
 watch(fiscalYearStartMonth, (mois) => {
   if (!anneeExplicite.value) fiscalYear.value = exerciceDe(new Date(), mois)
 })
-const currency = ref('FCFA (XOF)')
+const currency = computed(() => (pays.value ? `${pays.value.symbole} (${pays.value.devise})` : '—'))
 
 /** Années proposées : de l'an prochain jusqu'à 5 ans en arrière. */
 const anneeOptions = computed(() => {
@@ -54,14 +55,18 @@ const libelleExercice = computed(() =>
     ? String(fiscalYear.value)
     : `${fiscalYear.value}-${fiscalYear.value + 1}`,
 )
-const timezone = ref('Africa/Porto-Novo (UTC+1)')
+const timezone = computed(() => pays.value?.fuseau ?? '—')
 // Valeurs par défaut = celles du serveur quand le réglage n'est pas enregistré
 // (App\Support\Parametres) : 480 min = SANCTUM_EXPIRATION.
 const sessionDuration = ref(480)
 const partAvance = ref(70)
 
-const mtnEnabled = ref(true)
-const moovEnabled = ref(true)
+/** Un opérateur est ouvert tant qu'il n'a pas été désactivé : clé `mtnEnabled`, `moovEnabled`… */
+const ouvertures = ref<Record<string, boolean>>({})
+const cleOperateur = (code: string) => `${code.toLowerCase()}Enabled`
+/** Conversion d'une dépense en devise étrangère. */
+const arrondiSens = ref('PROCHE')
+const arrondiPas = ref(1)
 /** Compte émetteur recopié en tête du fichier MTN ; sans lui, aucun fichier n'est généré. */
 const mtnCompte = ref('')
 const logConnections = ref(false)
@@ -103,9 +108,10 @@ onMounted(async () => {
     // !== undefined et non un test de vérité : une part enregistrée à 0 (avance
     // nulle, tout en reliquat) est une valeur licite qui doit être chargée.
     if (s.partAvance !== undefined) partAvance.value = s.partAvance
-    if (s.mtnEnabled !== undefined) mtnEnabled.value = s.mtnEnabled
+    if (s.arrondiSens) arrondiSens.value = s.arrondiSens
+    if (s.arrondiPas) arrondiPas.value = Number(s.arrondiPas)
+    ouvertures.value = Object.fromEntries(Object.entries(s).filter(([c, v]) => c.endsWith('Enabled') && typeof v === 'boolean')) as Record<string, boolean>
     if (typeof s.mtnCompte === 'string') mtnCompte.value = s.mtnCompte
-    if (s.moovEnabled !== undefined) moovEnabled.value = s.moovEnabled
     if (s.logConnections !== undefined) logConnections.value = s.logConnections
     if (s.maintenanceMode !== undefined) maintenanceMode.value = s.maintenanceMode
     presence.value = lirePresence(s)
@@ -133,9 +139,10 @@ async function saveAll() {
       fiscalYearStartMonth: fiscalYearStartMonth.value,
       sessionDuration: sessionDuration.value,
       partAvance: partAvance.value,
-      mtnEnabled: mtnEnabled.value,
+      ...Object.fromEntries(operateurs.value.map((o) => [cleOperateur(o.code), ouvertures.value[cleOperateur(o.code)] ?? true])),
+      arrondiSens: arrondiSens.value,
+      arrondiPas: arrondiPas.value,
       mtnCompte: mtnCompte.value.trim(),
-      moovEnabled: moovEnabled.value,
       logConnections: logConnections.value,
       maintenanceMode: maintenanceMode.value,
       ...presence.value,
@@ -226,29 +233,33 @@ async function saveAll() {
         <div v-show="activeSection === 'paiements'" class="bg-white rounded-2xl border border-gray-100 p-6 animate-fade-up">
           <h3 class="text-base font-display font-bold text-gray-800 mb-2">Configuration des paiements</h3>
           <p class="text-[12px] text-gray-500 font-body mb-5">
-            L'application <strong>génère les fichiers</strong> de paiement (MTN <code>.txt</code>, Moov <code>.xlsx</code>)
+            L'application <strong>génère les fichiers</strong> de paiement de chaque opérateur
             à déposer sur les plateformes des opérateurs, puis lit leur relevé. Pour payer sans fichier, reliez un
             <router-link to="/admin/prestataire-paiement" class="underline text-marque-600">prestataire de paiement</router-link>. Un opérateur
             <strong>désactivé</strong> n'est plus ouvert à la génération de fichiers (l'aperçu reste consultable ; les lots
             déjà générés peuvent toujours être confirmés ou passés en erreur).
           </p>
           <div class="space-y-5">
-            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-              <div><p class="text-sm font-display font-semibold text-gray-800">MTN Mobile Money</p><p class="text-[11px] text-gray-500 font-body">Fichier de virement <code>.txt</code></p></div>
-              <button @click="mtnEnabled = !mtnEnabled" :class="mtnEnabled ? 'bg-marque-500' : 'bg-gray-300'" class="w-11 h-6 rounded-full relative transition-colors duration-300">
-                <span :class="mtnEnabled ? 'translate-x-5' : 'translate-x-0.5'" class="block w-5 h-5 bg-white rounded-full shadow transition-transform duration-300"></span>
-              </button>
-            </div>
-            <label v-if="mtnEnabled" class="block text-xs font-body font-medium text-gray-600">Compte émetteur MTN
-              <input v-model="mtnCompte" type="text" maxlength="40" placeholder="Identifiant fourni par MTN" class="mt-1.5 w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-body outline-none focus:ring-2 focus:ring-marque-500/30 focus:border-marque-500">
-              <span class="block mt-1 text-[11px] font-normal text-gray-500">Inscrit en tête du fichier de virement. Sans lui, la génération des fichiers MTN est refusée.</span>
-            </label>
-            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-              <div><p class="text-sm font-display font-semibold text-gray-800">MOOV Money</p><p class="text-[11px] text-gray-500 font-body">Fichier de virement <code>.xlsx</code></p></div>
-              <button @click="moovEnabled = !moovEnabled" :class="moovEnabled ? 'bg-marque-500' : 'bg-gray-300'" class="w-11 h-6 rounded-full relative transition-colors duration-300">
-                <span :class="moovEnabled ? 'translate-x-5' : 'translate-x-0.5'" class="block w-5 h-5 bg-white rounded-full shadow transition-transform duration-300"></span>
-              </button>
-            </div>
+            <template v-for="o in operateurs" :key="o.code">
+              <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <div><p class="text-sm font-display font-semibold text-gray-800">{{ o.libelle }}</p><p class="text-[11px] text-gray-500 font-body">Fichier de virement <code>.{{ o.extension }}</code></p></div>
+                <button type="button" role="switch" :aria-checked="ouvertures[cleOperateur(o.code)] ?? true" :aria-label="o.libelle" @click="ouvertures[cleOperateur(o.code)] = !(ouvertures[cleOperateur(o.code)] ?? true)" :class="(ouvertures[cleOperateur(o.code)] ?? true) ? 'bg-marque-500' : 'bg-gray-300'" class="w-11 h-6 rounded-full relative transition-colors duration-300">
+                  <span :class="(ouvertures[cleOperateur(o.code)] ?? true) ? 'translate-x-5' : 'translate-x-0.5'" class="block w-5 h-5 bg-white rounded-full shadow transition-transform duration-300"></span>
+                </button>
+              </div>
+              <label v-if="o.extension === 'txt' && (ouvertures[cleOperateur(o.code)] ?? true)" class="block text-xs font-body font-medium text-gray-600">Compte émetteur {{ o.libelle }}
+                <input v-model="mtnCompte" type="text" maxlength="40" :placeholder="`Identifiant fourni par ${o.libelle}`" class="mt-1.5 w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-body outline-none focus:ring-2 focus:ring-marque-500/30 focus:border-marque-500">
+                <span class="block mt-1 text-[11px] font-normal text-gray-500">Inscrit en tête du fichier de virement. Sans lui, la génération de ces fichiers est refusée.</span>
+              </label>
+            </template>
+            <fieldset class="pt-2">
+              <legend class="text-sm font-display font-semibold text-gray-800">Conversion des dépenses en devise</legend>
+              <p class="text-[12px] text-gray-500 font-body mb-3">Un changement vaut pour les prochaines dépenses ; celles déjà converties ne bougent pas.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label class="block text-xs font-body font-medium text-gray-600">Arrondir<select v-model="arrondiSens" name="arrondi_sens" class="mt-1.5 w-full px-4 py-2.5 border border-gray-200 bg-white rounded-xl text-sm font-body"><option value="PROCHE">Au plus proche</option><option value="INFERIEUR">À l’inférieur</option><option value="SUPERIEUR">Au supérieur</option></select></label>
+                <label class="block text-xs font-body font-medium text-gray-600">Au multiple de<select v-model.number="arrondiPas" name="arrondi_pas" class="mt-1.5 w-full px-4 py-2.5 border border-gray-200 bg-white rounded-xl text-sm font-body"><option v-for="n in [1, 5, 10, 25, 50, 100]" :key="n" :value="n">{{ n }}</option></select></label>
+              </div>
+            </fieldset>
           </div>
         </div>
 

@@ -6,7 +6,7 @@ import { getErrorMessage } from '@/composables/useApi'
 import { enLigne } from '@/composables/useConnexion'
 import { useToast } from '@/composables/useToast'
 import { dateFr } from '@/utils/mission'
-import { METHODES, RESULTATS, SENS } from '@/utils/terrain'
+import { METHODES, RESULTATS, SENS, instantFr } from '@/utils/terrain'
 import type { Passage } from '@/types'
 
 defineProps<{ passage: Passage }>()
@@ -23,6 +23,7 @@ async function ouvrir(p: Passage) {
       <AppBadge :variant="RESULTATS[passage.resultat].variant">{{ RESULTATS[passage.resultat].label }}</AppBadge>
     </div>
     <p class="text-xs text-gray-500 mt-1 break-words">{{ METHODES[passage.methode] }}<template v-if="passage.lieu"> · {{ passage.lieu }}</template> · enregistré par {{ passage.enregistre_par }}<template v-if="passage.enregistre_le.slice(0, 10) !== passage.date"> le {{ dateFr(passage.enregistre_le) }}</template></p>
+    <p v-if="passage.hors_connexion" class="text-xs text-gold-600 mt-1" data-test="declare-hors-connexion">Déclaré hors connexion le {{ instantFr(passage.declare_le) }}, reçu le {{ instantFr(passage.enregistre_le) }}</p>
     <p class="text-gray-700 mt-1 break-words">{{ passage.explication }}</p>
     <p v-if="passage.note" class="text-gray-600 mt-1 break-words">Note : {{ passage.note }}</p>
     <p v-if="passage.contestation" class="text-gray-600 mt-1 break-words">Contestation : « {{ passage.contestation }} »</p>

@@ -6,6 +6,7 @@ import { ACCUEIL, RAPPROCHEMENT, REPONSES_TERRAIN } from '../../e2e/donnees-terr
 import { CARNET, REPONSES_MISSION } from '../../e2e/donnees-mission'
 import { useAuthStore } from '@/stores/auth'
 import { lirePresence } from '@/utils/reglagesPresence'
+import { langue } from '@/utils/langue'
 import { aujourdhui } from '@/utils/mission'
 import CarnetDetailView from '@/views/carnet/CarnetDetailView.vue'
 import CarnetListView from '@/views/carnet/CarnetListView.vue'
@@ -49,11 +50,15 @@ const reponses = (plus: Record<string, unknown>) => api.get.mockImplementation(a
 
 enableAutoUnmount(afterEach)
 beforeEach(() => {
+  langue.value = 'fr'
   setActivePinia(createPinia())
   Object.assign(route, { params: {}, hash: '', query: {} })
   replace.mockReset()
   for (const f of Object.values(api)) f.mockReset().mockImplementation(async (url: string) => ({ data: REPONSES_MISSION[url] ?? { data: {} } }))
 })
+
+/** Clé d'idempotence : la même saisie rejouée n'est enregistrée qu'une fois. */
+const CLE = expect.stringMatching(/^[0-9a-f-]{36}$/)
 
 describe('présence depuis le carnet', () => {
   const PASSAGE = { data: { data: { resultat: 'JUSTIFICATIF_REQUIS', explication: 'Une attestation est attendue.' } } }
@@ -75,7 +80,7 @@ describe('présence depuis le carnet', () => {
     await w.get('[data-test=signaler-arrivee]').trigger('click')
     expect(w.find('[name=position]').exists()).toBe(false)
     await envoyer(w, 'form')
-    expect(api.post).toHaveBeenCalledWith('/api/carnet/9/passages', { sens: 'ARRIVEE', etape_id: 1, date: CARNET.date_depart })
+    expect(api.post).toHaveBeenCalledWith('/api/carnet/9/passages', { sens: 'ARRIVEE', etape_id: 1, date: CARNET.date_depart, cle_saisie: CLE })
     expect(mesure).not.toHaveBeenCalled()
   })
 
@@ -89,7 +94,7 @@ describe('présence depuis le carnet', () => {
     await w.get('[name=position]').setValue(true)
     await envoyer(w, 'form')
     expect(mesure).toHaveBeenCalledOnce()
-    expect(api.post).toHaveBeenCalledWith('/api/carnet/9/passages', { sens: 'ARRIVEE', etape_id: 1, date: aujourdhui() })
+    expect(api.post).toHaveBeenCalledWith('/api/carnet/9/passages', { sens: 'ARRIVEE', etape_id: 1, date: aujourdhui(), cle_saisie: CLE })
   })
 
   it('reprend le code scanné et retrouve la mission en cours', async () => {
@@ -175,15 +180,15 @@ describe('page de l’hôte', () => {
   it('envoie le jeton dans le corps et l’attestation signée', async () => {
     Object.assign(route, { params: { organisation: 'adn' }, hash: '#secret' })
     const w = await monter(AccueilView)
-    expect(api.post).toHaveBeenCalledWith('/api/accueil/lire', { organisation: 'adn', jeton: 'secret' })
+    expect(api.post).toHaveBeenCalledWith('/api/accueil/lire', { organisation: 'adn', jeton: 'secret', langue: 'fr' }, { silencieux: true })
     await w.findAll('[name=ordres]')[0]!.setValue(true)
     await w.get('[name=fonction]').setValue('Chef d’antenne')
     await w.get('[name=certification]').setValue(true)
     api.post.mockResolvedValue({ data: { data: { ...ACCUEIL, signature: { nom: 'Chef d’antenne', fonction: 'Chef d’antenne', le: '2026-12-05T08:00:00Z', ordres: [12], arrivee: '2026-12-01', depart: '2026-12-05', observation: null } } } })
     await envoyer(w, 'form')
     expect(api.post).toHaveBeenLastCalledWith('/api/accueil/signer', {
-      organisation: 'adn', jeton: 'secret', nom: 'Chef d’antenne', fonction: 'Chef d’antenne', ordres: [12], arrivee: '2026-12-01', depart: '2026-12-05', observation: null, certification: true,
-    })
+      organisation: 'adn', jeton: 'secret', langue: 'fr', nom: 'Chef d’antenne', fonction: 'Chef d’antenne', ordres: [12], arrivee: '2026-12-01', depart: '2026-12-05', observation: null, certification: true,
+    }, { silencieux: true })
     expect(w.text()).toContain('Attestation signée')
     expect(w.find('form').exists()).toBe(false)
   })
@@ -197,7 +202,7 @@ describe('dépenses et liquidation', () => {
     await w.get('[name=montant_retenu]').setValue('30000')
     await w.get('[name=motif]').setValue('Une nuitée est déjà couverte')
     await envoyer(w, '#form-motif')
-    expect(api.post).toHaveBeenCalledWith('/api/depenses/1/verifier', { accepte: true, montant_retenu: 30000, motif: 'Une nuitée est déjà couverte' })
+    expect(api.post).toHaveBeenCalledWith('/api/depenses/1/verifier', { accepte: true, montant_retenu: 30000, motif: 'Une nuitée est déjà couverte', hors_bailleur: null })
   })
 
   it('n’offre rien à décider à qui ne fait que consulter', async () => {

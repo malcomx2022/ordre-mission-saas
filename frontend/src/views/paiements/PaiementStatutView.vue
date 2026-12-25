@@ -5,6 +5,7 @@ import AppCard from '@/components/shared/AppCard.vue'
 import OperateurBadge from '@/components/paiements/OperateurBadge.vue'
 import PaiementStatusBadge from '@/components/paiements/PaiementStatusBadge.vue'
 import { paiementsService } from '@/services/paiements'
+import { enDevise } from '@/composables/usePays'
 import type { Operateur } from '@/types'
 
 interface Ligne { operateur: string; statut: string; total: number; montant_total: number }
@@ -33,7 +34,7 @@ const total = computed(() => ({
   <AppLayout title="Statuts des versements" subtitle="Synthèse par opérateur et statut">
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
       <AppCard><p class="text-2xl font-display font-bold text-gray-800">{{ total.versements }}</p><p class="text-xs font-body text-gray-500">Versements</p></AppCard>
-      <AppCard><p class="text-2xl font-display font-bold text-marque-600">{{ fmt(total.montant) }}</p><p class="text-xs font-body text-gray-500">Montant total (FCFA)</p></AppCard>
+      <AppCard><p class="text-2xl font-display font-bold text-marque-600">{{ fmt(total.montant) }}</p><p class="text-xs font-body text-gray-500">Montant total {{ enDevise }}</p></AppCard>
       <AppCard><p class="text-2xl font-display font-bold text-green-600">{{ total.confirmes }}</p><p class="text-xs font-body text-gray-500">Versements confirmés</p></AppCard>
     </div>
 

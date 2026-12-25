@@ -5,6 +5,7 @@ import AppCard from '@/components/shared/AppCard.vue'
 import { baremesService } from '@/services/baremes'
 import { useAuth } from '@/composables/useAuth'
 import { typeLabel, typesPourZone, useReferentiels, zoneLabel, zoneParDefaut } from '@/composables/useReferentiels'
+import { symbole } from '@/composables/usePays'
 import type { Bareme, Categorie, ZoneCode, TypePriseEnCharge } from '@/types'
 
 const { canManageBaremes } = useAuth()
@@ -67,7 +68,7 @@ onMounted(async () => {
             </tr>
           </tbody>
         </table>
-        <p class="text-[11px] text-gray-400 font-body mt-3">Montants en FCFA / jour.<template v-if="jumelle"> Taux identiques à ceux de « {{ zoneLabel(jumelle) }} ».</template></p>
+        <p class="text-[11px] text-gray-400 font-body mt-3">Montants en {{ symbole }} / jour.<template v-if="jumelle"> Taux identiques à ceux de « {{ zoneLabel(jumelle) }} ».</template></p>
       </div>
     </AppCard>
   </AppLayout>

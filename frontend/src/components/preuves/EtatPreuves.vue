@@ -15,6 +15,7 @@ import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/composables/useApi'
 import { saveBlob } from '@/services/http'
 import { assemblerDossier } from '@/utils/dossierPreuves'
+import { symbole } from '@/composables/usePays'
 import type { EtatPaiement, PieceJointe } from '@/types'
 
 const props = defineProps<{ etat: EtatPaiement; missionId: number }>()
@@ -85,7 +86,7 @@ async function dossier() {
         {{ etat.exclus.length }} bénéficiaire(s) écarté(s) faute de preuve acceptée
       </p>
       <ul class="mt-2 space-y-1 text-sm font-body text-gold-700">
-        <li v-for="x in etat.exclus" :key="x.numero">{{ x.numero }} — {{ x.beneficiaire }} : {{ x.reliquat }} FCFA</li>
+        <li v-for="x in etat.exclus" :key="x.numero">{{ x.numero }} — {{ x.beneficiaire }} : {{ x.reliquat }} {{ symbole }}</li>
       </ul>
       <p class="text-xs text-gold-700 mt-2">
         Tant que l’état est en brouillon, une preuve acceptée l’y ajoute d’elle-même. Après signature, le reliquat reste dû hors de cet état.

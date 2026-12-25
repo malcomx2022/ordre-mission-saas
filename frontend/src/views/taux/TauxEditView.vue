@@ -7,6 +7,7 @@ import { baremesService } from '@/services/baremes'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/composables/useApi'
 import { categorieLabel, typeLabel, typesPourZone, useReferentiels, zoneLabel, zoneParDefaut } from '@/composables/useReferentiels'
+import { enDevise } from '@/composables/usePays'
 import type { Bareme, ZoneCode } from '@/types'
 
 const toast = useToast()
@@ -75,7 +76,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <AppLayout title="Modifier le barème" subtitle="Taux journaliers (FCFA)">
+  <AppLayout title="Modifier le barème" :subtitle="`Taux journaliers ${enDevise}`">
     <template #header-actions>
       <router-link to="/taux" class="px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-display font-medium text-gray-700 hover:bg-gray-50">← Barème</router-link>
     </template>
@@ -94,7 +95,7 @@ onMounted(async () => {
           <table class="w-full text-sm font-body">
             <thead>
               <tr class="text-left text-[11px] text-gray-400 uppercase border-b border-gray-100">
-                <th class="py-2">Catégorie</th><th>Type</th><th class="text-right">Taux journalier (FCFA)</th>
+                <th class="py-2">Catégorie</th><th>Type</th><th class="text-right">Taux journalier {{ enDevise }}</th>
               </tr>
             </thead>
             <tbody>

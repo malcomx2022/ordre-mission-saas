@@ -6,6 +6,7 @@ import AppButton from '@/components/shared/AppButton.vue'
 import { rapportsService } from '@/services/rapports'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/composables/useApi'
+import { enDevise } from '@/composables/usePays'
 import type { RapportDimension, ExportFormat } from '@/types'
 
 const toast = useToast()
@@ -119,7 +120,7 @@ const totalMontant = computed(() => lignes.value.reduce((s, r) => s + Number(r.m
             <tr class="text-left text-[11px] text-gray-400 uppercase border-b border-gray-100">
               <th class="py-2">{{ libelleColonne }}</th>
               <th class="text-right">Nb versements</th>
-              <th class="text-right">Montant total (FCFA)</th>
+              <th class="text-right">Montant total {{ enDevise }}</th>
             </tr>
           </thead>
           <tbody>

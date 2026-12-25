@@ -1,6 +1,20 @@
 /** Code d'une catégorie du référentiel de l'organisation (cf. composables/useReferentiels). */
 export type Categorie = string
-export type Operateur = 'MTN' | 'MOOV'
+/** Code d'un opérateur Mobile Money du pays de l'organisation (cf. composables/usePays). */
+export type Operateur = string
+
+export interface OperateurPays { code: Operateur; libelle: string; prefixes: string[]; extension: 'txt' | 'xlsx'; actif: boolean }
+
+export interface Pays {
+  code: string
+  nom: string
+  devise: string
+  symbole: string
+  indicatif: string
+  fuseau: string
+  telephone: { motif: string; exemple: string; regle: string }
+  operateurs: OperateurPays[]
+}
 
 export interface Agent {
   id: number

@@ -9,6 +9,7 @@ import { useSearch } from '@/composables/useSearch'
 import { useToast } from '@/composables/useToast'
 import { useAuth } from '@/composables/useAuth'
 import { categorieLabel, useReferentiels } from '@/composables/useReferentiels'
+import { operateurLabel, operateurs, teinteOperateur } from '@/composables/usePays'
 import type { Agent } from '@/types'
 
 const { query: searchQuery, debouncedQuery } = useSearch(300)
@@ -29,7 +30,7 @@ const agents = ref<Agent[]>([])
 
 // Compteurs GLOBAUX (tout le jeu filtré), servis par l'API — pas un décompte de
 // la seule page affichée (qui variait à chaque pagination).
-const stats = ref<AgentStats>({ total: 0, actifs: 0, inactifs: 0, mtn: 0, moov: 0 })
+const stats = ref<AgentStats>({ total: 0, actifs: 0, inactifs: 0 })
 
 function filtresActuels() {
   return {
@@ -135,8 +136,7 @@ async function handleDelete() {
         </select>
         <select v-model="filterOperateur" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body text-gray-700 focus:outline-none focus:border-marque-500">
           <option value="">Tous opérateurs</option>
-          <option value="MTN">MTN</option>
-          <option value="MOOV">MOOV</option>
+          <option v-for="o in operateurs" :key="o.code" :value="o.code">{{ o.libelle }}</option>
         </select>
         <select v-model="filterStatut" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body text-gray-700 focus:outline-none focus:border-marque-500">
           <option value="">Tous statuts</option>
@@ -156,13 +156,9 @@ async function handleDelete() {
         <p class="text-2xl font-display font-bold text-marque-500">{{ stats.actifs }}</p>
         <p class="text-xs font-body text-gray-500">Actifs</p>
       </div>
-      <div class="bg-white rounded-xl border border-gray-100 p-4 text-center">
-        <p class="text-2xl font-display font-bold text-gold-600">{{ stats.mtn }}</p>
-        <p class="text-xs font-body text-gray-500">MTN</p>
-      </div>
-      <div class="bg-white rounded-xl border border-gray-100 p-4 text-center">
-        <p class="text-2xl font-display font-bold text-blue-600">{{ stats.moov }}</p>
-        <p class="text-xs font-body text-gray-500">MOOV</p>
+      <div v-for="o in operateurs" :key="o.code" class="bg-white rounded-xl border border-gray-100 p-4 text-center">
+        <p class="text-2xl font-display font-bold text-gray-800">{{ stats[o.code.toLowerCase()] ?? 0 }}</p>
+        <p class="text-xs font-body text-gray-500">{{ o.libelle }}</p>
       </div>
     </div>
 
@@ -201,8 +197,8 @@ async function handleDelete() {
               <td class="px-5 py-3 font-body">{{ agent.grade || '—' }}</td>
               <td class="px-5 py-3 font-display font-semibold text-marque-600">{{ categorieLabel(agent.categorie) }}</td>
               <td class="px-5 py-3">
-                <span class="text-xs font-display font-bold px-2 py-1 rounded-lg" :class="agent.operateur === 'MTN' ? 'bg-gold-50 text-gold-600' : 'bg-blue-50 text-blue-600'">
-                  {{ agent.operateur }}
+                <span class="text-xs font-display font-bold px-2 py-1 rounded-lg" :class="teinteOperateur(agent.operateur)">
+                  {{ operateurLabel(agent.operateur) }}
                 </span>
               </td>
               <td class="px-5 py-3 font-mono text-xs">{{ agent.telephone }}</td>

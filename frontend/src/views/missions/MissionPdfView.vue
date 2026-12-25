@@ -10,6 +10,7 @@ import { getErrorMessage } from '@/composables/useApi'
 import { usePartAvance } from '@/composables/usePartAvance'
 import { libellesRepartition } from '@/utils/repartition'
 import { categorieLabel, zoneLabel } from '@/composables/useReferentiels'
+import { symbole } from '@/composables/usePays'
 import type { OrdreMission } from '@/types'
 
 const route = useRoute()
@@ -112,15 +113,15 @@ async function telechargerPdf() {
             <template v-if="ordre.lignes_per_diem && ordre.lignes_per_diem.length">
               <tr v-for="(l, i) in ordre.lignes_per_diem" :key="i" class="border-b border-gray-50">
                 <td class="py-2 text-gray-400">{{ l.type }} — {{ l.nb_jours }} j × {{ fmt(l.taux) }}</td>
-                <td class="text-right">{{ fmt(l.montant) }} FCFA</td>
+                <td class="text-right">{{ fmt(l.montant) }} {{ symbole }}</td>
               </tr>
             </template>
             <tr v-if="ordre.montant_transport && ordre.montant_transport > 0" class="border-b border-gray-50">
-              <td class="py-2 text-gray-400">Transport</td><td class="text-right">{{ fmt(ordre.montant_transport) }} FCFA</td>
+              <td class="py-2 text-gray-400">Transport</td><td class="text-right">{{ fmt(ordre.montant_transport) }} {{ symbole }}</td>
             </tr>
-            <tr class="border-b border-gray-50"><td class="py-2 text-gray-400">Montant total</td><td class="text-right font-display font-bold text-marque-700">{{ fmt(ordre.montant_total) }} FCFA</td></tr>
-            <tr class="border-b border-gray-50"><td class="py-2 text-gray-400">{{ libelles.avance }}</td><td class="text-right">{{ fmt(ordre.avance) }} FCFA</td></tr>
-            <tr><td class="py-2 text-gray-400">{{ libelles.reliquat }}</td><td class="text-right">{{ fmt(ordre.reliquat) }} FCFA</td></tr>
+            <tr class="border-b border-gray-50"><td class="py-2 text-gray-400">Montant total</td><td class="text-right font-display font-bold text-marque-700">{{ fmt(ordre.montant_total) }} {{ symbole }}</td></tr>
+            <tr class="border-b border-gray-50"><td class="py-2 text-gray-400">{{ libelles.avance }}</td><td class="text-right">{{ fmt(ordre.avance) }} {{ symbole }}</td></tr>
+            <tr><td class="py-2 text-gray-400">{{ libelles.reliquat }}</td><td class="text-right">{{ fmt(ordre.reliquat) }} {{ symbole }}</td></tr>
           </tbody>
         </table>
       </div>

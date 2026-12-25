@@ -62,7 +62,7 @@ const LIBELLES: Record<string, string> = {
   'om.approuver': 'Valider — Directeur Général (étape 3)',
   'om.rejeter': 'Rejeter avec motif',
   'paiements.consulter': 'Consulter les lots et versements',
-  'paiements.generer': 'Générer les fichiers MTN / Moov',
+  'paiements.generer': 'Générer les fichiers de paiement',
   'paiements.confirmer': 'Confirmer un dépôt effectué',
   'paiements.preuves': 'Vérifier les preuves de mission (reliquat)',
   'paiements.transmettre': 'Transmettre un lot au prestataire de paiement',

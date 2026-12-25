@@ -9,6 +9,7 @@ import { paiementsService } from '@/services/paiements'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/composables/useApi'
+import { symbole } from '@/composables/usePays'
 import type { Regularisation, Operateur } from '@/types'
 
 const { can } = useAuth()
@@ -124,7 +125,7 @@ onMounted(load)
       </div>
       <div v-if="totalARecouvrer > 0" class="text-sm font-body text-gray-500">
         Reste à recouvrer :
-        <span class="font-display font-bold text-red-600">{{ fmt(totalARecouvrer) }} FCFA</span>
+        <span class="font-display font-bold text-red-600">{{ fmt(totalARecouvrer) }} {{ symbole }}</span>
       </div>
     </div>
 

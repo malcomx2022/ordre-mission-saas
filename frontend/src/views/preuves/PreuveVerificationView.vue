@@ -13,6 +13,7 @@ import PreuveApercu from '@/components/preuves/PreuveApercu.vue'
 import { preuvesService } from '@/services/preuves'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/composables/useApi'
+import { symbole } from '@/composables/usePays'
 import { STATUT_PREUVE_LABELS, type Preuve } from '@/types'
 
 const route = useRoute()
@@ -169,7 +170,7 @@ watch(id, load, { immediate: true })
             </div>
             <div>
               <dt class="text-xs text-gray-400">Reliquat</dt>
-              <dd class="font-display font-semibold">{{ fmt(preuve.ordre_mission?.reliquat ?? 0) }} FCFA</dd>
+              <dd class="font-display font-semibold">{{ fmt(preuve.ordre_mission?.reliquat ?? 0) }} {{ symbole }}</dd>
             </div>
             <div class="col-span-2">
               <dt class="text-xs text-gray-400">Mission</dt>

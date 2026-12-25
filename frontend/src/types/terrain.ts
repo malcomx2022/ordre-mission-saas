@@ -23,6 +23,9 @@ export interface Passage {
   decide_par: string | null
   decide_le: string | null
   contestation: string | null
+  /** Saisi sans réseau : `declare_le` est l'heure du téléphone, `enregistre_le` celle de la réception. */
+  hors_connexion?: boolean
+  declare_le?: string | null
 }
 
 export interface PassageSaisie {
@@ -34,6 +37,7 @@ export interface PassageSaisie {
   precision?: number
   code?: string
   note?: string
+  cle_saisie?: string
 }
 
 /** Ce que l'organisation a réglé, et ce que le téléphone peut donc proposer. */
@@ -138,10 +142,23 @@ export interface Depense {
   sans_justificatif: string | null
   date_depense: string
   piece: string | null
+  devise_origine: string | null
+  montant_origine: string | null
+  taux: string | null
+  taux_date: string | null
+  taux_source: string | null
+  /** Qui supporte la dépense retenue ; null hors projet financé. */
+  charge: 'BAILLEUR' | 'ORGANISATION' | null
+  charge_motif: string | null
   saisie_par: string
   verifiee_par: string | null
   autorisee_par: string | null
 }
+
+/** Devise dans laquelle une dépense peut être déclarée, avec le cours en vigueur. */
+export interface DeviseUtilisable { code: string; nom: string; taux: string; date: string | null; source: string }
+/** Règles du financeur, montrées avant la dépense. */
+export interface BailleurMission { libelle: string; natures: string[]; justificatif_obligatoire: boolean; consignes: string | null }
 
 export interface DepenseAVerifier extends Depense {
   ordre_id: number
@@ -156,6 +173,8 @@ export interface DepenseSaisie {
   libelle: string
   date_depense: string
   montant: number
+  devise?: string | null
+  montant_origine?: string | null
   fichier: File | null
   sans_justificatif: string | null
 }
@@ -180,7 +199,7 @@ export interface Liquidation {
   intacte: boolean | null
 }
 
-export interface MesDepenses { natures: Record<string, string>; ouvert: boolean; depenses: Depense[]; liquidation: Liquidation | null }
+export interface MesDepenses { natures: Record<string, string>; devises: DeviseUtilisable[]; bailleur: BailleurMission | null; ouvert: boolean; depenses: Depense[]; liquidation: Liquidation | null }
 
 export type VueLiquidations = 'A_PREPARER' | 'A_VALIDER' | 'VALIDEE'
 
@@ -217,8 +236,35 @@ export interface LiquidationOrdre {
   concerne: boolean
   compte: CompteOrdre | null
   natures: Record<string, string>
+  devises: DeviseUtilisable[]
+  bailleur: BailleurMission | null
   depenses: Depense[]
   liquidations: Liquidation[]
+}
+
+// ── Devises, bailleurs, analyses (lot 4) ──
+
+export interface CoursDevise { id: number; devise: string; taux: string; source: string; date_effet: string; saisi_par: string }
+export interface EtatChange { devise: string; devises: { code: string; nom: string; parite: string | null }[]; cours: CoursDevise[] }
+
+export interface VentilationProjet {
+  bailleur_id: number; bailleur: string; projet_id: number; projet_code: string; projet: string; budget: number | null; missions: number
+  indemnites: number; frais: number; impute: number; organisation: number; en_cours: number; reste: number | null
+}
+export interface DepenseBailleur {
+  id: number; date: string; projet: string; reference_om: string; agent: string; nature: string; libelle: string; montant: number
+  devise_origine: string | null; montant_origine: string | null; charge: 'BAILLEUR' | 'ORGANISATION'; charge_motif: string | null; piece: string | null; sans_justificatif: string | null
+}
+
+export interface Analyse {
+  du: string; au: string; missions: number; arretees: number; prevu: number; realise: number; frais_prevus: number; frais: number
+  delais: { approbation: number | null; rapport: number | null; liquidation: number | null }
+  natures: { nature: string; nombre: number; total: number }[]
+  lignes: { mission_id: number; objet: string; destination: string; date_depart: string; date_retour: string; jours_prevus: number; jours_realises: number | null; prevu: number; realise: number | null }[]
+}
+export interface Signalement {
+  cle: string; type: 'DOUBLON' | 'MONTANT' | 'DATES' | 'RAPPORT'; mission_id: number; objet: string; ordre_id: number; agent: string; detail: string
+  examen: { motif: string; par: string; le: string } | null
 }
 
 // ── Dossier de mission ──
@@ -235,10 +281,10 @@ export interface DossierResume {
 }
 
 export interface Dossier {
-  mission: { id: number; objet: string; destination: string; origine: string; date_depart: string; date_retour: string; projet: string | null; centre_cout: string | null; annulee: boolean }
+  mission: { id: number; objet: string; destination: string; origine: string; date_depart: string; date_retour: string; projet: string | null; bailleur: string | null; centre_cout: string | null; annulee: boolean }
   autorisations: { id: number; numero: string; type: string; decidee_le: string | null; visas: { libelle: string; nom: string; le: string }[] }[]
   rapport: { statut: string; auteur: string; decide_par: string | null; decide_le: string | null; depart_reel: string | null; retour_reel: string | null } | null
-  livrables: { id: number; intitule: string; statut: string; fichier: string | null }[]
+  livrables: { id: number; intitule: string; statut: string; fichier: string | null; exige_par: string | null }[]
   ordres: {
     id: number
     reference: string
@@ -248,7 +294,7 @@ export interface Dossier {
     version: number | null
     passages: Pick<Passage, 'id' | 'sens' | 'methode' | 'lieu' | 'resultat' | 'explication' | 'date'>[]
     preuves: { id: number; source: string; statut: string; nom: string | null }[]
-    depenses: Pick<Depense, 'id' | 'libelle' | 'nature' | 'montant' | 'montant_retenu' | 'statut'>[]
+    depenses: Pick<Depense, 'id' | 'libelle' | 'nature' | 'montant' | 'montant_retenu' | 'statut' | 'charge'>[]
     liquidation: (Pick<Liquidation, 'id' | 'statut' | 'jours_prevus' | 'jours_retenus' | 'indemnites' | 'frais' | 'total' | 'avance' | 'solde'> & { preparee_par_nom: string; decidee_par_nom: string | null }) | null
     versements: { type: string; montant: number; operateur: string | null; statut: string; reference_operateur: string | null; le: string | null }[]
   }[]

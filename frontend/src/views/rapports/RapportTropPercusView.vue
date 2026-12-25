@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppCard from '@/components/shared/AppCard.vue'
 import { rapportsService } from '@/services/rapports'
+import { enDevise, symbole } from '@/composables/usePays'
 import type { RapportTropPercus } from '@/types'
 
 const loading = ref(true)
@@ -46,17 +47,17 @@ onMounted(load)
         <AppCard>
           <div class="text-[11px] text-gray-400 uppercase font-body">À recouvrer</div>
           <div class="font-display text-3xl font-extrabold text-red-600 mt-1">{{ fmt(rapport.a_recouvrer.montant) }}</div>
-          <div class="text-xs text-gray-500 font-body mt-1">{{ rapport.a_recouvrer.nb }} versement(s) · FCFA</div>
+          <div class="text-xs text-gray-500 font-body mt-1">{{ rapport.a_recouvrer.nb }} versement(s) · {{ symbole }}</div>
         </AppCard>
         <AppCard>
           <div class="text-[11px] text-gray-400 uppercase font-body">Recouvré</div>
           <div class="font-display text-3xl font-extrabold text-marque-600 mt-1">{{ fmt(rapport.recouvre.montant) }}</div>
-          <div class="text-xs text-gray-500 font-body mt-1">{{ rapport.recouvre.nb }} versement(s) · FCFA</div>
+          <div class="text-xs text-gray-500 font-body mt-1">{{ rapport.recouvre.nb }} versement(s) · {{ symbole }}</div>
         </AppCard>
         <AppCard>
           <div class="text-[11px] text-gray-400 uppercase font-body">Total trop-perçus</div>
           <div class="font-display text-3xl font-extrabold text-gray-800 mt-1">{{ fmt(rapport.total.montant) }}</div>
-          <div class="text-xs text-gray-500 font-body mt-1">{{ rapport.total.nb }} versement(s) · FCFA</div>
+          <div class="text-xs text-gray-500 font-body mt-1">{{ rapport.total.nb }} versement(s) · {{ symbole }}</div>
         </AppCard>
       </div>
 
@@ -68,8 +69,8 @@ onMounted(load)
             <thead>
               <tr class="text-left text-[11px] text-gray-400 uppercase border-b border-gray-100">
                 <th class="py-2">Opérateur</th>
-                <th class="text-right">À recouvrer (FCFA)</th>
-                <th class="text-right">Recouvré (FCFA)</th>
+                <th class="text-right">À recouvrer {{ enDevise }}</th>
+                <th class="text-right">Recouvré {{ enDevise }}</th>
               </tr>
             </thead>
             <tbody>

@@ -1,14 +1,17 @@
 import { api, unwrap } from './http'
 import type { Verification } from '@/types'
 
-export interface ModeleOrganisation { code: string; libelle: string; description: string }
+export interface ModeleOrganisation { code: string; libelle: string; description: string; pays: string[] | null }
+export interface PaysOuvert { code: string; nom: string; devise: string }
+/** Un modèle peut être réservé à certains pays (textes, barèmes). */
+export const modelesPour = (modeles: ModeleOrganisation[], pays: string) => modeles.filter((m) => !m.pays || m.pays.includes(pays))
 
 /** Parcours sans compte : inscription, invitation, vérification d'un ordre. */
 export const inscriptionService = {
-  async modeles(): Promise<{ ouverte: boolean; modeles: ModeleOrganisation[] }> {
+  async modeles(): Promise<{ ouverte: boolean; modeles: ModeleOrganisation[]; pays: PaysOuvert[]; pays_defaut: string }> {
     return unwrap((await api.get('/api/inscription/modeles')).data)
   },
-  async demander(p: { organisation: string; sigle: string | null; modele: string; nom: string; email: string }): Promise<void> {
+  async demander(p: { organisation: string; sigle: string | null; pays: string; modele: string; nom: string; email: string }): Promise<void> {
     await api.post('/api/inscription', p)
   },
   async lire(jeton: string): Promise<{ organisation: string; email: string; nom: string }> {
@@ -24,6 +27,6 @@ export const inscriptionService = {
     return unwrap((await api.post('/api/invitation/accepter', p)).data)
   },
   async verifier(organisation: string, code: string): Promise<Verification> {
-    return unwrap<Verification>((await api.get(`/api/verifier/${encodeURIComponent(organisation)}/${encodeURIComponent(code)}`)).data)
+    return unwrap<Verification>((await api.get(`/api/verifier/${encodeURIComponent(organisation)}/${encodeURIComponent(code)}`, { silencieux: true })).data)
   },
 }

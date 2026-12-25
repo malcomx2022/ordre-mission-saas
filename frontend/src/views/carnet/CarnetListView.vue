@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppAlert from '@/components/shared/AppAlert.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import InstallerApplication from '@/components/shared/InstallerApplication.vue'
 import HorsConnexion from '@/components/demandes/HorsConnexion.vue'
+import SaisiesEnAttente from '@/components/demandes/SaisiesEnAttente.vue'
+import { enLigne } from '@/composables/useConnexion'
+import { envois } from '@/composables/useSaisies'
 import { carnetService } from '@/services/carnet'
 import { getErrorMessage } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
@@ -28,6 +31,7 @@ async function charger() {
     loading.value = false
   }
 }
+watch(envois, () => void charger())
 const jour = aujourdhui()
 /** QR code scanné sur place : le code suit la personne jusqu'à sa mission en cours. */
 const router = useRouter()
@@ -55,6 +59,8 @@ const groupes = computed(() => {
   <AppLayout title="Mon carnet de mission" subtitle="Vos ordres, vos itinéraires et vos rapports">
     <div class="max-w-4xl mx-auto space-y-6">
       <HorsConnexion />
+      <SaisiesEnAttente />
+      <p v-if="!enLigne && can('demandes.creer')"><router-link to="/demandes/hors-connexion" class="min-h-10 inline-flex items-center text-sm font-display font-semibold text-marque-600 hover:underline">Préparer une demande de mission</router-link></p>
       <AppAlert v-if="code" type="info" role="status">Code lu : <strong>{{ code }}</strong>. Ouvrez la mission concernée pour signaler votre passage.</AppAlert>
       <InstallerApplication masquable />
       <div v-if="echec" class="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700" role="alert">

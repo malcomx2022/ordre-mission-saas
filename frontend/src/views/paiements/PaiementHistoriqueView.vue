@@ -4,6 +4,7 @@ import AppLayout from '@/components/shared/AppLayout.vue'
 import AppPagination from '@/components/shared/AppPagination.vue'
 import OperateurBadge from '@/components/paiements/OperateurBadge.vue'
 import { paiementsService } from '@/services/paiements'
+import { symbole } from '@/composables/usePays'
 import type { Versement, Operateur } from '@/types'
 
 const versements = ref<Versement[]>([])
@@ -65,7 +66,7 @@ function changePage(p: number) { currentPage.value = p; load() }
         </div>
         <div class="ml-auto text-right">
           <p class="text-[11px] font-body text-gray-500">Total confirmé ({{ totalItems }} versement(s))</p>
-          <p class="text-xl font-display font-bold text-marque-700">{{ fmt(totalMontant) }} FCFA</p>
+          <p class="text-xl font-display font-bold text-marque-700">{{ fmt(totalMontant) }} {{ symbole }}</p>
         </div>
       </div>
       <p v-if="plageInvalide" class="text-xs font-body text-red-500 mt-3">La date « Au » doit être postérieure ou égale à « Du ».</p>

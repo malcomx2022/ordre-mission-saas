@@ -183,7 +183,7 @@ class CarnetController extends Controller
     private function livrables(Mission $m)
     {
         return $m->livrables->map(fn (Livrable $l) => [
-            'id' => $l->id, 'intitule' => $l->intitule, 'echeance' => $l->echeance?->toDateString(), 'statut' => $l->statut,
+            'id' => $l->id, 'intitule' => $l->intitule, 'echeance' => $l->echeance?->toDateString(), 'statut' => $l->statut, 'exige_par' => $l->exige_par,
             'fichier' => $l->nom_original, 'depose_par' => $l->depose_par_nom, 'depose_le' => $l->depose_le?->toISOString(),
         ]);
     }

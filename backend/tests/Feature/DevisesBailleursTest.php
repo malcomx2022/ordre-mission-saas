@@ -9,6 +9,7 @@ use App\Models\Mission;
 use App\Models\OrdreMission;
 use App\Models\Organisation;
 use App\Models\Projet;
+use App\Models\Rapport;
 use App\Models\User;
 use App\Services\BailleurService;
 use App\Support\Devise;
@@ -128,4 +129,13 @@ it('ajoute les pièces du bailleur aux livrables et les attend avant la clôture
     expect($restes())->toBe(2);
     $prevu->update(['statut' => 'REMIS']);
     expect($restes())->toBe(1);
+
+    // Rapport déjà validé : la pièce manquante se remet encore, une fois, et rien d'autre.
+    Rapport::create(['mission_id' => $this->mission->id, 'auteur_id' => $this->moi->id, 'auteur_nom' => 'Moi', 'statut' => 'VALIDE']);
+    $piece = Livrable::firstWhere('intitule', 'Liste de présence');
+    $remettre = fn (array $x) => $this->actingAs($this->moi)->post("/api/carnet/{$this->mission->id}/livrables", $x + ['fichier' => UploadedFile::fake()->createWithContent('liste.pdf', '%PDF-1.4 x')], ['Accept' => 'application/json']);
+    $remettre(['intitule' => 'Autre'])->assertStatus(422);
+    $remettre(['livrable_id' => $piece->id])->assertOk();
+    $remettre(['livrable_id' => $piece->id])->assertStatus(422);
+    expect($restes())->toBe(0);
 });

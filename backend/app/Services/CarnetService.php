@@ -133,7 +133,9 @@ class CarnetService
 
         try {
             [$livrable, $ancien] = DB::transaction(function () use ($mission, $livrable, $intitule, $fichier, $user, $mime, $chemin) {
-                $this->exigerRapportOuvert($mission);
+                // Une pièce que le bailleur attend encore se remet même après le rapport : sans elle, le dossier ne se clôt pas.
+                $attendue = $livrable !== null && $livrable->exige_par !== null && $livrable->chemin === null;
+                $this->exigerRapportOuvert($mission, $attendue);
                 $livrable ??= new Livrable(['mission_id' => $mission->id, 'intitule' => $intitule]);
                 $ancien = $livrable->chemin;
                 $livrable->fill([
@@ -164,13 +166,14 @@ class CarnetService
     }
 
     /** À appeler dans une transaction : la mission verrouillée sérialise saisie et décision. */
-    private function exigerRapportOuvert(Mission $mission): void
+    private function exigerRapportOuvert(Mission $mission, bool $pieceAttendue = false): void
     {
         $mission = Mission::lockForUpdate()->findOrFail($mission->id);
         $statut = Rapport::where('mission_id', $mission->id)->lockForUpdate()->value('statut');
         $motif = match (true) {
             $mission->annulee_le !== null => 'Cette mission est annulée.',
             $mission->close_le !== null => 'Le dossier de cette mission est clos.',
+            $pieceAttendue => null,
             $statut === 'SOUMIS' => 'Le rapport est en cours d’examen : il se modifie si le validateur vous le renvoie.',
             $statut === 'VALIDE' => 'Le rapport est validé : il ne se modifie plus.',
             default => null,

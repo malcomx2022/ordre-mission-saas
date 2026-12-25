@@ -57,11 +57,11 @@ export interface InstructionPaiement {
 
 export interface SuiviLot { lot: LotPaiement; instructions: InstructionPaiement[] }
 
+/** Un compte de trésorerie par opérateur du pays : `compte_mtn`, `compte_moov`… */
 export interface PlanComptable {
+  [cle: string]: string
   journal_paiement: string
   journal_operations: string
-  compte_mtn: string
-  compte_moov: string
   compte_personnel: string
   compte_indemnites: string
   compte_frais: string

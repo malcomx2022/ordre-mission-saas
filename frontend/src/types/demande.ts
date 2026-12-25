@@ -129,6 +129,8 @@ export interface Livrable {
   intitule: string
   echeance: string | null
   statut: string
+  /** Bailleur qui exige la pièce. */
+  exige_par: string | null
   fichier: string | null
   depose_par: string | null
   depose_le: string | null
@@ -148,6 +150,9 @@ export interface RapportSaisie {
   resultats: string | null
   difficultes: string | null
   recommandations: string | null
+  /** Version sur laquelle on écrit : 409 si le rapport a changé depuis. */
+  version?: number
+  cle_saisie?: string
 }
 
 export interface RapportMission extends RapportSaisie {
@@ -157,6 +162,8 @@ export interface RapportMission extends RapportSaisie {
   decide_par: string | null
   decide_le: string | null
   commentaire: string | null
+  hors_connexion?: boolean
+  declare_le?: string | null
 }
 
 export interface Carnet extends Omit<CarnetResume, 'rapport'> {
@@ -237,6 +244,7 @@ export interface Simulation {
 }
 
 export interface ContenuModele {
+  langue?: 'fr' | 'en' | 'pt'
   titre: string
   numerotation: string
   blocs: string[]

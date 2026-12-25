@@ -66,6 +66,7 @@ const stubs = {
 }
 
 const ORDRE: PortailOrdre = {
+  symbole: 'FCFA',
   reference_om: '0000000101',
   beneficiaire: 'KPADE Elise',
   mission: { objet: 'Contrôle routier', destination: 'Grand-Popo', date_depart: '2026-11-14', date_retour: '2026-11-17' },

@@ -1,5 +1,6 @@
 import { api, unwrap } from './http'
 import { telecharger } from './demandes'
+import { langue, type Langue } from '@/utils/langue'
 import type {
   Accueil, AccueilSaisie, CodeTerrain, DepenseAVerifier, DepenseSaisie, Dossier, DossierResume, LiquidationOrdre, LiquidationResume,
   MesDepenses, MissionAConstater, Passage, PassageATraiter, PassageSaisie, PresenceMission, Rapprochement, ColonneReleve, SensPassage, VisaAccueil, VueLiquidations,
@@ -26,7 +27,7 @@ export const passagesService = {
   async lienAccueil(mission: number, etape: number | null): Promise<VisaAccueil> {
     return unwrap<VisaAccueil>((await api.post(`/api/carnet/${mission}/visas`, { etape_id: etape })).data)
   },
-  attestationVierge: (mission: number) => telecharger(`/api/carnet/${mission}/attestation-vierge`, 'attestation-a-signer.pdf'),
+  attestationVierge: (mission: number, l: Langue = 'fr') => telecharger(`/api/carnet/${mission}/attestation-vierge?langue=${l}`, 'attestation-a-signer.pdf'),
   piece: (id: number, nom: string) => telecharger(`/api/passages/${id}/piece`, nom),
 }
 
@@ -68,19 +69,21 @@ export const presencesService = {
 }
 
 /** Page sans compte de la personne qui reçoit la mission. Le jeton voyage dans le corps, jamais dans l'adresse. */
+/** Page traduite : elle affiche elle-même ses erreurs, dans la langue choisie. */
+const SANS_MESSAGE = { silencieux: true }
 export const accueilService = {
   async lire(organisation: string, jeton: string): Promise<Accueil> {
-    return unwrap<Accueil>((await api.post('/api/accueil/lire', { organisation, jeton })).data)
+    return unwrap<Accueil>((await api.post('/api/accueil/lire', { organisation, jeton, langue: langue.value }, SANS_MESSAGE)).data)
   },
   async signer(organisation: string, jeton: string, p: AccueilSaisie): Promise<Accueil> {
-    return unwrap<Accueil>((await api.post('/api/accueil/signer', { organisation, jeton, ...p })).data)
+    return unwrap<Accueil>((await api.post('/api/accueil/signer', { organisation, jeton, langue: langue.value, ...p }, SANS_MESSAGE)).data)
   },
   async attestation(organisation: string, jeton: string): Promise<Blob> {
-    return (await api.post('/api/accueil/attestation', { organisation, jeton }, { responseType: 'blob' })).data as Blob
+    return (await api.post('/api/accueil/attestation', { organisation, jeton, langue: langue.value }, { responseType: 'blob' })).data as Blob
   },
 }
 
-const corpsDepense = (d: DepenseSaisie) => formulaire({ ...d })
+const corpsDepense = (d: DepenseSaisie) => formulaire({ ...d, montant: d.devise ? null : d.montant })
 
 export const depensesService = {
   async miennes(mission: number): Promise<MesDepenses> {
@@ -99,7 +102,7 @@ export const depensesService = {
     await api.post(`/api/ordres/${ordre}/depenses`, corpsDepense(d), MULTIPART)
   },
   /** Rend le statut obtenu : au-delà du budget approuvé, la dépense attend une autorisation. */
-  async verifier(id: number, p: { accepte: boolean; montant_retenu: number | null; motif: string | null }): Promise<string> {
+  async verifier(id: number, p: { accepte: boolean; montant_retenu: number | null; motif: string | null; hors_bailleur?: string | null }): Promise<string> {
     return unwrap<{ statut: string }>((await api.post(`/api/depenses/${id}/verifier`, p)).data).statut
   },
   async autoriser(id: number, p: { accorde: boolean; motif: string }): Promise<void> {

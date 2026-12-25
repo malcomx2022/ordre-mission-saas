@@ -4,7 +4,8 @@ import AppLayout from '@/components/shared/AppLayout.vue'
 import AppCard from '@/components/shared/AppCard.vue'
 import { rapportsService } from '@/services/rapports'
 import type { RapportMensuel } from '@/types'
-import { moisLocal } from '@/utils/benin'
+import { enDevise } from '@/composables/usePays'
+import { moisLocal } from '@/utils/saisie'
 
 const mois = ref(moisLocal())
 const loading = ref(true)
@@ -53,7 +54,7 @@ onMounted(load)
       <!-- Synthèse -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <AppCard><p class="text-2xl font-display font-bold text-gray-800">{{ rapport.synthese.nb_versements }}</p><p class="text-xs font-body text-gray-500">Versements confirmés</p></AppCard>
-        <AppCard><p class="text-2xl font-display font-bold text-marque-600">{{ fmt(rapport.synthese.montant_total) }}</p><p class="text-xs font-body text-gray-500">Montant total (FCFA)</p></AppCard>
+        <AppCard><p class="text-2xl font-display font-bold text-marque-600">{{ fmt(rapport.synthese.montant_total) }}</p><p class="text-xs font-body text-gray-500">Montant total {{ enDevise }}</p></AppCard>
         <AppCard><p class="text-sm font-display font-bold text-gray-700">{{ rapport.periode.debut }} → {{ rapport.periode.fin }}</p><p class="text-xs font-body text-gray-500">Période</p></AppCard>
       </div>
 

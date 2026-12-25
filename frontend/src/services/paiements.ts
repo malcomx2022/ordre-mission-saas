@@ -1,3 +1,4 @@
+import { operateurs } from '@/composables/usePays'
 import { api, toPage, unwrap, saveBlob, filenameFromDisposition, assertValidBlobResponse, type Page } from './http'
 import type { LotPaiement, LotPreview, TrancheVersement, Operateur, Versement, Regularisation } from '@/types'
 
@@ -60,7 +61,7 @@ export const paiementsService = {
     await assertValidBlobResponse(res)
     const nom = filenameFromDisposition(
       res.headers['content-disposition'],
-      `${sel.operateur}_${sel.tranche}.${sel.operateur === 'MTN' ? 'txt' : 'xlsx'}`,
+      `${sel.operateur}_${sel.tranche}.${operateurs.value.find((o) => o.code === sel.operateur)?.extension ?? 'xlsx'}`,
     )
     saveBlob(res.data as Blob, nom)
     return null

@@ -7,6 +7,7 @@ import { useSidebar } from '@/composables/useSidebar'
 import { NAVIGATION, toutesLesEntrees, type NavItem } from '@/components/shared/navigation'
 
 import AppLogo from '@/components/shared/AppLogo.vue'
+import { nombreEnAttente, toutAbandonner } from '@/composables/useSaisies'
 
 const route = useRoute()
 const router = useRouter()
@@ -89,7 +90,12 @@ onUnmounted(() => {
 })
 
 /** On attend la fin de la session : partir avant renverrait au tableau de bord, puis en 401. */
+const aPerdre = ref(0)
 async function deconnecter() {
+  // Sur un appareil partagé, rien ne doit rester : on prévient avant d'effacer.
+  if (nombreEnAttente() && !aPerdre.value) { aPerdre.value = nombreEnAttente(); return }
+  await toutAbandonner()
+  aPerdre.value = 0
   await auth.logout()
   await router.push({ name: 'login' })
 }
@@ -197,6 +203,10 @@ function sectionOuverte(item: NavItem): boolean {
 
     <!-- User Profile -->
     <div class="p-4 border-t border-white/10 bg-marque-900/50">
+      <div v-if="aPerdre" class="mb-3 rounded-xl bg-white/10 p-3 text-xs font-body" role="alert" data-test="saisies-a-perdre">
+        <p>{{ aPerdre }} saisie(s) pas encore envoyée(s) : se déconnecter les efface.</p>
+        <div class="mt-1 flex flex-wrap gap-2"><button type="button" class="min-h-10 px-3 rounded-lg font-semibold bg-white/10" @click="aPerdre = 0">Rester</button><button type="button" class="min-h-10 px-3 rounded-lg font-semibold underline" @click="deconnecter">Effacer et quitter</button></div>
+      </div>
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 bg-marque-600 rounded-lg flex items-center justify-center text-sm font-display font-bold">
           {{ userInitials }}

@@ -8,6 +8,7 @@ import { paiementsService } from '@/services/paiements'
 import { useToast } from '@/composables/useToast'
 import { useAuth } from '@/composables/useAuth'
 import { prestatairesService } from '@/services/finance'
+import { operateurs } from '@/composables/usePays'
 import type { LotPaiement, Operateur } from '@/types'
 
 const toast = useToast()
@@ -77,8 +78,7 @@ async function telecharger(lot: LotPaiement) {
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <select v-model="filterOperateur" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body focus:outline-none focus:border-marque-500">
           <option value="">Tous opérateurs</option>
-          <option value="MTN">MTN</option>
-          <option value="MOOV">MOOV</option>
+          <option v-for="o in operateurs" :key="o.code" :value="o.code">{{ o.libelle }}</option>
         </select>
         <select v-model="filterTranche" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body focus:outline-none focus:border-marque-500">
           <option value="">Toutes tranches</option>

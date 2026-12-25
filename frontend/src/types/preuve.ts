@@ -81,6 +81,7 @@ export type EtapeReliquat = 'EN_PREPARATION' | 'CONTROLE' | 'VISE_DAF' | 'AVANCE
 
 /** Ce que l'agent voit de SON ordre de mission (portail public). */
 export interface PortailOrdre {
+  symbole: string
   reference_om: string
   beneficiaire: string | null
   mission: { objet: string | null; destination: string | null; date_depart: string | null; date_retour: string | null }

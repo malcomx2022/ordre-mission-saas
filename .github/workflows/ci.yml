@@ -99,6 +99,7 @@ jobs:
           FEDAPAY_URL_TEST=http://127.0.0.1:8099 nohup php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/serve.log" 2>&1 &
       - run: node scripts/recette/pilotes.cjs
       - run: node scripts/recette/paiements.cjs
+      - run: node scripts/recette/deuxieme-pays.cjs
       - run: node scripts/recette/rejeu-scenario.cjs
       - run: node scripts/recette/recette-api.cjs
       - name: Journaux du serveur

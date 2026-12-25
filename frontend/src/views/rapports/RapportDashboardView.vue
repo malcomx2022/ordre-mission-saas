@@ -10,7 +10,8 @@ import {
 import type { ChartData, ChartOptions } from 'chart.js'
 import { rapportsService } from '@/services/rapports'
 import type { RapportMensuel } from '@/types'
-import { moisLocal } from '@/utils/benin'
+import { enDevise } from '@/composables/usePays'
+import { moisLocal } from '@/utils/saisie'
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale)
 
@@ -30,7 +31,7 @@ const aDesOperateurs = computed(() => (synthese.value?.par_operateur.length ?? 0
 const chartData = computed<ChartData<'bar'>>(() => ({
   labels: (synthese.value?.par_operateur ?? []).map((o) => o.operateur),
   datasets: [{
-    label: 'Montant confirmé (FCFA)',
+    label: `Montant confirmé ${enDevise.value}`,
     backgroundColor: ['#F59E0B', '#2563EB', couleurMarque()],
     borderRadius: 8,
     data: (synthese.value?.par_operateur ?? []).map((o) => Number(o.montant_total)),
@@ -56,7 +57,7 @@ onMounted(async () => {
   <AppLayout title="Rapports & États" subtitle="Tableau de bord analytique">
     <div v-if="!loading && synthese" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
       <AppCard><p class="text-2xl font-display font-bold text-gray-800">{{ synthese.synthese.nb_versements }}</p><p class="text-xs font-body text-gray-500">Versements confirmés (mois)</p></AppCard>
-      <AppCard><p class="text-2xl font-display font-bold text-marque-600">{{ fmt(synthese.synthese.montant_total) }}</p><p class="text-xs font-body text-gray-500">Montant total (FCFA)</p></AppCard>
+      <AppCard><p class="text-2xl font-display font-bold text-marque-600">{{ fmt(synthese.synthese.montant_total) }}</p><p class="text-xs font-body text-gray-500">Montant total {{ enDevise }}</p></AppCard>
       <AppCard><p class="text-sm font-display font-bold text-gray-700">{{ synthese.periode.debut }} → {{ synthese.periode.fin }}</p><p class="text-xs font-body text-gray-500">Période courante</p></AppCard>
     </div>
 

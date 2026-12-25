@@ -9,6 +9,7 @@ use App\Models\OrdreMission;
 use App\Models\Versement;
 use App\Services\AuditService;
 use App\Services\PreuveService;
+use App\Support\Devise;
 use App\Support\JetonPortail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -140,6 +141,7 @@ class PortailPreuveController extends Controller
         };
 
         return [
+            'symbole' => Devise::symbole(),
             'reference_om' => $om->reference_om,
             'beneficiaire' => $om->agent ? trim($om->agent->nom.' '.$om->agent->prenoms) : null,
             'mission' => [

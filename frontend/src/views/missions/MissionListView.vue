@@ -7,6 +7,7 @@ import { ordresService } from '@/services/ordres'
 import { useSearch } from '@/composables/useSearch'
 import { useAuth } from '@/composables/useAuth'
 import { categorieLabel, useReferentiels } from '@/composables/useReferentiels'
+import { operateurs } from '@/composables/usePays'
 import type { OrdreMission } from '@/types'
 
 const { query: searchQuery, debouncedQuery } = useSearch(300)
@@ -80,8 +81,7 @@ function changePage(p: number) { currentPage.value = p; load() }
         </select>
         <select v-model="filterOperateur" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body focus:outline-none focus:border-marque-500">
           <option value="">Tous opérateurs</option>
-          <option value="MTN">MTN</option>
-          <option value="MOOV">MOOV</option>
+          <option v-for="o in operateurs" :key="o.code" :value="o.code">{{ o.libelle }}</option>
         </select>
         <div>
           <label class="block text-[11px] font-body text-gray-500 mb-1">Départ à partir du</label>

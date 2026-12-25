@@ -35,4 +35,14 @@ PME de terrain, ONG, bureau d'études) sont proposés à la création, puis libr
 
 L'application s'installe depuis le navigateur (bouton *Installer* de *Mon profil*), en HTTPS. Sans réseau, elle rouvre le carnet et les
 ordres **déjà consultés**, QR code compris, et indique la date de la copie. Elle ne conserve aucun montant, efface ses copies à la
-déconnexion et après 30 jours. La saisie sans réseau n'est pas prise en charge.
+déconnexion et après 30 jours.
+
+Trois saisies se font aussi sans réseau : **signaler un passage**, **écrire son rapport**, **préparer une demande** (l'essentiel : objet,
+destination, dates). Elles restent sur l'appareil, sous *En attente d'envoi*, et partent au retour du réseau, application ouverte.
+
+- Un passage saisi sans réseau est marqué **déclaré hors connexion** : l'heure du téléphone figure à côté de l'heure de réception, et il
+  n'est jamais tenu pour vérifié d'office. La position ne se joint qu'en ligne.
+- Un envoi interrompu se rejoue sans doublon.
+- Un rapport modifié entre-temps n'est pas écrasé : la personne choisit la version à garder.
+- Une saisie refusée reste affichée avec son motif. Au bout de 30 jours, ou à la déconnexion après avertissement, elle est effacée.
+- Dépenses, pièces jointes, livrables et envoi du rapport pour validation demandent le réseau.

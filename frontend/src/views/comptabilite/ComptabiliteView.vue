@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppAlert from '@/components/shared/AppAlert.vue'
 import AppButton from '@/components/shared/AppButton.vue'
@@ -11,6 +11,7 @@ import { getErrorMessage } from '@/composables/useApi'
 import { useActions } from '@/composables/useActions'
 import { heureFr } from '@/utils/finance'
 import { CHAMP, ETIQUETTE, aujourdhui, dateFr, montantFr } from '@/utils/mission'
+import { operateurs } from '@/composables/usePays'
 import type { Comptabilite, ExportComptable, PlanComptable } from '@/types'
 
 const { enCours, erreurs, agir } = useActions()
@@ -20,12 +21,12 @@ const jusquAu = ref(aujourdhui())
 const loading = ref(true)
 const echec = ref('')
 const aAnnuler = ref<ExportComptable | null>(null)
-const CHAMPS = [
+const CHAMPS = computed(() => [
   ['journal_paiement', 'Journal des paiements'], ['journal_operations', 'Journal des opérations diverses'],
-  ['compte_mtn', 'Trésorerie MTN'], ['compte_moov', 'Trésorerie Moov'],
+  ...operateurs.value.map((o) => [`compte_${o.code.toLowerCase()}`, `Trésorerie ${o.libelle}`]),
   ['compte_personnel', 'Personnel, avances et soldes'], ['compte_retenue', 'Retenues sur salaire'],
   ['compte_indemnites', 'Indemnités de mission'], ['compte_frais', 'Frais de mission remboursés'],
-] as const
+] as [string, string][])
 
 let derniere = 0
 async function charger() {

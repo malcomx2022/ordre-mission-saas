@@ -2,7 +2,7 @@ import { api, unwrap } from './http'
 import type { Circuit, CircuitEtape, ContenuModele, EtatCircuit, EtatModeles, Invitation, ModeleOm, Simulation } from '@/types'
 import type { Reference } from '@/utils/referentiels'
 
-export type ListeReference = 'categories' | 'zones' | 'types' | 'centres' | 'projets' | 'sites' | 'vehicules'
+export type ListeReference = 'categories' | 'zones' | 'types' | 'centres' | 'projets' | 'bailleurs' | 'sites' | 'vehicules'
 
 /** Réglages que chaque organisation fait elle-même : référentiels, circuit, modèles d'ordre, invitations. */
 export const organisationService = {

@@ -14,6 +14,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useChevauchements } from '@/composables/useChevauchements'
 import { useToast } from '@/composables/useToast'
 import { getValidationErrors, getErrorMessage } from '@/composables/useApi'
+import { symbole } from '@/composables/usePays'
 import { categorieLabel, useReferentiels, zoneLabel } from '@/composables/useReferentiels'
 
 const router = useRouter()
@@ -255,7 +256,7 @@ function terminer() {
             <tfoot>
               <tr class="border-t-2 border-gray-100 font-display font-bold text-marque-700">
                 <td class="py-2" colspan="5">Total mission</td>
-                <td class="text-right">{{ fmt(store.totalMission) }} FCFA</td>
+                <td class="text-right">{{ fmt(store.totalMission) }} {{ symbole }}</td>
                 <td colspan="2"></td>
               </tr>
             </tfoot>

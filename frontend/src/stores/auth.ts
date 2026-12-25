@@ -5,6 +5,7 @@ import { chargerPartAvance, reinitialiser as reinitialiserPartAvance } from '@/c
 import { chargerApplication, oublierApplication } from '@/composables/useApplication'
 import { chargerReferentiels, oublierReferentiels } from '@/composables/useReferentiels'
 import { viderCopies } from '@/composables/useConnexion'
+import { reprendreSaisies } from '@/composables/useSaisies'
 import { useToast } from '@/composables/useToast'
 import { useNotificationsStore } from '@/stores/notifications'
 import type { Session, User } from '@/types'
@@ -50,6 +51,8 @@ export const useAuthStore = defineStore('auth', () => {
    * imposée (l'API répond 423), ni chez l'exploitant, qui n'a pas d'organisation.
    */
   function prechargerReglages() {
+    // Saisies faites sans réseau : relues dès que l'on sait qui est connecté.
+    if (!etapeImposee.value && !estExploitant.value) void reprendreSaisies(user.value)
     if (etapeImposee.value || estExploitant.value) return
     void chargerPartAvance()
     void chargerApplication()
@@ -132,6 +135,8 @@ export const useAuthStore = defineStore('auth', () => {
    */
   function oublierSession() {
     user.value = null
+    // Elles restent sur l'appareil, liées à leur compte, jusqu'à sa prochaine connexion.
+    void reprendreSaisies(null)
     sessionConnue.value = false
     permissions.value = []
     // Ne pas conserver le réglage d'une session à l'autre : purge du cache.

@@ -88,6 +88,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'plateforme.gerer' },
   },
   {
+    path: '/plateforme/pays',
+    name: 'plateforme-pays',
+    component: () => import('@/views/plateforme/PaysView.vue'),
+    meta: { auth: true, permission: 'plateforme.gerer' },
+  },
+  {
     path: '/plateforme/abonnements',
     name: 'plateforme-abonnements',
     component: () => import('@/views/plateforme/AbonnementsView.vue'),
@@ -173,6 +179,12 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/demandes/DemandeListView.vue'),
     props: { vue: 'a_decider' },
     meta: { auth: true, permission: 'demandes.approuver' },
+  },
+  {
+    path: '/demandes/hors-connexion',
+    name: 'demande-hors-connexion',
+    component: () => import('@/views/demandes/DemandeHorsConnexionView.vue'),
+    meta: { auth: true, permission: 'demandes.creer' },
   },
   {
     path: '/demandes/nouvelle',
@@ -359,15 +371,9 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'paiements.consulter' },
   },
   {
-    path: '/paiements/moov',
-    name: 'paiement-moov',
-    component: () => import('@/views/paiements/PaiementMoovView.vue'),
-    meta: { auth: true, permission: 'paiements.generer' },
-  },
-  {
-    path: '/paiements/mtn',
-    name: 'paiement-mtn',
-    component: () => import('@/views/paiements/PaiementMtnView.vue'),
+    path: '/paiements/generer',
+    name: 'paiement-generer',
+    component: () => import('@/views/paiements/PaiementGenererView.vue'),
     meta: { auth: true, permission: 'paiements.generer' },
   },
   {
@@ -381,6 +387,12 @@ export const routes: RouteRecordRaw[] = [
     name: 'paiement-transmission',
     component: () => import('@/views/paiements/TransmissionLotView.vue'),
     meta: { auth: true, permission: 'paiements.consulter' },
+  },
+  {
+    path: '/taux-change',
+    name: 'taux-change',
+    component: () => import('@/views/taux/TauxChangeView.vue'),
+    meta: { auth: true, permission: 'depenses.verifier' },
   },
   {
     path: '/comptabilite',
@@ -483,6 +495,18 @@ export const routes: RouteRecordRaw[] = [
     path: '/rapports/agents',
     name: 'rapport-agents',
     component: () => import('@/views/rapports/RapportAgentView.vue'),
+    meta: { auth: true, permission: 'rapports.consulter' },
+  },
+  {
+    path: '/rapports/analyses',
+    name: 'rapport-analyses',
+    component: () => import('@/views/rapports/AnalysesView.vue'),
+    meta: { auth: true, permission: 'rapports.consulter' },
+  },
+  {
+    path: '/rapports/bailleurs',
+    name: 'rapport-bailleurs',
+    component: () => import('@/views/rapports/BailleursView.vue'),
     meta: { auth: true, permission: 'rapports.consulter' },
   },
   {
@@ -663,6 +687,9 @@ router.beforeEach(async (to) => {
     if (auth.can('carnet.consulter')) return { name: 'carnet' }
     if (auth.can('demandes.consulter')) return { name: 'demandes-toutes' }
   }
+
+  // Sans réseau, le formulaire complet ne s'ouvre pas : l'essentiel se note sur l'appareil.
+  if (to.name === 'demande-nouvelle' && !enLigne.value) return { name: 'demande-hors-connexion' }
 
   // Pourcentage d'avance et référentiels chargés avant tout écran authentifié : les vues
   // les lisent de façon synchrone (zone par défaut, instantanés partAvance()). Idempotent.

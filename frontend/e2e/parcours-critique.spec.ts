@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
+import { APPLICATION } from './donnees-pays'
 
 /*
  * Parcours critique (e2e) — de la connexion à la génération du fichier de paiement.
@@ -110,6 +111,7 @@ async function installMocks(page: Page): Promise<void> {
     if (path.endsWith('/api/auth/me/permissions') && method === 'GET') return json(route, { data: PERMISSIONS })
     if (path.endsWith('/api/auth/logout')) return json(route, {})
     if (path.endsWith('/api/admin/parametres/part-avance')) return json(route, { data: 70 })
+    if (path.endsWith('/api/admin/parametres/application')) return json(route, { data: APPLICATION })
 
     // ── Ordres de mission (liste : écran Ordres) ──
     if (path.endsWith('/api/ordres') && method === 'GET') {
@@ -166,7 +168,7 @@ async function installMocks(page: Page): Promise<void> {
 test('redirige vers le login quand on demande un écran protégé sans session', async ({ page }) => {
   await installMocks(page)
 
-  await page.goto('/paiements/mtn', { waitUntil: 'domcontentloaded' })
+  await page.goto('/paiements/generer?operateur=MTN', { waitUntil: 'domcontentloaded' })
 
   await expect(page).toHaveURL(/\/login/)
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
@@ -176,7 +178,7 @@ test('parcours critique : connexion → mission → génération du fichier MTN 
   await installMocks(page)
 
   // 1) Écran protégé demandé sans session → garde d'auth → login (avec redirect).
-  await page.goto('/paiements/mtn', { waitUntil: 'domcontentloaded' })
+  await page.goto('/paiements/generer?operateur=MTN', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
 
   // 2) Connexion (agent financier).
@@ -186,7 +188,7 @@ test('parcours critique : connexion → mission → génération du fichier MTN 
 
   // 3) Retour automatique sur l'écran demandé : le shell authentifié est rendu.
   //    (Navigation SPA — on reste dans l'application, sans rechargement complet.)
-  await expect(page.getByText('Génération paiement MTN')).toBeVisible()
+  await expect(page.getByText('Fichier de paiement')).toBeVisible()
 
   // 4) Sélecteur de mission RECHERCHABLE (AppCombobox) : on ouvre, on cherche, on choisit
   //    → aperçu des deux bénéficiaires MTN.

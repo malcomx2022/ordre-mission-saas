@@ -32,7 +32,7 @@ function choisir(m: ModeleOm) {
   choisi.value = m.id
   nom.value = m.nom
   const c = (m.brouillon ?? m.publiee)?.contenu
-  if (c) contenu.value = { ...c, blocs: [...c.blocs], champs_obligatoires: [...c.champs_obligatoires] }
+  if (c) contenu.value = { langue: 'fr', ...c, blocs: [...c.blocs], champs_obligatoires: [...c.champs_obligatoires] }
   modifie.value = false
   erreurs.value = []
 }
@@ -111,7 +111,8 @@ const ICONE = 'w-10 h-10 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opa
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label class="block"><span :class="ETIQUETTE">Nom du modèle *</span><input v-model="nom" required maxlength="120" :class="CHAMP"></label>
               <label class="block"><span :class="ETIQUETTE">Titre du document *</span><input v-model="contenu.titre" required maxlength="120" :class="CHAMP" name="titre"></label>
-              <label class="sm:col-span-2 block"><span :class="ETIQUETTE">Numérotation *</span><input v-model="contenu.numerotation" required maxlength="60" :class="CHAMP" class="font-mono" name="numerotation">
+              <label class="block"><span :class="ETIQUETTE">Langue du document</span><select v-model="contenu.langue" :class="CHAMP" name="langue"><option value="fr">Français</option><option value="en">English</option><option value="pt">Português</option></select></label>
+              <label class="block"><span :class="ETIQUETTE">Numérotation *</span><input v-model="contenu.numerotation" required maxlength="60" :class="CHAMP" class="font-mono" name="numerotation">
                 <span class="text-[11px] text-gray-500 break-words">{NUMERO} est obligatoire. Au choix : {SIGLE}, {ANNEE}, {MOIS}.</span></label>
             </div>
             <div>

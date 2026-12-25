@@ -1,3 +1,4 @@
+import { symbole } from '@/composables/usePays'
 import type { Approbation, DocumentOm, StatutDemande, StatutRapport } from '@/types'
 
 type Variante = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
@@ -42,7 +43,7 @@ export function dateFr(iso?: string | null): string {
 
 export const periodeFr = (du: string, au: string) => (du === au ? `le ${dateFr(du)}` : `du ${dateFr(du)} au ${dateFr(au)}`)
 
-export const montantFr = (n?: number | null) => (n == null ? '—' : `${n.toLocaleString('fr-FR')} FCFA`)
+export const montantFr = (n?: number | null) => (n == null ? '—' : `${n.toLocaleString('fr-FR')} ${symbole.value}`.trimEnd())
 
 /** Aujourd'hui, à l'heure locale, au format des champs de date. */
 export function aujourdhui(): string {

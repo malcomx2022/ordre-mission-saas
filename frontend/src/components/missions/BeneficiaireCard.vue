@@ -6,6 +6,7 @@ import AppCombobox from '@/components/shared/AppCombobox.vue'
 import type { ComboOption } from '@/components/shared/combobox'
 import { categorieLabel, typeLabel, typesPourZone, useReferentiels } from '@/composables/useReferentiels'
 import type { Agent, BeneficiaireForm, TypePriseEnCharge, ZoneCode } from '@/types'
+import { enDevise, operateurLabel, symbole, teinteOperateur } from '@/composables/usePays'
 import type { PerDiem } from '@/stores/ordres-mission'
 
 const props = defineProps<{
@@ -186,7 +187,7 @@ const fmt = (v: number) => v.toLocaleString('fr-FR')
 
       <!-- Montant transport (colonne TRANSPORT de l'état) -->
       <div>
-        <label class="text-[11px] text-gray-500 font-body block mb-1">Transport (FCFA) <span class="text-gray-300">(optionnel)</span></label>
+        <label class="text-[11px] text-gray-500 font-body block mb-1">Transport {{ enDevise }} <span class="text-gray-300">(optionnel)</span></label>
         <input
           v-model.number="beneficiaire.montant_transport"
           type="number"
@@ -235,8 +236,7 @@ const fmt = (v: number) => v.toLocaleString('fr-FR')
     <div class="mt-4 pt-3 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3">
       <div v-if="beneficiaire.agent" class="text-[11px] text-gray-500 font-body">
         {{ beneficiaire.agent.telephone }}
-        <span class="px-2 py-0.5 ml-1 rounded-full font-bold" :class="beneficiaire.agent.operateur === 'MTN' ? 'bg-gold-50 text-gold-600' : 'bg-blue-50 text-blue-600'">
-          {{ beneficiaire.agent.operateur }}
+        <span class="px-2 py-0.5 ml-1 rounded-full font-bold" :class="teinteOperateur(beneficiaire.agent.operateur)">{{ operateurLabel(beneficiaire.agent.operateur) }}
         </span>
       </div>
       <div class="text-right ml-auto">
@@ -248,7 +248,7 @@ const fmt = (v: number) => v.toLocaleString('fr-FR')
         </template>
         <template v-else>
           <p class="text-sm font-display font-bold text-marque-700">
-            Total : {{ fmt(perDiem.total) }} FCFA
+            Total : {{ fmt(perDiem.total) }} {{ symbole }}
             <span v-if="perDiem.taux !== null" class="text-[11px] text-gray-400 font-body">({{ perDiem.nb_jours }} j × {{ fmt(perDiem.taux) }})</span>
             <span v-else class="text-[11px] text-gray-400 font-body">({{ perDiem.nb_jours }} j répartis)</span>
           </p>

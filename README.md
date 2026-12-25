@@ -2,7 +2,7 @@
 
 Application en ligne, partagée par plusieurs organisations, pour mener une mission de bout en bout : demande,
 circuit d'approbation, ordre avec QR code, carnet sur téléphone, présence constatée, rapport validé ; et pour en régler les frais : avance, dépenses,
-liquidation, états, paiement Mobile Money (MTN, Moov) par fichier ou par prestataire, jusqu'au dossier clos et à l'export comptable. Elle reprend aussi les ordres établis hors de la plateforme.
+liquidation, états, paiement Mobile Money par fichier ou par prestataire, jusqu'au dossier clos et à l'export comptable. Elle reprend aussi les ordres établis hors de la plateforme.
 
 - **Serveur** : Laravel 12, PHP 8.4, PostgreSQL — `backend/`
 - **Interface** : Vue 3, TypeScript, Tailwind, responsive, installable — `frontend/`
@@ -18,6 +18,9 @@ liquidation, états, paiement Mobile Money (MTN, Moov) par fichier ou par presta
 - **L'application ne détient jamais d'argent.** Elle produit les fichiers à déposer chez l'opérateur, ou ordonne le paiement au
   prestataire de l'organisation, depuis le compte de celle-ci. Un paiement sans réponse se relit, il ne se renvoie jamais.
 - **La position est un indice, jamais une condition** : coupée par défaut, elle ne bloque rien quand elle manque.
+- **Un pays s'ouvre, il ne se suppose pas** : devise, numéros et opérateurs suivent le pays de l'organisation, une fois ses analyses
+  juridique et de sécurité consignées.
+- **Une saisie faite sans réseau reste une déclaration** : elle porte les deux heures et n'est jamais présentée comme vérifiée.
 - Double authentification pour qui signe, paie ou administre ; session dans un cookie illisible par la page.
 
 ## Démarrer en local
@@ -73,6 +76,7 @@ Recette sur l'API réelle et sauvegarde : [`scripts/recette`](scripts/recette/RE
 - [Le parcours d'une mission](docs/parcours-mission.md)
 - [Du terrain au dossier clos](docs/terrain-finance.md) : présence, dépenses, liquidation, rapprochement, clôture
 - [Prestataire de paiement, export comptable, abonnements](docs/paiements-abonnements.md)
+- [Pays, devises, bailleurs, analyses et langues](docs/pays-devises.md)
 - [Circuits de validation](docs/circuits-validation.md) · [Preuves de mission](docs/preuves-mission.md) · [Avenants](docs/amendement-om.md)
 - [Rôles et permissions](docs/rbac-flexible.md) · [Part d'avance](docs/parametrage-part-avance.md) · [Exercice](docs/annee-fiscale.md) · [Catégories](docs/categories-indice.md)
 - API : `backend/docs/openapi.yaml`

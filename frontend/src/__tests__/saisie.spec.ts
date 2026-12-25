@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { categorieDeduite, moisLocal } from '../utils/benin'
+import { categorieDeduite, moisLocal } from '../utils/saisie'
 
 /*
  * Miroirs frontend des règles du référentiel agents : la catégorie suggérée
@@ -28,7 +28,7 @@ describe('categorieDeduite', () => {
 describe('moisLocal', () => {
   it('renvoie le mois à l’heure locale, pas en UTC', () => {
     // Minuit et demie le 1er octobre, heure locale : toISOString() donnerait
-    // « 2026-09 » sur un poste en UTC+1 (Bénin).
+    // « 2026-09 » sur un poste en UTC+1.
     expect(moisLocal(new Date(2026, 9, 1, 0, 30))).toBe('2026-10')
     expect(moisLocal(new Date(2026, 0, 31, 23, 59))).toBe('2026-01')
   })

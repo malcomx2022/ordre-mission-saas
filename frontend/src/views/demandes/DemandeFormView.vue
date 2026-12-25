@@ -15,6 +15,7 @@ import { useChevauchements } from '@/composables/useChevauchements'
 import { useToast } from '@/composables/useToast'
 import { CHAMP, ETIQUETTE } from '@/utils/mission'
 import type { ComboOption } from '@/components/shared/combobox'
+import { enDevise } from '@/composables/usePays'
 import type { DemandeDetail, DemandeSaisie } from '@/types'
 
 const route = useRoute()
@@ -229,7 +230,7 @@ const LIEN_RETRAIT = 'shrink-0 w-10 h-10 rounded-lg flex items-center justify-ce
             <label v-if="modelesOm.length > 1" class="block"><span :class="ETIQUETTE">Modèle d’ordre de mission</span>
               <select v-model="form.modele_om_id" :class="CHAMP"><option :value="null">Modèle par défaut</option><option v-for="m in modelesOm" :key="m.id" :value="m.id">{{ m.nom }}</option></select>
             </label>
-            <label class="block"><span :class="ETIQUETTE">Autres frais prévus (FCFA)</span>
+            <label class="block"><span :class="ETIQUETTE">Autres frais prévus {{ enDevise }}</span>
               <input v-model.number="form.autres_frais" type="number" min="0" :disabled="form.prise_en_charge_tiers" :class="CHAMP">
             </label>
             <label class="sm:col-span-2 min-h-10 flex items-center gap-2 text-sm font-body text-gray-700">
@@ -260,7 +261,7 @@ const LIEN_RETRAIT = 'shrink-0 w-10 h-10 rounded-lg flex items-center justify-ce
               <label class="block"><span :class="ETIQUETTE">Jours indemnisés</span>
                 <input v-model.number="p.nb_jours" type="number" min="1" max="366" placeholder="Toute la durée" :class="CHAMP">
               </label>
-              <label class="block"><span :class="ETIQUETTE">Transport (FCFA)</span>
+              <label class="block"><span :class="ETIQUETTE">Transport {{ enDevise }}</span>
                 <input v-model.number="p.montant_transport" type="number" min="0" :class="CHAMP">
               </label>
             </div>

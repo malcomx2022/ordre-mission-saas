@@ -7,7 +7,7 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
 /** Écrans utilisables sans réseau : eux seuls sont enregistrés d'avance (les données mobiles coûtent). */
-const HORS_CONNEXION = ['CarnetListView.vue', 'CarnetDetailView.vue']
+const HORS_CONNEXION = ['CarnetListView.vue', 'CarnetDetailView.vue', 'DemandeHorsConnexionView.vue']
 const FICHIERS_FIXES = ['/', '/runtime-config.js', '/site.webmanifest', '/icone.svg', '/icone-192.png']
 
 /** Renseigne dans dist/sw.js la version compilée et les fichiers de la coquille. */

@@ -55,7 +55,7 @@ export const PROFILS: ProfilCatalogue[] = [
   {
     value: 'AGENT_FINANCIER',
     label: ROLE_LABELS.AGENT_FINANCIER,
-    desc: 'Génère les fichiers MTN/Moov et confirme les paiements déposés',
+    desc: 'Génère les fichiers de paiement et confirme les paiements déposés',
     perms: ['Paiements', 'Rapports'],
     badge: 'bg-amber-100 text-amber-700',
     puce: 'bg-amber-100 text-amber-600',

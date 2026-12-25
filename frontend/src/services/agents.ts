@@ -14,8 +14,8 @@ export interface AgentStats {
   total: number
   actifs: number
   inactifs: number
-  mtn: number
-  moov: number
+  /** Un effectif par opérateur du pays, clé en minuscules. */
+  [operateur: string]: number
 }
 
 export const agentsService = {

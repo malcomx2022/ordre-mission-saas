@@ -1,7 +1,8 @@
 import { ref } from 'vue'
 import { api } from '@/services/http'
 import { appliquerTheme } from '@/utils/theme'
-import type { AlerteAbonnement, Organisation } from '@/types'
+import { pays } from '@/composables/usePays'
+import type { AlerteAbonnement, Organisation, Pays } from '@/types'
 
 /**
  * Validation OM par OM ouverte côté serveur (WORKFLOW_VALIDATION_PAR_OM) ? Ouverte
@@ -38,6 +39,7 @@ export async function chargerApplication(): Promise<void>
       organisation.value = data.data.organisation as Organisation
       appliquerTheme(organisation.value.couleur)
     }
+    if (data?.data?.pays) pays.value = data.data.pays as Pays
     alerteAbonnement.value = data?.data?.abonnement ?? null
     if (typeof data?.data?.validation_par_om === 'boolean') validationParOm.value = data.data.validation_par_om
   } catch {
@@ -49,6 +51,7 @@ export async function chargerApplication(): Promise<void>
 export function oublierApplication(): void
 {
   organisation.value = null
+  pays.value = null
   alerteAbonnement.value = null
   validationParOm.value = true
   document.title = TITRE

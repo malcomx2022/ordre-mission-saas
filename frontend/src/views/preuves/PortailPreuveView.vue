@@ -266,12 +266,12 @@ onMounted(async () => {
           <div class="grid grid-cols-2 gap-3 mt-5">
             <div class="rounded-xl bg-gray-50 p-4">
               <p class="text-xs font-display text-gray-500">Avance</p>
-              <p class="font-display font-bold text-gray-900 mt-1">{{ fmt(ordre.avance.montant) }} FCFA</p>
+              <p class="font-display font-bold text-gray-900 mt-1">{{ fmt(ordre.avance.montant) }} {{ ordre.symbole }}</p>
               <p class="text-xs mt-1" :class="ordre.avance.paye ? 'text-marque-600' : 'text-gray-400'">{{ ordre.avance.paye ? 'Versée' : 'Non encore versée' }}</p>
             </div>
             <div class="rounded-xl bg-gray-50 p-4">
               <p class="text-xs font-display text-gray-500">Reliquat</p>
-              <p class="font-display font-bold text-gray-900 mt-1">{{ fmt(ordre.reliquat.montant) }} FCFA</p>
+              <p class="font-display font-bold text-gray-900 mt-1">{{ fmt(ordre.reliquat.montant) }} {{ ordre.symbole }}</p>
               <span v-if="suivi" class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold" :class="suivi.classe">{{ suivi.libelle }}</span>
             </div>
           </div>

@@ -87,4 +87,4 @@ contrôlée à chaque lecture ; sa synthèse s'exporte en PDF.
 ## Sur le téléphone
 
 Les passages constatés restent lisibles hors connexion avec le carnet. Les dépenses, qui portent des montants, ne sont **jamais** gardées sur l'appareil.
-Signaler et déclarer demandent le réseau ; la date réelle du passage se saisit après coup.
+Un passage se signale sans réseau (voir [Le parcours d'une mission](parcours-mission.md)) ; une dépense se déclare en ligne, à sa date réelle.

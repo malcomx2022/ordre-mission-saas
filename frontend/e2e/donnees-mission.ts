@@ -1,4 +1,5 @@
 import { REPONSES_FINANCE } from './donnees-finance'
+import { REPONSES_PAYS } from './donnees-pays'
 import { PASSAGES_CARNET, PRESENCE_CARNET, REPONSES_TERRAIN } from './donnees-terrain'
 
 /** Réponses de l'API pour les écrans du lot 1 : libellés longs, afin d'éprouver la mise en page. */
@@ -11,7 +12,8 @@ export const REFERENTIELS = {
   zones: [ref(1, 'NATIONAL', 'Territoire national', { portee: 'INTERIEUR', mots_cles: [] }), ref(2, 'ETRANGER', 'Étranger', { portee: 'EXTERIEUR', mots_cles: [] })],
   types: [ref(1, 'JOURNEE_COMPLETE', 'Journée complète', { portee: 'TOUTES' })],
   centres: [ref(1, 'DAF-2027', 'Direction administrative et financière')],
-  projets: [ref(1, 'EAU-2', 'Eau potable rurale, phase 2', { bailleur: null, date_debut: null, date_fin: null })],
+  projets: [ref(1, 'EAU-2', 'Eau potable rurale, phase 2', { bailleur_id: 1, bailleur: null, budget: 25000000, date_debut: null, date_fin: null })],
+  bailleurs: [ref(1, 'FIEA', 'Fonds international pour l’eau et l’assainissement', { natures: ['CARBURANT'], justificatif_obligatoire: true, consignes: null, rapports: [] })],
   sites: [ref(1, 'ANT-PKO', 'Antenne de Parakou', { adresse: null, contact_nom: null, contact_telephone: null, latitude: null, longitude: null, rayon: null })],
   vehicules: [ref(1, 'BX-1234-RB', 'Pick-up double cabine', { places: 5 })],
   modeles_om: [{ id: 1, nom: 'Ordre de mission', par_defaut: true, champs_obligatoires: ['contexte', 'activites'] }],
@@ -45,8 +47,8 @@ const DETAIL = {
 }
 
 const LIVRABLES_REMIS = [
-  { id: 1, intitule: 'Compte rendu de visite de chantier', echeance: '2027-02-10', statut: 'ATTENDU', fichier: null, depose_par: null, depose_le: null },
-  { id: 2, intitule: 'Relevé des débits', echeance: null, statut: 'REMIS', fichier: 'releve-des-debits-du-mois-de-fevrier-2027.pdf', depose_par: 'Armel ZANNOU', depose_le: '2027-02-04T08:00:00Z' },
+  { id: 1, intitule: 'Compte rendu de visite de chantier', echeance: '2027-02-10', statut: 'PREVU', exige_par: 'Fonds international pour l’eau et l’assainissement', fichier: null, depose_par: null, depose_le: null },
+  { id: 2, intitule: 'Relevé des débits', echeance: null, statut: 'REMIS', exige_par: null, fichier: 'releve-des-debits-du-mois-de-fevrier-2027.pdf', depose_par: 'Armel ZANNOU', depose_le: '2027-02-04T08:00:00Z' },
 ]
 const RAPPORT = {
   statut: 'SOUMIS', auteur: 'Bienvenue HOUNSOU', depart_reel: '2026-12-01', retour_reel: '2026-12-05', activites: 'Visite de douze forages.', resultats: 'Dix forages réceptionnés.',
@@ -69,7 +71,7 @@ const CIRCUIT_ETAPES = [
 const CONTENU = { titre: 'ORDRE DE MISSION', numerotation: 'N° {NUMERO}/{SIGLE}/{ANNEE}', blocs: ['mission', 'missionnaire'], champs_obligatoires: ['contexte'], mentions: null }
 
 export const REPONSES_MISSION: Record<string, unknown> = {
-  ...REPONSES_TERRAIN, ...REPONSES_FINANCE,
+  ...REPONSES_TERRAIN, ...REPONSES_FINANCE, ...REPONSES_PAYS,
   '/api/referentiels': { data: REFERENTIELS },
   '/api/referentiels/categories': { data: REFERENTIELS.categories },
   '/api/demandes': { data: [DEMANDE, { ...DEMANDE, id: 6, type: 'AVENANT', statut: 'A_CORRIGER', etape_courante: null }], meta: { current_page: 1, last_page: 3, per_page: 20, total: 42 } },
@@ -99,9 +101,9 @@ export const REPONSES_MISSION: Record<string, unknown> = {
   } },
   '/api/admin/invitations': { data: [{ id: 1, email: 'prenom.nom-compose@organisation-de-demonstration.test', role: 'RESPONSABLE', role_libelle: 'Responsable', invitee_par: 'Administrateur', expire_le: '2027-01-15T08:00:00Z', created_at: '2027-01-08T08:00:00Z', etat: 'EN_ATTENTE' }] },
   '/api/inscription/modeles': { data: { ouverte: true, modeles: [
-    { code: 'ADMINISTRATION_BJ', libelle: 'Administration béninoise', description: 'Catégories par indice, zones et barème des indemnités de mission de l’État.' },
-    { code: 'ENTREPRISE', libelle: 'Entreprise', description: 'Cadres et agents, accord du responsable puis de la direction.' },
-  ] } },
+    { code: 'ADMINISTRATION_BJ', libelle: 'Administration béninoise', description: 'Catégories par indice, zones et barème des indemnités de mission de l’État.', pays: ['BJ'] },
+    { code: 'ENTREPRISE', libelle: 'Entreprise', description: 'Cadres et agents, accord du responsable puis de la direction.', pays: null },
+  ], pays: [{ code: 'BJ', nom: 'Bénin', devise: 'XOF' }, { code: 'CI', nom: 'Côte d’Ivoire', devise: 'XOF' }], pays_defaut: 'BJ' } },
   '/api/invitation/lire': { data: { organisation: 'Agence de Démonstration du Nord', email: 'invitee@demo.test', profil: 'Responsable' } },
   '/api/inscription/lire': { data: { organisation: 'Agence de Démonstration du Nord', email: 'admin@demo.test', nom: 'Bienvenue HOUNSOU' } },
   '/api/verifier/adn/abc': { data: { organisation: 'Agence de Démonstration du Nord', reference: 'N° 0009/ADN/2027', version: 2, etat: 'VALIDE', du: '01/02/2027', au: '05/02/2027', emis_le: '15/01/2027', retire_le: null } },

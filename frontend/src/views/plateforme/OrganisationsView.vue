@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppModal from '@/components/shared/AppModal.vue'
 import { plateformeService, type OrganisationCliente, type OrganisationCreee } from '@/services/plateforme'
-import { inscriptionService, type ModeleOrganisation } from '@/services/inscription'
+import { inscriptionService, modelesPour, type ModeleOrganisation, type PaysOuvert } from '@/services/inscription'
 import { getErrorMessage, getValidationErrors } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 
@@ -35,9 +35,13 @@ const stats = computed(() => [
 const creation = ref(false)
 const enCours = ref(false)
 const erreurs = ref<Record<string, string[]>>({})
-const vierge = () => ({ nom: '', sigle: '', code: '', admin_name: '', admin_email: '', modele: 'ADMINISTRATION_BJ', bareme_modele: true })
+const pays = ref<PaysOuvert[]>([])
+const paysDefaut = ref('')
+const vierge = () => ({ nom: '', sigle: '', code: '', admin_name: '', admin_email: '', pays: paysDefaut.value, modele: 'ADMINISTRATION_BJ', bareme_modele: true })
 const modeles = ref<ModeleOrganisation[]>([])
 const form = ref(vierge())
+const proposes = computed(() => modelesPour(modeles.value, form.value.pays))
+watch(proposes, (l) => { if (l.length && !l.some((m) => m.code === form.value.modele)) form.value.modele = l[0]!.code })
 const codeModifie = ref(false)
 const creee = ref<OrganisationCreee | null>(null)
 
@@ -56,7 +60,11 @@ function ouvrir() {
   erreurs.value = {}
   creation.value = true
   if (!modeles.value.length) {
-    inscriptionService.modeles().then((r) => { modeles.value = r.modeles }).catch(() => toastError('Impossible de charger les modèles d’organisation.'))
+    inscriptionService.modeles().then((r) => {
+      pays.value = r.pays
+      paysDefaut.value = form.value.pays = r.pays_defaut
+      modeles.value = r.modeles
+    }).catch(() => toastError('Impossible de charger les modèles d’organisation.'))
   }
 }
 
@@ -134,7 +142,7 @@ const CHAMP = 'w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm font
             <tr v-for="o in organisations" :key="o.id">
               <td class="px-5 py-4 min-w-[14rem]">
                 <p class="text-sm font-display font-semibold text-gray-800">{{ o.nom }}</p>
-                <p v-if="o.sigle" class="text-xs text-gray-500">{{ o.sigle }}</p>
+                <p v-if="o.sigle || o.pays" class="text-xs text-gray-500">{{ [o.sigle, o.pays].filter(Boolean).join(' · ') }}</p>
               </td>
               <td class="px-5 py-4 font-mono text-xs text-gray-700 whitespace-nowrap">{{ o.code }}</td>
               <td class="px-5 py-4 text-sm text-gray-700">{{ o.nb_comptes ?? 0 }}</td>
@@ -180,8 +188,13 @@ const CHAMP = 'w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm font
             <span v-if="erreurs.admin_email" class="text-red-600">{{ erreurs.admin_email[0] }}</span>
           </label>
         </div>
+        <label class="block text-xs font-medium text-gray-600">Pays
+          <select v-model="form.pays" required name="pays" :class="CHAMP" class="mt-1.5 bg-white"><option v-for="p in pays" :key="p.code" :value="p.code">{{ p.nom }} ({{ p.devise }})</option></select>
+          <span v-if="erreurs.pays" class="text-red-600">{{ erreurs.pays[0] }}</span>
+          <span v-else class="block mt-1 text-[11px] text-gray-500">Pays ouverts dans « Pays ». Le choix est définitif.</span>
+        </label>
         <label class="block text-xs font-medium text-gray-600">Modèle de départ
-          <select v-model="form.modele" required name="modele" :class="CHAMP" class="mt-1.5 bg-white"><option v-for="m in modeles" :key="m.code" :value="m.code">{{ m.libelle }}</option></select>
+          <select v-model="form.modele" required name="modele" :class="CHAMP" class="mt-1.5 bg-white"><option v-for="m in proposes" :key="m.code" :value="m.code">{{ m.libelle }}</option></select>
           <span class="block mt-1 text-[11px] text-gray-500">{{ modeles.find((m) => m.code === form.modele)?.description }}</span>
         </label>
         <label v-if="form.modele === 'ADMINISTRATION_BJ'" class="flex items-start gap-2 text-sm text-gray-700">

@@ -13,6 +13,7 @@ import { getErrorMessage } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { usePartAvance } from '@/composables/usePartAvance'
 import { normaliserNumeroEtat, numeroEtat } from '@/utils/etats'
+import { operateurs, symbole } from '@/composables/usePays'
 import type { EtatPaiement, EtatsMission, TrancheEtat } from '@/types'
 
 const route = useRoute()
@@ -393,11 +394,11 @@ async function telechargerFinal() {
             <dl class="space-y-2 text-sm font-body">
               <div class="flex justify-between">
                 <dt class="text-gray-500">{{ trancheActive === 'AVANCE' ? `Avance (${avancePourcentage} %)` : `Reliquat (${reliquatPourcentage} %)` }}</dt>
-                <dd class="font-semibold text-gray-900">{{ fmt(etat.montant_total) }} FCFA</dd>
+                <dd class="font-semibold text-gray-900">{{ fmt(etat.montant_total) }} {{ symbole }}</dd>
               </div>
               <div class="flex justify-between border-t border-gray-100 pt-2">
                 <dt class="font-display font-bold text-gray-700">Total de l’état</dt>
-                <dd class="font-display font-bold text-marque-600">{{ fmt(etat.montant_total) }} FCFA</dd>
+                <dd class="font-display font-bold text-marque-600">{{ fmt(etat.montant_total) }} {{ symbole }}</dd>
               </div>
             </dl>
             <p class="mt-4 text-xs font-body text-gray-500 italic">
@@ -480,18 +481,13 @@ async function telechargerFinal() {
           </p>
           <div class="mt-4 flex flex-wrap gap-3">
             <router-link
-              to="/paiements/mtn"
+              v-for="o in operateurs"
+              :key="o.code"
+              :to="{ path: '/paiements/generer', query: { operateur: o.code } }"
               class="px-5 py-2.5 rounded-xl border-2 border-marque-500 text-marque-600 font-display
                      font-semibold text-sm hover:bg-marque-500 hover:text-white transition-all duration-200"
             >
-              Générer MTN
-            </router-link>
-            <router-link
-              to="/paiements/moov"
-              class="px-5 py-2.5 rounded-xl border-2 border-marque-500 text-marque-600 font-display
-                     font-semibold text-sm hover:bg-marque-500 hover:text-white transition-all duration-200"
-            >
-              Générer Moov
+              Générer {{ o.libelle }}
             </router-link>
           </div>
         </AppCard>
@@ -502,7 +498,7 @@ async function telechargerFinal() {
       <div v-if="etat" data-test="confirmation-approbation" class="text-sm font-body text-gray-700 space-y-3">
         <p>
           État <strong>{{ libelleTranche }}</strong><template v-if="etat.numero"> n° {{ etat.numero }}</template> :
-          {{ etat.nb_beneficiaires }} bénéficiaire(s), <strong>{{ fmt(etat.montant_total) }} FCFA</strong>.
+          {{ etat.nb_beneficiaires }} bénéficiaire(s), <strong>{{ fmt(etat.montant_total) }} {{ symbole }}</strong>.
         </p>
         <p>La validation est définitive : l’état est verrouillé et les fichiers de paiement de cette tranche sont ouverts.</p>
       </div>

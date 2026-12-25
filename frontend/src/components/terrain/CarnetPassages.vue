@@ -14,6 +14,8 @@ import PassageLigne from './PassageLigne.vue'
 import { passagesService } from '@/services/terrain'
 import { useActions } from '@/composables/useActions'
 import { enLigne } from '@/composables/useConnexion'
+import { deposer, sansReponse } from '@/composables/useSaisies'
+import { LANGUES, type Langue } from '@/utils/langue'
 import { CHAMP, ETIQUETTE, aujourdhui } from '@/utils/mission'
 import { FICHIERS, SENS, TAILLE_MAX, passageOuvert } from '@/utils/terrain'
 import type { Carnet, Passage, PassageSaisie, SensPassage, VisaAccueil } from '@/types'
@@ -24,7 +26,9 @@ const { enCours, erreurs, agir, toast } = useActions()
 
 // QR code scanné sur place : il ouvre le carnet, code compris.
 const codeScanne = String(useRoute().query?.code ?? '').slice(0, 40)
-const ouverte = computed(() => props.carnet.presence.ouverte && enLigne.value)
+const signalable = computed(() => props.carnet.presence.ouverte)
+/** Joindre, contester, demander une attestation : le serveur est nécessaire. */
+const ouverte = computed(() => signalable.value && enLigne.value)
 const partie = computed(() => props.carnet.date_depart <= aujourdhui())
 
 // ── Signaler ──
@@ -38,7 +42,7 @@ const date = ref(aujourdhui())
 const code = ref(codeScanne)
 const note = ref('')
 const joindrePosition = ref(false)
-const positionPossible = computed(() => props.carnet.presence.position && date.value === aujourdhui() && !code.value.trim() && 'geolocation' in navigator)
+const positionPossible = computed(() => enLigne.value && props.carnet.presence.position && date.value === aujourdhui() && !code.value.trim() && 'geolocation' in navigator)
 
 /** Étape où l'on se trouve à cette date, sinon la première. */
 const etapeDu = (jour: string) => (props.carnet.etapes.find((e) => e.date_arrivee <= jour && e.date_depart >= jour) ?? props.carnet.etapes[0])?.id ?? null
@@ -64,12 +68,27 @@ async function signaler() {
       if (mesure) Object.assign(p, { latitude: mesure.coords.latitude, longitude: mesure.coords.longitude, precision: mesure.coords.accuracy })
       else toast.warning('Position indisponible : votre passage est signalé sans elle.')
     }
-    const passage = await passagesService.signaler(props.carnet.id, p)
+    const cle = crypto.randomUUID()
+    const refermer = () => { sens.value = null; code.value = ''; note.value = '' }
+    const garder = async () => {
+      // Jamais de coordonnées sur l'appareil : la position ne se joint qu'en ligne.
+      const { sens: s, etape_id, date: d, code: c, note: n } = p
+      await deposer({ type: 'passage', mission: props.carnet.id, titre: props.carnet.objet, donnees: { sens: s, etape_id, date: d, ...(c ? { code: c } : {}), ...(n ? { note: n } : {}) } }, { cle })
+      toast.success('Passage gardé sur cet appareil. Il partira au retour du réseau.')
+      refermer()
+    }
+    if (!enLigne.value) return garder()
+    let passage: Passage
+    try {
+      passage = await passagesService.signaler(props.carnet.id, { ...p, cle_saisie: cle })
+    } catch (e) {
+      // Pas de réponse : reçu ou non, la même clé empêchera un doublon.
+      if (sansReponse(e)) return garder()
+      throw e
+    }
     if (passage.resultat === 'CORROBORE') toast.success('Passage constaté.')
     else toast.warning(`Passage enregistré. ${passage.explication}`)
-    sens.value = null
-    code.value = ''
-    note.value = ''
+    refermer()
     emit('change')
   })
 }
@@ -96,13 +115,14 @@ async function contester() {
 // ── Attestation de l'hôte ──
 const visa = ref<VisaAccueil | null>(null)
 const demanderLien = () => agir('lien', async () => { visa.value = await passagesService.lienAccueil(props.carnet.id, etape.value) })
-const imprimer = () => agir('vierge', () => passagesService.attestationVierge(props.carnet.id))
+const langueFeuille = ref<Langue>('fr')
+const imprimer = () => agir('vierge', () => passagesService.attestationVierge(props.carnet.id, langueFeuille.value))
 </script>
 
 <template>
   <AppCard v-if="carnet.presence.active || carnet.passages.length">
     <h2 class="font-display font-bold text-gray-800">Présence sur place</h2>
-    <p class="text-xs text-gray-500 font-body mt-1 mb-3">Une seule fois à l’arrivée{{ carnet.presence.depart ? ' et au départ' : '' }}, jamais de suivi. Sans réseau, signalez-la à votre retour.</p>
+    <p class="text-xs text-gray-500 font-body mt-1 mb-3">Une seule fois à l’arrivée{{ carnet.presence.depart ? ' et au départ' : '' }}, jamais de suivi. Sans réseau, elle est gardée ici et présentée comme déclarée hors connexion.</p>
 
     <ul v-if="carnet.passages.length" class="divide-y divide-gray-100 mb-3">
       <li v-for="p in carnet.passages" :key="p.id" class="py-3">
@@ -118,11 +138,11 @@ const imprimer = () => agir('vierge', () => passagesService.attestationVierge(pr
     </ul>
     <AppAlert v-if="erreurs.fichier" type="error" role="alert" class="mb-3">{{ erreurs.fichier[0] }}</AppAlert>
 
-    <template v-if="ouverte && carnet.presence.active">
+    <template v-if="signalable && carnet.presence.active">
       <p v-if="!partie" class="text-sm font-body text-gray-500">Vous signalerez votre arrivée une fois la mission commencée.</p>
       <div v-else-if="!sens" class="flex flex-wrap gap-2">
         <AppButton v-if="!termine('ARRIVEE')" type="button" :variant="signale('ARRIVEE') ? 'outline' : 'primary'" data-test="signaler-arrivee" @click="ouvrir('ARRIVEE')">{{ signale('ARRIVEE') ? 'Signaler une autre arrivée' : 'Signaler mon arrivée' }}</AppButton>
-        <AppButton v-if="carnet.presence.depart && !termine('DEPART')" type="button" variant="outline" @click="ouvrir('DEPART')">{{ signale('DEPART') ? 'Signaler un autre départ' : 'Signaler mon départ' }}</AppButton>
+        <AppButton v-if="carnet.presence.depart && !termine('DEPART')" type="button" variant="outline" data-test="signaler-depart" @click="ouvrir('DEPART')">{{ signale('DEPART') ? 'Signaler un autre départ' : 'Signaler mon départ' }}</AppButton>
       </div>
       <form v-else class="space-y-4 rounded-xl bg-gray-50 p-4" @submit.prevent="signaler">
         <h3 class="font-display font-semibold text-gray-800 text-sm">{{ SENS[sens] }}</h3>
@@ -141,11 +161,11 @@ const imprimer = () => agir('vierge', () => passagesService.attestationVierge(pr
         </label>
         <div class="flex flex-wrap justify-end gap-3">
           <AppButton type="button" variant="ghost" :disabled="!!enCours" @click="sens = null">Annuler</AppButton>
-          <AppButton type="submit" :loading="enCours === 'signaler'" data-test="envoyer-passage">Signaler</AppButton>
+          <AppButton type="submit" :loading="enCours === 'signaler'" data-test="envoyer-passage">{{ enLigne ? 'Signaler' : 'Garder sur l’appareil' }}</AppButton>
         </div>
       </form>
 
-      <div class="mt-5 pt-4 border-t border-gray-100">
+      <div v-if="enLigne" class="mt-5 pt-4 border-t border-gray-100">
         <h3 class="font-display font-semibold text-gray-800 text-sm">Attestation de votre hôte</h3>
         <p class="text-xs text-gray-500 font-body mt-1">Un lien à lui envoyer, ou une feuille à faire signer et tamponner si le lieu n’a pas de réseau.</p>
         <label v-if="carnet.etapes.length > 1" class="block mt-3 sm:max-w-xs"><span :class="ETIQUETTE">Étape</span>
@@ -155,10 +175,11 @@ const imprimer = () => agir('vierge', () => passagesService.attestationVierge(pr
         <div class="flex flex-wrap gap-2 mt-3">
           <AppButton type="button" size="sm" variant="outline" :loading="enCours === 'lien'" data-test="demander-lien" @click="demanderLien">Créer un lien</AppButton>
           <AppButton type="button" size="sm" variant="outline" :loading="enCours === 'vierge'" @click="imprimer">Feuille à faire signer</AppButton>
+          <select v-model="langueFeuille" name="langue" aria-label="Langue de la feuille" class="min-h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm font-body text-gray-800"><option v-for="(nom, code) in LANGUES" :key="code" :value="code">{{ nom }}</option></select>
         </div>
       </div>
     </template>
-    <p v-else-if="!enLigne" class="text-sm font-body text-gray-500">Hors connexion : notez l’heure, faites signer la feuille, et signalez votre passage dès que le réseau revient.</p>
+    <p v-else-if="!enLigne" class="text-sm font-body text-gray-500">Hors connexion : faites signer la feuille d’attestation si vous l’avez.</p>
 
     <AppModal :show="!!conteste" title="Contester ce constat" size="sm" @close="conteste = null">
       <form id="form-contester" @submit.prevent="contester">

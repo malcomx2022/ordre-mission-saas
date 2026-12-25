@@ -86,6 +86,11 @@ async function clore(p, c, mission) {
   const dossier = () => donnees(get(c('daf'), `/dossiers/${mission}`), 'dossier')
   const ordre = (await dossier()).ordres[0].id
   await constater(p, c, mission, ordre)
+  // Le bailleur de l'ONG exige une pièce : le rapport est déjà validé, elle se remet encore.
+  for (const l of (await donnees(get(c('agent'), `/carnet/${mission}`), 'carnet')).livrables.filter((x) => x.exige_par && !x.fichier)) {
+    refus('pièce du bailleur attendue', await post(c('daf'), `/dossiers/${mission}/clore`), l.intitule, { contient: true })
+    await exiger(envoyerFormulaire(c('agent'), `/carnet/${mission}/livrables`, { livrable_id: l.id }, [piece('piece-du-bailleur')]), 'pièce du bailleur')
+  }
   refus('constater la présence ne clôt rien', await post(c('daf'), `/dossiers/${mission}/clore`), 'liquidation', { contient: true })
   for (const x of (await dossier()).ordres[0].preuves) await exiger(post(c('finance'), `/preuves/${x.id}/accepter`), 'preuve acceptée')
 

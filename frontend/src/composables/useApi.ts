@@ -5,6 +5,13 @@ import { enLigne, noterReponse } from '@/composables/useConnexion'
 import { useToast } from '@/composables/useToast'
 import router from '@/router'
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Ni message ni redirection sur un refus : l'appelant s'en charge. */
+    silencieux?: boolean
+  }
+}
+
 interface ApiErrorResponse {
   message?: string
   code?: string
@@ -79,6 +86,8 @@ apiClient.interceptors.response.use(
   async (error: AxiosError<ApiErrorResponse>) => {
     await normaliserErreurBlob(error)
     const status = error.response?.status
+    // Envoi en arrière-plan : l'appelant range le refus, l'écran en cours n'est pas détourné.
+    if (error.config?.silencieux && status !== 401) return Promise.reject(error)
     // Refus (422) : le motif par champ plutôt que « Donnees invalides. ».
     const message = motifRefus(error.response?.data) ?? error.response?.data?.message
 

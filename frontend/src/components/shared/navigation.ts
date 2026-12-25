@@ -31,6 +31,7 @@ export const NAVIGATION: NavGroup[] = [
     title: 'Plateforme',
     items: [
       { label: 'Organisations', icon: 'briefcase', to: '/plateforme/organisations', permission: 'plateforme.gerer' },
+      { label: 'Pays', icon: 'map', to: '/plateforme/pays', permission: 'plateforme.gerer' },
       { label: 'Offres et abonnements', icon: 'credit-card', to: '/plateforme/abonnements', permission: 'plateforme.gerer' },
       { label: 'Sauvegardes', icon: 'shield', to: '/plateforme/sauvegardes', permission: 'plateforme.gerer' },
       { label: "Journal de l'exploitant", icon: 'clock', to: '/plateforme/journal', permission: 'plateforme.gerer' },
@@ -89,12 +90,12 @@ export const NAVIGATION: NavGroup[] = [
     title: 'Finances',
     items: [
       { label: 'Dépenses', icon: 'inbox', to: '/depenses', permission: 'liquidations.consulter' },
+      { label: 'Cours des devises', icon: 'bar-chart-2', to: '/taux-change', permission: 'depenses.verifier' },
       { label: 'Liquidations', icon: 'calculator', to: '/liquidations', permission: 'liquidations.consulter' },
       {
         label: 'Paiements', icon: 'credit-card', to: '/paiements', permission: 'paiements.consulter',
         children: [
-          { label: 'Générer MTN', icon: '', to: '/paiements/mtn', permission: 'paiements.generer' },
-          { label: 'Générer Moov', icon: '', to: '/paiements/moov', permission: 'paiements.generer' },
+          { label: 'Générer un fichier', icon: '', to: '/paiements/generer', permission: 'paiements.generer' },
           { label: 'Transmissions', icon: '', to: '/paiements/transmissions', permission: 'paiements.consulter' },
           { label: 'Statuts', icon: '', to: '/paiements/statuts', permission: 'paiements.consulter' },
           { label: 'Régularisations', icon: '', to: '/paiements/regularisations', permission: 'paiements.consulter' },
@@ -120,6 +121,8 @@ export const NAVIGATION: NavGroup[] = [
         children: [
           { label: 'Mensuel', icon: '', to: '/rapports/mensuel', permission: 'rapports.consulter' },
           { label: 'Par agent', icon: '', to: '/rapports/agents', permission: 'rapports.consulter' },
+          { label: 'Prévu et réalisé', icon: '', to: '/rapports/analyses', permission: 'rapports.consulter' },
+          { label: 'Bailleurs', icon: '', to: '/rapports/bailleurs', permission: 'rapports.consulter' },
           { label: 'Trop-perçus', icon: '', to: '/rapports/trop-percus', permission: 'rapports.consulter' },
           { label: 'Export', icon: '', to: '/rapports/export', permission: 'rapports.consulter' },
         ],

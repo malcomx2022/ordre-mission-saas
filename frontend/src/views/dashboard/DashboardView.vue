@@ -13,7 +13,8 @@ import type { ChartData, ChartOptions } from 'chart.js'
 import { rapportsService } from '@/services/rapports'
 import { ordresService } from '@/services/ordres'
 import type { RapportMensuel, OrdreMission } from '@/types'
-import { moisLocal } from '@/utils/benin'
+import { moisLocal } from '@/utils/saisie'
+import { enDevise } from '@/composables/usePays'
 import { useAuth } from '@/composables/useAuth'
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale)
@@ -57,7 +58,7 @@ const stats = computed(() => [
 const chartData = computed<ChartData<'bar'>>(() => ({
   labels: (rapport.value?.par_operateur ?? []).map((o) => o.operateur),
   datasets: [{
-    label: 'Montant confirmé (FCFA)',
+    label: `Montant confirmé ${enDevise.value}`,
     backgroundColor: ['#F59E0B', '#2563EB'],
     borderRadius: 8,
     data: (rapport.value?.par_operateur ?? []).map((o) => Number(o.montant_total)),
