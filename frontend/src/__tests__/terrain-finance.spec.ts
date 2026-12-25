@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount, mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { ACCUEIL, RAPPROCHEMENT, REPONSES_TERRAIN } from '../../e2e/donnees-terrain'
@@ -47,6 +47,7 @@ const envoyer = async (w: VueWrapper, formulaire: string) => {
 }
 const reponses = (plus: Record<string, unknown>) => api.get.mockImplementation(async (url: string) => ({ data: plus[url] ?? REPONSES_MISSION[url] ?? { data: null } }))
 
+enableAutoUnmount(afterEach)
 beforeEach(() => {
   setActivePinia(createPinia())
   Object.assign(route, { params: {}, hash: '', query: {} })

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount, mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { CARNET, REPONSES_MISSION } from '../../e2e/donnees-mission'
@@ -32,6 +32,7 @@ const monter = async (vue: Parameters<typeof mount>[0], props = {}) => {
 const refus = (errors: Record<string, string[]>) => Object.assign(new Error('422'), { isAxiosError: true, response: { status: 422, data: { message: 'Refus', errors } } })
 const bouton = (w: VueWrapper, texte: string) => w.findAll('button').find((b) => b.text() === texte)!
 
+enableAutoUnmount(afterEach)
 beforeEach(() => {
   setActivePinia(createPinia())
   Object.assign(route, { params: {}, hash: '', name: '', fullPath: '/' })
@@ -98,13 +99,13 @@ describe('décision', () => {
     await w.get('[name=motif-decision]').setValue('Budget épuisé pour ce trimestre.')
     await confirmer().trigger('click')
     await flushPromises()
-    expect(api.post).toHaveBeenCalledWith('/api/demandes/5/decider', { decision: 'REFUSEE', commentaire: 'Budget épuisé pour ce trimestre.' })
+    expect(api.post).toHaveBeenLastCalledWith('/api/demandes/5/decider', { decision: 'REFUSEE', commentaire: 'Budget épuisé pour ce trimestre.' })
 
     await bouton(w, 'Approuver').trigger('click')
     expect(confirmer().attributes('disabled')).toBeUndefined()
     await confirmer().trigger('click')
     await flushPromises()
-    expect(api.post).toHaveBeenCalledWith('/api/demandes/5/decider', { decision: 'APPROUVEE', commentaire: null })
+    expect(api.post).toHaveBeenLastCalledWith('/api/demandes/5/decider', { decision: 'APPROUVEE', commentaire: null })
   })
 })
 
