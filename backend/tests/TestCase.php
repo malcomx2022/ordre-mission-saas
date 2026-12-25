@@ -21,9 +21,10 @@ abstract class TestCase extends BaseTestCase
         // Une base recréée réutilise les mêmes numéros d'organisation : pas de fichier d'un test précédent.
         (new Filesystem)->deleteDirectory(self::racine().'/app');
         parent::setUp();
+        // Le contexte est statique : un test ne doit pas hériter de l'organisation du précédent.
+        Contexte::definir(null);
 
         if (array_intersect([RefreshDatabase::class, DatabaseTruncation::class], class_uses_recursive($this))) {
-            Contexte::definir(null);
             $this->organisation = Contexte::plateforme(fn () => Organisation::create([
                 'code' => 'org-test',
                 'nom' => 'Organisation de test',
