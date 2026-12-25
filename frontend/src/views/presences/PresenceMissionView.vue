@@ -15,7 +15,7 @@ import { presencesService } from '@/services/terrain'
 import { getErrorMessage } from '@/composables/useApi'
 import { useActions } from '@/composables/useActions'
 import { CHAMP, ETIQUETTE, aujourdhui, dateFr, periodeFr } from '@/utils/mission'
-import { STATUTS_VISA, instantFr } from '@/utils/terrain'
+import { STATUTS_VISA, instantFr, passageOuvert } from '@/utils/terrain'
 import type { Passage, PresenceMission, SensPassage, VisaAccueil } from '@/types'
 
 const id = Number(useRoute().params.id)
@@ -50,7 +50,6 @@ async function decider(motif: string) {
   const { passage, confirme } = choix.value!
   if (await faire('decider', () => presencesService.decider(passage.id, confirme, motif), 'Décision enregistrée.')) choix.value = null
 }
-const aExaminer = (p: Passage) => p.resultat === 'A_VERIFIER' || p.resultat === 'JUSTIFICATIF_REQUIS'
 const arrive = (o: PresenceMission['ordres'][number]) => o.passages.some((p) => p.sens === 'ARRIVEE' && p.resultat === 'CORROBORE')
 
 // ── Lien d'accueil, code de la mission ──
@@ -80,7 +79,7 @@ const creerCode = () => faire('code', () => presencesService.creerCode({ mission
           <ul v-if="o.passages.length" class="divide-y divide-gray-100 mt-2">
             <li v-for="p in o.passages" :key="p.id" class="py-3">
               <PassageLigne :passage="p" />
-              <div v-if="aExaminer(p) && !m.close && !m.concerne" class="mt-2 flex flex-wrap gap-2">
+              <div v-if="passageOuvert(p, o.passages) && !m.close && !m.concerne" class="mt-2 flex flex-wrap gap-2">
                 <AppButton type="button" size="sm" @click="erreurs = {}; choix = { passage: p, confirme: true }">Constater</AppButton>
                 <AppButton type="button" size="sm" variant="outline" @click="erreurs = {}; choix = { passage: p, confirme: false }">Écarter</AppButton>
               </div>

@@ -58,7 +58,7 @@ php artisan plateforme:verifier    # à relancer à chaque mise en ligne ; code 
 
 Ne lancez jamais `db:seed` en production : il crée les organisations de démonstration.
 
-Planificateur (sauvegarde quotidienne à 2 h, purge des jetons) et file d'attente :
+Planificateur (sauvegarde quotidienne à 2 h, effacement des positions échues à 3 h, purge des jetons) et file d'attente :
 
 ```cron
 * * * * * cd /chemin/backend && php artisan schedule:run >> /dev/null 2>&1

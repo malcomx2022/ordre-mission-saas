@@ -1,4 +1,4 @@
-import type { Liquidation, MethodePassage, ResultatPassage, SensPassage, StatutDepense, VisaAccueil } from '@/types'
+import type { Liquidation, MethodePassage, Passage, ResultatPassage, SensPassage, StatutDepense, VisaAccueil } from '@/types'
 
 type Etiquette = { label: string; variant: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }
 
@@ -41,3 +41,7 @@ export const TAILLE_MAX = 5 * 1024 * 1024
 
 /** Date et heure courtes, à l'heure du terminal. */
 export const instantFr = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
+
+/** Encore à justifier ou à examiner : ni tranché, ni déjà constaté autrement au même endroit. */
+export const passageOuvert = (p: Passage, tous: Passage[]) => (p.resultat === 'A_VERIFIER' || p.resultat === 'JUSTIFICATIF_REQUIS')
+  && !tous.some((c) => c.resultat === 'CORROBORE' && c.sens === p.sens && (!c.etape_id || !p.etape_id || c.etape_id === p.etape_id))

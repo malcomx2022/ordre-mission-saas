@@ -14,6 +14,9 @@ d'**une preuve `ACCEPTEE`** par la comptabilité pour débloquer son reliquat.
 - Règle d'or respectée : l'application **conserve et vérifie** les pièces ; elle ne s'adresse ni au système externe
   ni aux opérateurs.
 
+- Pour une mission née d'une demande, une **arrivée constatée** peut être versée comme preuve, et le reliquat attend aussi la
+  liquidation validée : [du terrain au dossier clos](terrain-finance.md).
+
 ## 2. Qui dépose
 
 | Canal | Qui | Comment |

@@ -10,6 +10,7 @@ import { CARNET, CARNET_RESUME, REPONSES_MISSION } from './donnees-mission'
  * Carnet hors connexion, sur la version compilée (dist/) et un vrai serveur que l'on arrête :
  * ce que l'appareil garde, ce qu'il ne garde jamais, et le vidage à la déconnexion.
  */
+const DEPENSE = /Plein de gasoil/
 const DIST = fileURLToPath(new URL('../dist', import.meta.url))
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }
 const API: Record<string, unknown> = {
@@ -64,6 +65,8 @@ test('le carnet ouvert reste lisible sans réseau, sans donnée financière, et 
   await page.reload()
   await page.getByText(CARNET_RESUME.objet).first().click()
   await expect(page.getByAltText('QR code de vérification de l’ordre')).toBeVisible()
+  // Les dépenses portent des montants : affichées en ligne, jamais gardées (liste exacte plus bas).
+  await expect(page.getByText(DEPENSE).first()).toBeVisible()
   // Écran avec des montants : consulté, jamais enregistré.
   await page.goto(`${base}/demandes/5`)
   await expect(page.getByText('Montant estimé')).toBeVisible()
@@ -87,6 +90,8 @@ test('le carnet ouvert reste lisible sans réseau, sans donnée financière, et 
   await expect(page.getByText(CARNET.reference).first()).toBeVisible()
   await expect(page.getByText('Visite des forages et relevé des débits.')).toBeVisible()
   await expect(page.locator('[data-test=envoyer-rapport]')).toBeDisabled()
+  await expect(page.getByText(/Confirmé par téléphone/).first()).toBeVisible()
+  await expect(page.getByText(DEPENSE)).toHaveCount(0)
 
   // Réseau revenu : déconnexion, plus aucune copie.
   await demarrer(port)

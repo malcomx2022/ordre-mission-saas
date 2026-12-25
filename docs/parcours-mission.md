@@ -1,6 +1,6 @@
 # Le parcours d'une mission
 
-De la demande au rapport validé. Les frais et paiements suivent leur propre circuit : [circuits de validation](circuits-validation.md).
+De la demande au rapport validé. La suite, de la présence sur place au dossier clos : [du terrain au dossier clos](terrain-finance.md).
 
 | Étape | Qui | Écran |
 |-------|-----|-------|

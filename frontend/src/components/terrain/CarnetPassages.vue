@@ -15,7 +15,7 @@ import { passagesService } from '@/services/terrain'
 import { useActions } from '@/composables/useActions'
 import { enLigne } from '@/composables/useConnexion'
 import { CHAMP, ETIQUETTE, aujourdhui } from '@/utils/mission'
-import { FICHIERS, SENS, TAILLE_MAX } from '@/utils/terrain'
+import { FICHIERS, SENS, TAILLE_MAX, passageOuvert } from '@/utils/terrain'
 import type { Carnet, Passage, PassageSaisie, SensPassage, VisaAccueil } from '@/types'
 
 const props = defineProps<{ carnet: Carnet }>()
@@ -28,6 +28,9 @@ const ouverte = computed(() => props.carnet.presence.ouverte && enLigne.value)
 const partie = computed(() => props.carnet.date_depart <= aujourdhui())
 
 // ── Signaler ──
+const signale = (s: SensPassage) => props.carnet.passages.some((p) => p.sens === s && p.resultat !== 'ECARTE')
+/** Un seul lieu, passage constaté : il n'y a plus rien à signaler. */
+const termine = (s: SensPassage) => props.carnet.etapes.length < 2 && props.carnet.passages.some((p) => p.sens === s && p.resultat === 'CORROBORE')
 const dejaArrive = props.carnet.presence.depart && props.carnet.passages.some((p) => p.sens === 'ARRIVEE')
 const sens = ref<SensPassage | null>(codeScanne ? (dejaArrive ? 'DEPART' : 'ARRIVEE') : null)
 const etape = ref<number | null>(null)
@@ -105,7 +108,7 @@ const imprimer = () => agir('vierge', () => passagesService.attestationVierge(pr
       <li v-for="p in carnet.passages" :key="p.id" class="py-3">
         <PassageLigne :passage="p" />
         <div v-if="ouverte" class="flex flex-wrap gap-2 mt-1">
-          <label v-if="p.resultat === 'JUSTIFICATIF_REQUIS' || p.resultat === 'A_VERIFIER'" class="min-h-10 inline-flex items-center px-3 rounded-lg text-sm font-display font-semibold text-marque-600 hover:bg-marque-50 cursor-pointer">
+          <label v-if="passageOuvert(p, carnet.passages)" class="min-h-10 inline-flex items-center px-3 rounded-lg text-sm font-display font-semibold text-marque-600 hover:bg-marque-50 cursor-pointer">
             {{ enCours === `piece-${p.id}` ? 'Envoi…' : p.piece ? 'Remplacer le justificatif' : 'Joindre un justificatif' }}
             <input type="file" class="sr-only" :accept="FICHIERS" :disabled="!!enCours" @change="joindre($event, p)">
           </label>
@@ -118,8 +121,8 @@ const imprimer = () => agir('vierge', () => passagesService.attestationVierge(pr
     <template v-if="ouverte && carnet.presence.active">
       <p v-if="!partie" class="text-sm font-body text-gray-500">Vous signalerez votre arrivée une fois la mission commencée.</p>
       <div v-else-if="!sens" class="flex flex-wrap gap-2">
-        <AppButton type="button" data-test="signaler-arrivee" @click="ouvrir('ARRIVEE')">Signaler mon arrivée</AppButton>
-        <AppButton v-if="carnet.presence.depart" type="button" variant="outline" @click="ouvrir('DEPART')">Signaler mon départ</AppButton>
+        <AppButton v-if="!termine('ARRIVEE')" type="button" :variant="signale('ARRIVEE') ? 'outline' : 'primary'" data-test="signaler-arrivee" @click="ouvrir('ARRIVEE')">{{ signale('ARRIVEE') ? 'Signaler une autre arrivée' : 'Signaler mon arrivée' }}</AppButton>
+        <AppButton v-if="carnet.presence.depart && !termine('DEPART')" type="button" variant="outline" @click="ouvrir('DEPART')">{{ signale('DEPART') ? 'Signaler un autre départ' : 'Signaler mon départ' }}</AppButton>
       </div>
       <form v-else class="space-y-4 rounded-xl bg-gray-50 p-4" @submit.prevent="signaler">
         <h3 class="font-display font-semibold text-gray-800 text-sm">{{ SENS[sens] }}</h3>

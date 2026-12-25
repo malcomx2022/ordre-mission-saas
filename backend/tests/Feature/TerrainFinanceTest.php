@@ -268,6 +268,18 @@ it('laisse à vérifier un visa dont la personne en mission a remis le lien', fu
     expect(Pointage::sole()->resultat)->toBe('A_VERIFIER');
 });
 
+it('retire de la file un signalement déjà constaté autrement', function () {
+    $m = missionApprouvee($this);
+    $file = fn () => $this->actingAs($this->chef)->getJson('/api/presences')->assertOk()->json('data');
+    $this->actingAs($this->moi)->postJson("/api/carnet/{$m->id}/passages", ['sens' => 'ARRIVEE'])->assertCreated();
+    expect($file())->toHaveCount(1);
+    // Constater le chauffeur ne dit rien de cette personne ; la constater, si.
+    foreach ([[$this->chauffeur, 1], [$this->fiche, 0]] as [$agent, $restants]) {
+        $this->postJson('/api/presences/ordres/'.ordreDe($m, $agent)->id.'/valider', ['sens' => 'ARRIVEE', 'date' => '2026-06-01', 'motif' => 'Vu sur place'])->assertCreated();
+        expect($file())->toHaveCount($restants);
+    }
+});
+
 it('refuse qu’une personne constate sa propre présence, et lui laisse contester', function () {
     $m = missionApprouvee($this);
     // Le DAF part aussi : il constate les présences des autres missions, pas de la sienne.

@@ -58,6 +58,7 @@ describe('présence depuis le carnet', () => {
   const PASSAGE = { data: { data: { resultat: 'JUSTIFICATIF_REQUIS', explication: 'Une attestation est attendue.' } } }
   const ouvrir = async () => {
     route.params = { id: '9' }
+    reponses({ '/api/carnet/9': { data: { ...CARNET, passages: [] } } })
     api.post.mockResolvedValue(PASSAGE)
     return monter(CarnetDetailView)
   }
@@ -97,9 +98,16 @@ describe('présence depuis le carnet', () => {
     await monter(CarnetListView)
     expect(replace).toHaveBeenCalledWith({ path: '/carnet/9', query: { code: 'K7QM2XPA' } })
 
-    reponses({})
     const w = await ouvrir()
     expect((w.get('[name=code]').element as HTMLInputElement).value).toBe('K7QM2XPA')
+  })
+
+  it('ne propose plus de signaler une arrivée constatée, seulement le départ', async () => {
+    route.params = { id: '9' }
+    const w = await monter(CarnetDetailView)
+    expect(w.text()).toContain('Constaté')
+    expect(w.find('[data-test=signaler-arrivee]').exists()).toBe(false)
+    expect(bouton(w, 'Signaler mon départ')).toBeDefined()
   })
 
   it('exige une pièce ou une explication pour une dépense', async () => {
@@ -136,6 +144,13 @@ describe('constater une présence', () => {
     await w.get('[name=motif]').setValue('Appel du chef d’antenne')
     await envoyer(w, '#form-motif')
     expect(api.post).toHaveBeenCalledWith('/api/presences/ordres/13/valider', { sens: 'ARRIVEE', date: '2026-12-01', etape_id: 1, motif: 'Appel du chef d’antenne' })
+  })
+
+  it('ne redemande rien pour une arrivée déjà constatée au même endroit', async () => {
+    route.params = { id: '9' }
+    const w = await monter(PresenceMissionView, ['presences.valider'])
+    expect(w.text()).toContain('À justifier')
+    expect(bouton(w, 'Constater')).toBeUndefined()
   })
 
   it('ne propose aucune décision à qui prend part à la mission', async () => {

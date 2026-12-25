@@ -131,7 +131,7 @@ const put = (qui, chemin, body, o = {}) => requete(qui, 'PUT', chemin, { ...o, b
 const PDF_FACTICE = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n', 'latin1')
 
 /**
- * Requête multipart (dépôt de fichiers). `champs` : valeurs texte ; `fichiers` : [{ nom, type, contenu }].
+ * Requête multipart (dépôt de fichiers). `champs` : valeurs texte ; `fichiers` : [{ nom, type, contenu, champ? }] (champ : `fichiers[]` par défaut).
  * Sur 429, attend la fenêtre suivante et rejoue (comme requete()).
  */
 async function envoyerFormulaire(qui, chemin, champs = {}, fichiers = [], headers = {}) {
@@ -139,7 +139,7 @@ async function envoyerFormulaire(qui, chemin, champs = {}, fichiers = [], header
   for (let essai = 0; ; essai++) {
     const form = new FormData()
     for (const [cle, valeur] of Object.entries(champs)) form.append(cle, String(valeur))
-    for (const f of fichiers) form.append('fichiers[]', new Blob([f.contenu], { type: f.type }), f.nom)
+    for (const f of fichiers) form.append(f.champ ?? 'fichiers[]', new Blob([f.contenu], { type: f.type }), f.nom)
     const rep = await fetch(`${API}/api${chemin}`, {
       method: 'POST',
       headers: { Accept: 'application/json', ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}), ...headers },

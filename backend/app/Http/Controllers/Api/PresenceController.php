@@ -91,7 +91,11 @@ class PresenceController extends Controller
         $passages = Pointage::with(['ordreMission.agent', 'mission'])
             ->when(isset($data['mission']), fn ($q) => $q->where('mission_id', $data['mission']))
             ->when(! isset($data['mission']) && $resultat === 'A_TRAITER', fn ($q) => $q->whereIn('resultat', ['A_VERIFIER', 'JUSTIFICATIF_REQUIS'])
-                ->whereHas('mission', fn ($m) => $m->whereNull('close_le')->whereNull('annulee_le')))
+                ->whereHas('mission', fn ($m) => $m->whereNull('close_le')->whereNull('annulee_le'))
+                // Déjà constaté autrement, au même endroit et dans le même sens : plus rien à examiner.
+                ->whereNotExists(fn ($c) => $c->from('pointages as constat')->selectRaw('1')->whereColumn('constat.ordre_mission_id', 'pointages.ordre_mission_id')
+                    ->whereColumn('constat.sens', 'pointages.sens')->where('constat.resultat', 'CORROBORE')
+                    ->where(fn ($e) => $e->whereNull('constat.etape_id')->orWhereNull('pointages.etape_id')->orWhereColumn('constat.etape_id', 'pointages.etape_id'))))
             ->when($resultat !== 'A_TRAITER', fn ($q) => $q->where('resultat', $resultat))
             ->orderByDesc('id')->limit(200)->get();
 
