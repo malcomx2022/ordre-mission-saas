@@ -158,7 +158,8 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - run: shellcheck deploiement/om deploiement/images/*.sh scripts/recette/mise-en-ligne.sh
+      # SC1112 : apostrophes françaises des messages. SC2153 : variables posées par « demander ».
+      - run: shellcheck -e SC1112,SC2153 deploiement/om deploiement/images/*.sh scripts/recette/mise-en-ligne.sh
       - run: bash scripts/recette/mise-en-ligne.sh
         env:
           PLAYWRIGHT: ${{ github.workspace }}/frontend/node_modules/@playwright/test
