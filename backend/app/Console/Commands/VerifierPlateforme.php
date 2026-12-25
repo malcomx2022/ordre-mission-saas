@@ -19,6 +19,9 @@ class VerifierPlateforme extends Command
     public function handle(): int
     {
         $anomalies = self::anomalies();
+        if (app()->isProduction() && config('paiement.tests_autorises')) {
+            $anomalies[] = 'Les paiements d’essai sont autorisés : ils solderaient des ordres sans verser d’argent. Réglez PAIEMENT_TESTS=false.';
+        }
         foreach ($anomalies as $a) {
             $this->error($a);
         }

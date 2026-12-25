@@ -226,7 +226,7 @@ describe('RolesView — réinitialisation refusée', () => {
   })
 
   it('affiche le motif du refus (membre devenu ordonnateur-payeur), pas un échec générique', async () => {
-    const motif = 'Séparation ordonnateur/payeur : un profil qui valide l’état (om.approuver) ne peut pas aussi générer ou confirmer les paiements.'
+    const motif = 'Séparation ordonnateur/payeur : un profil qui valide l’état (om.approuver) ne peut pas aussi générer, transmettre ou confirmer les paiements.'
     reinitialiser.mockRejectedValue({ response: { status: 422, data: { message: 'Donnees invalides.', errors: { permissions: [motif] } } } })
     const w = await monter()
 

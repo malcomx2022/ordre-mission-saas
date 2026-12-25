@@ -72,7 +72,8 @@ Les ordres établis **hors de la plateforme** gardent leur circuit antérieur, s
 3. Chaque versement reçoit une proposition : payé, échec, ou à décider (absent, montant différent, doublon, transaction déjà vue, statut inconnu).
 4. Vous décidez de **chacun**. S'écarter du relevé demande un motif. Les échecs sortent du lot et repartent dans un lot complémentaire.
 
-L'application ne se connecte à aucun opérateur et ne règle rien d'elle-même. Un lot se confirme toujours à la main sans relevé.
+Un lot se confirme aussi à la main, sans relevé. Un lot confié à un [prestataire](paiements-abonnements.md) ne se rapproche pas : c'est le
+prestataire qui répond, versement par versement.
 
 > Les intitulés et statuts reconnus viennent de libellés courants, pas de relevés réels. Essayez un relevé de chaque opérateur avant la mise en
 > service ; les motifs se trouvent dans `App\Services\RapprochementService`.

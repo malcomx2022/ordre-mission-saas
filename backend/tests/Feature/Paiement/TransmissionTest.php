@@ -434,3 +434,11 @@ it('simule chaque issue sans jamais payer deux fois', function () {
     $corps = json_encode(['id' => 'e1', 'name' => 'test', 'reference' => $perdue->reference]);
     $this->call('POST', '/api/webhooks/paiements/org-test/simulation', server: ['HTTP_X_SIMULATION_SIGNATURE' => SignatureHorodatee::signer($corps, 'x')], content: $corps)->assertUnauthorized();
 });
+
+it('signale à la mise en ligne que les paiements d’essai sont restés autorisés', function () {
+    config(['paiement.tests_autorises' => true]);
+    app()->detectEnvironment(fn () => 'production');
+    $this->artisan('plateforme:verifier')->expectsOutputToContain('PAIEMENT_TESTS=false');
+    config(['paiement.tests_autorises' => false]);
+    $this->artisan('plateforme:verifier')->doesntExpectOutputToContain('PAIEMENT_TESTS');
+});

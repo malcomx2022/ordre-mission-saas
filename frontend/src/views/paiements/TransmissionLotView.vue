@@ -91,7 +91,7 @@ async function transmettre() {
         <p><strong>{{ lot.nb_lignes }} versement(s), {{ montantFr(lot.montant_total) }}</strong>, seront ordonnés à {{ prestataire.libelle }}. Un ordre parti ne se rappelle pas.</p>
         <p v-if="prestataire.environnement === 'TEST'" class="text-gold-700">Environnement d’essai : aucun argent ne sera versé.</p>
         <p v-if="prestataire.double_controle" class="text-xs text-gray-500">La personne qui a généré ce lot ne peut pas le transmettre.</p>
-        <label class="flex items-start gap-3 min-h-10"><input v-model="depose" type="checkbox" required name="depose" class="mt-0.5 w-4 h-4 rounded border-gray-300"> Le fichier de ce lot n’a pas été déposé chez {{ lot.operateur }}.</label>
+        <label class="flex items-start gap-3 min-h-10"><input v-model="depose" type="checkbox" required name="depose" class="mt-0.5 w-4 h-4 shrink-0 rounded border-gray-300"> Le fichier de ce lot n’a pas été déposé chez {{ lot.operateur }}.</label>
         <div v-if="Object.keys(erreurs).length" class="text-red-700" role="alert"><p v-for="m in Object.values(erreurs).flat()" :key="m">{{ m }}</p></div>
       </form>
       <template #footer>

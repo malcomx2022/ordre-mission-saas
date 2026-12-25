@@ -2,7 +2,7 @@
 
 Application en ligne, partagée par plusieurs organisations, pour mener une mission de bout en bout : demande,
 circuit d'approbation, ordre avec QR code, carnet sur téléphone, présence constatée, rapport validé ; et pour en régler les frais : avance, dépenses,
-liquidation, états, fichiers Mobile Money (MTN, Moov), rapprochement des relevés, jusqu'au dossier clos. Elle reprend aussi les ordres établis hors de la plateforme.
+liquidation, états, paiement Mobile Money (MTN, Moov) par fichier ou par prestataire, jusqu'au dossier clos et à l'export comptable. Elle reprend aussi les ordres établis hors de la plateforme.
 
 - **Serveur** : Laravel 12, PHP 8.4, PostgreSQL — `backend/`
 - **Interface** : Vue 3, TypeScript, Tailwind, responsive, installable — `frontend/`
@@ -15,7 +15,8 @@ liquidation, états, fichiers Mobile Money (MTN, Moov), rapprochement des relev�
   quatre modèles de départ.
 - **L'exploitant n'est pas un client.** Il crée et suspend les organisations et gère les sauvegardes, sans accès
   aux missions ni aux paiements.
-- **L'application prépare les paiements, elle ne les exécute pas** : elle produit les fichiers à déposer chez l'opérateur, puis lit son relevé.
+- **L'application ne détient jamais d'argent.** Elle produit les fichiers à déposer chez l'opérateur, ou ordonne le paiement au
+  prestataire de l'organisation, depuis le compte de celle-ci. Un paiement sans réponse se relit, il ne se renvoie jamais.
 - **La position est un indice, jamais une condition** : coupée par défaut, elle ne bloque rien quand elle manque.
 - Double authentification pour qui signe, paie ou administre ; session dans un cookie illisible par la page.
 
@@ -71,6 +72,7 @@ Recette sur l'API réelle et sauvegarde : [`scripts/recette`](scripts/recette/RE
 - [Installation et exploitation](docs/installation.md)
 - [Le parcours d'une mission](docs/parcours-mission.md)
 - [Du terrain au dossier clos](docs/terrain-finance.md) : présence, dépenses, liquidation, rapprochement, clôture
+- [Prestataire de paiement, export comptable, abonnements](docs/paiements-abonnements.md)
 - [Circuits de validation](docs/circuits-validation.md) · [Preuves de mission](docs/preuves-mission.md) · [Avenants](docs/amendement-om.md)
 - [Rôles et permissions](docs/rbac-flexible.md) · [Part d'avance](docs/parametrage-part-avance.md) · [Exercice](docs/annee-fiscale.md) · [Catégories](docs/categories-indice.md)
 - API : `backend/docs/openapi.yaml`

@@ -40,6 +40,9 @@ php artisan key:generate
 | `FORCER_HTTPS`, `COOKIE_SECURISE` | `true` |
 | `MFA_OBLIGATOIRE` | `true` |
 | `WORKFLOW_SEPARATION_TACHES`, `WORKFLOW_VALIDATION_PAR_OM` | `true`, `false` |
+| `PAIEMENT_TESTS` | `false` : un paiement d'essai solde un ordre sans verser d'argent |
+| `PAIEMENT_DEVISE`, `PAIEMENT_PAYS`, `PAIEMENT_INDICATIF` | devise, pays et indicatif des numéros payés |
+| `ABONNEMENT_PREAVIS_JOURS`, `ABONNEMENT_GRACE_JOURS` | préavis de l'échéance et tolérance après la fin de la période réglée (15 et 15) |
 | `MTN_COMPTE` | vide : chaque organisation règle le sien |
 | `INSCRIPTION_OUVERTE` | `false` si vous seul créez les organisations ; `true` exige un envoi d'e-mails qui fonctionne |
 | `EXPLOITANT_EMAIL`, `EXPLOITANT_NAME` | votre compte d'exploitant |
@@ -58,14 +61,15 @@ php artisan plateforme:verifier    # à relancer à chaque mise en ligne ; code 
 
 Ne lancez jamais `db:seed` en production : il crée les organisations de démonstration.
 
-Planificateur (sauvegarde quotidienne à 2 h, effacement des positions échues à 3 h, purge des jetons) et file d'attente :
+Planificateur : suivi des paiements transmis chaque minute, sauvegarde à 2 h, effacement des positions échues à 3 h, échéances d'abonnement
+à 4 h, purge des jetons. File d'attente : elle porte les ordres de paiement, sans elle aucun ne part.
 
 ```cron
 * * * * * cd /chemin/backend && php artisan schedule:run >> /dev/null 2>&1
 ```
 
 ```bash
-php artisan queue:work --tries=3
+php artisan queue:work --queue=paiements,etats,default --tries=3
 ```
 
 ## 3. Interface

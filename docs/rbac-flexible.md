@@ -97,6 +97,7 @@ s'arrête avant la purge : le cache n'est pas vidé.
    matrice par défaut est contrôlée avant d'être appliquée (`PermissionRepository::parDefaut`).
    Le 422 nomme les comptes en cause (`RoleController::assurerSeparationPourLesMembres`,
    ajouté par la revue d'octobre 2026).
+   `paiements.transmettre` (ordonner à un prestataire) suit la même règle.
 5. **Profil inconnu** — 404.
 
 Chaque édition est **auditée** : `ROLE_PERM_UPDATE` / `ROLE_PERM_RESET`

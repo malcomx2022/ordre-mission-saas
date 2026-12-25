@@ -11,8 +11,8 @@ d'**une preuve `ACCEPTEE`** par la comptabilité pour débloquer son reliquat.
 - L'**avance** n'est jamais concernée.
 - Un OM **sans reliquat à payer** (exonéré, part d'avance à 100 %, trop-perçu, reliquat déjà payé,
   OM rejeté/annulé) n'attend aucune preuve : le dépôt est refusé avec ce motif.
-- Règle d'or respectée : l'application **conserve et vérifie** les pièces ; elle ne s'adresse ni au système externe
-  ni aux opérateurs.
+- Règle d'or respectée : l'application **conserve et vérifie** les pièces ; elle ne les transmet ni au système
+  externe, ni aux opérateurs, ni au prestataire de paiement.
 
 - Pour une mission née d'une demande, une **arrivée constatée** peut être versée comme preuve, et le reliquat attend aussi la
   liquidation validée : [du terrain au dossier clos](terrain-finance.md).

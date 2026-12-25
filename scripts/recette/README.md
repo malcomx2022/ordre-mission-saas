@@ -1,6 +1,6 @@
 # Recette sur l'API réelle
 
-Trois scripts Node qui jouent l'application **contre l'API Laravel réellement démarrée**
+Quatre scripts Node qui jouent l'application **contre l'API Laravel réellement démarrée**
 (`php artisan serve`), sans navigateur et sans dépendance (Node 22, `fetch` natif) :
 
 | Script | Rôle | Contrôles |
@@ -8,8 +8,9 @@ Trois scripts Node qui jouent l'application **contre l'API Laravel réellement d
 | `rejeu-scenario.cjs` | Rejoue le scénario de démonstration : 4 agents (indice 850), mission BOHICON du 18 au 23/05/2026 (1 j un repas + 6 j journée complète, transport 10 000 pour TESTD), état des avances (contrôle → visa DAF → numéro + validation DG), aperçus et fichiers MTN / Moov (contenu exact), confirmation, état des reliquats et fichiers reliquat, état général, preuves de mission (dépôt par les 4 agents sur le portail, suivi du reliquat, acceptation par la comptabilité ; état des reliquats refusé sans preuve acceptée), puis l'avenant §7 (rallonge à 8 j, réduction à 3 j → trop-perçu −54 000, document de retenue, recouvrement). | 133 |
 | `recette-api.cjs` | Contrôles transverses : erreurs JSON sans en-tête `Accept` (401, 404, 405, 403, 422), en-têtes de sécurité, 8 comptes et refus RBAC 403, séparation ordonnateur/payeur, retranscription et refus de saisie, ordre du circuit, rejet et numéro de registre, fichier MTN téléchargé (en-têtes HTTP, CRLF, ASCII), lot en erreur puis régénération avec le numéro courant, lot complémentaire, idempotence, verrou par tranche, mission sans état (validation et rejet par OM), trop-perçu → `RECOUVRE`, export Excel, audit, pagination, notifications, déconnexion. | 165 |
 | `pilotes.cjs` | Trois organisations, sur trois modèles (administration, PME, ONG), mènent chacune une mission de la demande au **dossier clos, sans GPS ni réseau sur place** : circuit propre à chacune, refus de décider pour soi, ordre PDF figé, QR code vérifié sans compte, avenant qui remplace la première version, carnet sans montant, rapport renvoyé puis validé, arrivée constatée (attestation papier, validation motivée ou lien signé par l'hôte), dépense, liquidation, relevés MTN rapprochés, clôture ; puis étanchéité entre les trois. | 129 |
+| `paiements.cjs` | Critère de sortie du lot 3 : **un appel répété ou un délai dépassé ne paie jamais deux fois**. Lance un FedaPay fictif (`prestataire-fictif.cjs`) qui compte l'argent sorti : transmissions simultanées, connexion coupée, réponse jamais reçue, refus, notifications fausses, anciennes, répétées ou mensongères, lot complémentaire ; puis export comptable équilibré et limites d'abonnement. Ne prouve rien sur le vrai FedaPay. | 36 |
 
-Soit **427 contrôles** en tout. Les motifs de refus sont comparés au texte exact renvoyé par l'API (en
+Soit **463 contrôles** en tout. Les motifs de refus sont comparés au texte exact renvoyé par l'API (en
 français) : c'est ainsi que la recette a relevé les défauts n° 54 (agent sans indice ni salaire brut) et
 n° 55 (message de la date de retour), désormais contrôlés à chaque exécution.
 
@@ -43,12 +44,13 @@ Ils tournent en CI dans le job **« Recette · API réelle »** (`.github/workfl
 cd backend
 # .env : DB_DATABASE=om_recette (base jetable), QUEUE_CONNECTION=sync, MFA_OBLIGATOIRE=false
 php artisan migrate:fresh --seed --force
-QUEUE_CONNECTION=sync php artisan serve --host=127.0.0.1 --port=8000 &
+FEDAPAY_URL_TEST=http://127.0.0.1:8099 QUEUE_CONNECTION=sync php artisan serve --host=127.0.0.1 --port=8000 &
 
 cd ..
 API_URL=http://127.0.0.1:8000 node scripts/recette/rejeu-scenario.cjs
 API_URL=http://127.0.0.1:8000 node scripts/recette/recette-api.cjs
 API_URL=http://127.0.0.1:8000 node scripts/recette/pilotes.cjs
+API_URL=http://127.0.0.1:8000 node scripts/recette/paiements.cjs
 ```
 
 Ne jamais viser la base de travail ni la production : le scénario crée des agents, des missions
@@ -61,7 +63,7 @@ puis vérifie données et cloisonnement :
 ADMIN=postgres PGPASSWORD_ADMIN=… bash scripts/recette/sauvegarde.sh
 ```
 
-Les deux premiers scripts visent l'organisation `demo-nord`, `pilotes.cjs` les organisations `pilote-*`. Le cloisonnement entre organisations est éprouvé, route par
+`rejeu-scenario.cjs`, `recette-api.cjs` et `paiements.cjs` visent l'organisation `demo-nord`, `pilotes.cjs` les organisations `pilote-*`. Le cloisonnement entre organisations est éprouvé, route par
 route, par `backend/tests/Feature/CloisonnementTest.php`.
 
 ## Variables

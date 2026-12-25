@@ -64,7 +64,7 @@ async function copier(texte: string) {
         <form v-for="(p, n) in prestataires" :key="p.prestataire" class="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 space-y-4" :data-test="p.prestataire" @submit.prevent="enregistrer(p, n)">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-display font-bold text-gray-800">{{ p.libelle }}</h2>
-            <AppBadge :variant="p.verifiee_le ? 'success' : 'neutral'">{{ p.verifiee_le ? `Clé acceptée le ${heureFr(p.verifiee_le)}` : 'Clé non vérifiée' }}</AppBadge>
+            <AppBadge v-if="p.prestataire !== 'SIMULATION'" :variant="p.verifiee_le ? 'success' : 'neutral'">{{ p.verifiee_le ? `Clé acceptée le ${heureFr(p.verifiee_le)}` : 'Clé non vérifiée' }}</AppBadge>
           </div>
           <AppAlert v-if="p.en_suspens" type="warning">{{ p.en_suspens }} paiement(s) sans réponse définitive : l’environnement et la clé ne changent pas de compte tant qu’ils ne sont pas réglés.</AppAlert>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -89,8 +89,8 @@ async function copier(texte: string) {
               <button type="button" class="min-h-10 font-display font-semibold text-marque-600" @click="copier(p.adresse_notifications)">Copier l’adresse</button>
             </div>
           </template>
-          <label class="flex items-start gap-3 min-h-10 text-sm font-body text-gray-700"><input v-model="p.double_controle" type="checkbox" name="double_controle" class="mt-0.5 w-4 h-4 rounded border-gray-300"><span>Deux personnes par lot<span class="block text-xs text-gray-500">Celle qui génère le lot ne peut pas le transmettre.</span></span></label>
-          <label class="flex items-start gap-3 min-h-10 text-sm font-body text-gray-700"><input v-model="p.actif" type="checkbox" name="actif" class="mt-0.5 w-4 h-4 rounded border-gray-300"><span>Actif<span class="block text-xs text-gray-500">Désactivé, plus aucun lot ne part ; les paiements déjà transmis restent suivis.</span></span></label>
+          <label class="flex items-start gap-3 min-h-10 text-sm font-body text-gray-700"><input v-model="p.double_controle" type="checkbox" name="double_controle" class="mt-0.5 w-4 h-4 shrink-0 rounded border-gray-300"><span>Deux personnes par lot<span class="block text-xs text-gray-500">Celle qui génère le lot ne peut pas le transmettre.</span></span></label>
+          <label class="flex items-start gap-3 min-h-10 text-sm font-body text-gray-700"><input v-model="p.actif" type="checkbox" name="actif" class="mt-0.5 w-4 h-4 shrink-0 rounded border-gray-300"><span>Actif<span class="block text-xs text-gray-500">Désactivé, plus aucun lot ne part ; les paiements déjà transmis restent suivis.</span></span></label>
           <div v-if="fautif === p.prestataire && Object.keys(erreurs).length" class="text-sm text-red-700 font-body" role="alert"><p v-for="m in Object.values(erreurs).flat()" :key="m">{{ m }}</p></div>
           <div class="flex flex-wrap justify-end gap-3">
             <AppButton v-if="p.cle_api_definie" type="button" variant="outline" :disabled="!!enCours" @click="envoyer(p, n, () => prestatairesService.verifier(p.prestataire), 'Le prestataire a accepté la clé.')">Vérifier la clé</AppButton>

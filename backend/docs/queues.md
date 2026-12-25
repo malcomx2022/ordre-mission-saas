@@ -1,6 +1,6 @@
 # Files d'attente —
 
-Trois traitements passent par des **jobs Laravel**. Selon `QUEUE_CONNECTION`, un job
+Cinq traitements passent par des **jobs Laravel**. Selon `QUEUE_CONNECTION`, un job
 s'exécute **dans la requête** (`sync`) ou est confié à un **worker** (`database`, `redis`).
 L'application fonctionne sans Redis ni worker : c'est la configuration de production
 sur l'hébergement mutualisé (`backend/.env.production.example`).
@@ -31,6 +31,8 @@ sur l'hébergement mutualisé (`backend/.env.production.example`).
 | Job | File | Rôle |
 |-----|------|------|
 | `App\Jobs\GenererLotPaiementJob` | `paiements` | Génère un **gros lot** de paiement (.txt MTN / .xlsx Moov) |
+| `App\Jobs\ExecuterInstructionJob` | `paiements` | Donne **une seule fois** l'ordre de payer une instruction au prestataire |
+| `App\Jobs\SuivreInstructionJob` | `paiements` | Relit l'état d'une instruction ; n'ordonne jamais rien |
 | `App\Jobs\GenererEtatJob` | `etats` | Produit un **export de rapport** (xlsx/pdf) — sans lien avec le circuit des états de paiement, malgré son nom |
 | `App\Jobs\SendNotification` | `default` | Envoie l'e-mail d'une notification, objet préfixé du nom de l'application, par le serveur de *Paramètres › Messagerie* (`Messagerie::appliquer()`, sinon le `.env`). La notification en base est créée avant, hors job ; un type coupé dans *Paramètres › Notifications* n'est pas émis du tout. Aucun e-mail n'est envoyé à un compte désactivé entre-temps (correctif n° 27). |
 
@@ -65,6 +67,12 @@ Rien n'est écrit en base si la génération échoue.
 > Conséquence pratique : après un échec, un fichier précédemment généré pour ce lot est
 > considéré comme **non déposé**. S'il a déjà été déposé sur la plateforme opérateur,
 > ne régénérez pas : vérifiez le dépôt auprès de l'opérateur avant toute action.
+
+### Paiements par prestataire (`ExecuterInstructionJob`, `SuivreInstructionJob`)
+
+Rejouer ces tâches est sans risque : l'état est en base, pas dans la file ([règles](../../docs/paiements-abonnements.md)). La commande
+`paiements:suivre`, chaque minute, reprend ce qu'une coupure a interrompu : le planificateur est donc **obligatoire** avec un prestataire.
+En `sync`, les ordres partent pendant la requête : à réserver aux petits lots, chaque appel pouvant attendre 20 s.
 
 ## Bascule automatique (gros lots)
 

@@ -130,7 +130,7 @@ async function main() {
   await verifierInterdits(interdits)
   refus('séparation ordonnateur/payeur : DG + paiements.generer refusé à la matrice',
     await put('superadmin', '/admin/roles/DG/permissions', { permissions: [...perms, 'paiements.generer'] }),
-    'Séparation ordonnateur/payeur : un profil qui valide l’état (om.approuver) ne peut pas aussi générer ou confirmer les paiements.')
+    'Séparation ordonnateur/payeur : un profil qui valide l’état (om.approuver) ne peut pas aussi générer, transmettre ou confirmer les paiements.')
   egal('matrice inchangée après le refus', (await exiger(get('dg', '/auth/me/permissions'), 'permissions')).json.data.includes('paiements.generer'), false)
 
   // ── 4. Retranscription ────────────────────────────────────────────────────
