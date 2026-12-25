@@ -1,0 +1,47 @@
+# Dépendances
+node_modules/
+vendor/
+*.zip
+
+# Environnement
+.env
+.env.local
+*.env.backup
+
+# Dumps & sauvegardes de base de données (données sensibles : ne JAMAIS versionner)
+*.sql
+*.sql.gz
+backend/storage/app/backups/
+
+# Builds
+# frontend/dist/ n'est PAS versionné : il se régénère (`npm run build`) ou se récupère
+frontend/dist/
+backend/public/storage
+
+# Logs
+*.log
+backend/storage/logs/*
+frontend/storage/logs/*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.env.*
+!.env.example
+*.env
+credentials.json
+*.pem
+*.key
+.credentials
+
+# Outillage plateforme / dev — résidus non liés à l'application
+.emergent/
+.gitconfig
+
+# Paquets de livraison (archives et copies générées pour le serveur — régénérables)
+livraison-*/
+# Fichiers de verrou Office (document ouvert dans Word)
+~$*

@@ -1,0 +1,3596 @@
+openapi: 3.0.3
+info:
+  title: API Gestion des ordres de mission
+  version: 2.0.0
+  description: |
+    API de l'application de suivi des ordres de mission émis par le système externe et de
+    **génération des fichiers de paiement** Mobile Money (MTN `.txt`, Moov `.xlsx`).
+
+    **Organisations** : chaque compte appartient à une organisation, et ne voit qu'elle.
+    Aucune route ne prend d'identifiant d'organisation : elle découle du compte connecté.
+    L'objet d'une autre organisation répond **404**, comme un objet inexistant. Seul
+    l'`EXPLOITANT` (routes `/plateforme/*`) n'appartient à aucune organisation ; il
+    n'accède à aucune donnée métier (**403**). Organisation suspendue : **403**
+    (`code: ORGANISATION_SUSPENDUE`).
+
+    **Périmètre** : l'API ne crée pas les OM (système externe les émet, on les retranscrit) et
+    ne réalise aucun paiement (fichiers déposés à la main sur les plateformes des
+    opérateurs, puis confirmés manuellement). Aucune API système externe, aucune API opérateur.
+
+    **Authentification** : `POST /auth/login` pose un cookie `HttpOnly` ; les écritures
+    portées par ce cookie exigent l'en-tête `X-Requested-With: XMLHttpRequest`. Un client
+    sans navigateur envoie `jeton: true` et reçoit un jeton à présenter en
+    `Authorization: Bearer <token>`. Toute route non publique répond **401 JSON** sans jeton, même
+    sans en-tête `Accept`. Il en va de même de toutes les erreurs (405, 404, 403, 422, 500) :
+    une route `/api/*` répond toujours en JSON (correctif n° 29).
+
+    **Autorisation** : par clé de permission (extension `x-permission` de chaque
+    opération ; absente = tout compte authentifié). Le `SUPER_ADMIN` passe toute
+    garde. Matrice rôle → permissions éditable à chaud (`docs/rbac-flexible.md`).
+
+    **Mot de passe à changer** : tant que `must_change_password` est vrai, toute route
+    authentifiée répond **423** (`code: PASSWORD_CHANGE_REQUIRED`), sauf `auth/logout`,
+    `auth/me`, `auth/me/permissions` et `auth/mot-de-passe/changer`.
+
+    **Double authentification** : exigée des comptes qui signent, paient ou administrent.
+    Tant qu'elle n'est pas activée, toute route répond **423** (`code: MFA_REQUISE`), sauf
+    celles qui permettent de l'activer ou de se déconnecter.
+
+    **Limites de débit** (429) : `login` 5/min (IP et e-mail) sur les routes publiques
+    `auth/*` ; `api` 60/min par utilisateur ; `paiement` 5/min (génération, erreur,
+    confirmation, recouvrement) ; `export` 10/min (exports de rapports) ; `portail` 10/min
+    par IP (portail public de dépôt des preuves de mission) ; `mfa` 5/min et 20/h par compte.
+
+    **Enveloppe** : réponse `{ data, message? }` ; listes paginées
+    `{ data[], links, meta }` (format Laravel) sauf mention contraire. `per_page`
+    est borné à 5-100 (défaut 15, ou 20 quand indiqué). Erreurs : `{ message, errors? }`.
+
+    Cette description est **verrouillée par un test** (`tests/Feature/OpenApiTest.php`) :
+    chaque route de `routes/api.php` y figure, avec la même permission, et
+    réciproquement.
+  contact:
+    name: Équipe
+    email: support@exemple.test
+
+servers:
+  - url: http://localhost:8000/api
+    description: Développement local
+  - url: https://api.exemple.test/api
+    description: Production
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+    description: Session, profil, mot de passe
+  - name: Plateforme
+    description: Réservé à l'exploitant (organisations et sauvegardes)
+  - name: Notifications
+    description: Notifications in-app de l'utilisateur connecté
+  - name: Agents
+    description: Référentiel des bénéficiaires (téléphone et opérateur font foi)
+  - name: Missions
+    description: Retranscription d'une mission (1 mission + N OM)
+  - name: Ordres
+    description: Ordres de mission (1 OM = 1 bénéficiaire), PDF, amendement
+  - name: Validation OM
+    description: Circuit par OM en une étape — repli des missions sans état de paiement
+  - name: États de paiement
+    description: Circuit canonique par tranche (avances puis reliquats) — contrôle, visa DAF, validation DG
+  - name: Paiements
+    description: Lots de paiement (génération des fichiers, confirmation), suivi, régularisations
+  - name: Preuves de mission
+    description: Justificatifs du reliquat (attestation de présence…) — vérification par la comptabilité
+  - name: Portail agent
+    description: Dépôt PUBLIC des preuves par l'agent (référence de l'OM + matricule, sans compte)
+  - name: Barème
+    description: Barème officiel du per diem (catégorie × zone × type de prise en charge)
+  - name: Rapports
+    description: États alimentés par les versements confirmés, exports
+  - name: Audit
+    description: Journal d'activité
+  - name: Administration
+    description: Utilisateurs, matrice des permissions, rôles personnalisés
+  - name: Paramètres
+    description: Réglages système, signataires, sauvegardes
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+
+  parameters:
+    page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    perPage:
+      name: per_page
+      in: query
+      description: Borné à 5-100 (défaut 15).
+      schema: { type: integer, minimum: 5, maximum: 100, default: 15 }
+    perPage20:
+      name: per_page
+      in: query
+      description: Borné à 5-100 (défaut 20).
+      schema: { type: integer, minimum: 5, maximum: 100, default: 20 }
+    agent:
+      name: agent
+      in: path
+      required: true
+      schema: { type: integer }
+    ordre:
+      name: ordre
+      in: path
+      required: true
+      description: Identifiant de l'ordre de mission.
+      schema: { type: integer }
+    mission:
+      name: mission
+      in: path
+      required: true
+      schema: { type: integer }
+    etat:
+      name: etat
+      in: path
+      required: true
+      description: Identifiant de l'état de paiement.
+      schema: { type: integer }
+    lot:
+      name: lot
+      in: path
+      required: true
+      schema: { type: integer }
+    versement:
+      name: versement
+      in: path
+      required: true
+      schema: { type: integer }
+    bareme:
+      name: bareme
+      in: path
+      required: true
+      schema: { type: integer }
+    audit:
+      name: audit
+      in: path
+      required: true
+      schema: { type: integer }
+    user:
+      name: user
+      in: path
+      required: true
+      schema: { type: integer }
+    role:
+      name: role
+      in: path
+      required: true
+      description: Code du rôle (ex. `CONTROLEUR`, ou code d'un rôle personnalisé).
+      schema: { type: string }
+    preuve:
+      name: preuve
+      in: path
+      required: true
+      description: Identifiant de la preuve de mission.
+      schema: { type: integer }
+    jetonPreuve:
+      name: X-Jeton-Preuve
+      in: header
+      required: true
+      description: Jeton chiffré remis par `POST /portail/acces` (2 h, limité à un OM).
+      schema: { type: string }
+    notification:
+      name: notification
+      in: path
+      required: true
+      schema: { type: integer }
+    trackingId:
+      name: trackingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    poste:
+      name: poste
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Poste' }
+    backupName:
+      name: name
+      in: path
+      required: true
+      description: Nom du fichier de sauvegarde (`.sql` ou `.sql.gz`, sans chemin).
+      schema: { type: string }
+    trancheQuery:
+      name: tranche
+      in: query
+      schema: { $ref: '#/components/schemas/Tranche' }
+      description: Défaut `AVANCE`.
+    dateDebut:
+      name: date_debut
+      in: query
+      schema: { type: string, format: date }
+    dateFin:
+      name: date_fin
+      in: query
+      schema: { type: string, format: date }
+
+  schemas:
+    # ── Énumérations ──
+    Categorie:
+      type: string
+      description: |
+        Catégorie d'indice reprise du système externe. Les anciens codes `ORDRE_1/2/3` sont
+        acceptés en entrée (filtres, import) et traduits ; ils ne sont plus produits.
+      enum: [INDICE_SUP_800, INDICE_400_799, INDICE_INF_400]
+    Zone:
+      type: string
+      description: "`EXT_ZONE_II` et `EXT_ZONE_III` ont des taux identiques."
+      enum: [INTERIEUR, EXT_ZONE_I, EXT_ZONE_II, EXT_ZONE_III]
+    TypePriseEnCharge:
+      type: string
+      description: Repas ⇒ `INTERIEUR` ; hébergement (`LOGE_*`, `NOURRI_SEUL`) ⇒ extérieur.
+      enum: [UN_REPAS, DEUX_REPAS, JOURNEE_COMPLETE, LOGE_NOURRI, LOGE_SEUL, NOURRI_SEUL]
+    Operateur:
+      type: string
+      enum: [MTN, MOOV]
+    Tranche:
+      type: string
+      enum: [AVANCE, RELIQUAT]
+    StatutOm:
+      type: string
+      description: "`VERIFIE` / `VISA_DAF` : valeurs héritées, plus produites."
+      enum: [IMPORTE, VALIDE, REJETE, SOLDE, ANNULE, VERIFIE, VISA_DAF]
+    StatutVersement:
+      type: string
+      description: "`A_RECOUVRER` / `RECOUVRE` : trop-perçu (reliquat négatif), jamais un fichier Mobile Money."
+      enum: [EN_ATTENTE, GENERE, CONFIRME, ANNULE, A_RECOUVRER, RECOUVRE]
+    StatutLot:
+      type: string
+      enum: [GENERE, CONFIRME, ERREUR]
+    StatutEtat:
+      type: string
+      enum: [BROUILLON, CONTROLE, VISA_DAF, VALIDE, REJETE]
+    StatutJob:
+      type: string
+      description: "`INTROUVABLE` : suivi absent du cache (pas encore pris par un worker, ou expiré)."
+      enum: [EN_COURS, TERMINE, ERREUR, INTROUVABLE]
+    Poste:
+      type: string
+      enum: [controleur, daf, dg]
+    Permission:
+      type: string
+      enum:
+        - dashboard.consulter
+        - personnel.consulter
+        - personnel.gerer
+        - om.consulter
+        - om.retranscrire
+        - om.valider
+        - om.numeroter
+        - om.viser
+        - om.approuver
+        - om.rejeter
+        - paiements.consulter
+        - paiements.generer
+        - paiements.confirmer
+        - paiements.preuves
+        - baremes.consulter
+        - baremes.modifier
+        - rapports.consulter
+        - audit.consulter
+        - utilisateurs.gerer
+        - superadmins.gerer
+        - parametres.gerer
+        - roles.gerer
+
+    # ── Enveloppes ──
+    Message:
+      type: object
+      properties:
+        data: { nullable: true, description: "Toujours présent (null si sans objet)." }
+        message: { type: string }
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }
+    PaginationMeta:
+      type: object
+      description: |
+        Méta du paginateur Laravel (`paginate()` + ressource). `GET /missions` et `GET /etats`
+        n'en renvoient que les quatre compteurs.
+      properties:
+        current_page: { type: integer }
+        from: { type: integer, nullable: true, description: "Rang du premier élément de la page ; null si vide." }
+        last_page: { type: integer }
+        links: { type: array, items: { $ref: '#/components/schemas/PaginationLien' } }
+        path: { type: string }
+        per_page: { type: integer }
+        to: { type: integer, nullable: true }
+        total: { type: integer }
+    PaginationLiens:
+      type: object
+      description: Liens de navigation du paginateur Laravel (racine de la réponse).
+      properties:
+        first: { type: string, nullable: true }
+        last: { type: string, nullable: true }
+        prev: { type: string, nullable: true }
+        next: { type: string, nullable: true }
+    PaginationLien:
+      type: object
+      properties:
+        url: { type: string, nullable: true }
+        label: { type: string }
+        page: { type: integer, nullable: true }
+        active: { type: boolean }
+    Suivi:
+      type: object
+      properties:
+        statut: { $ref: '#/components/schemas/StatutJob' }
+        message: { type: string, description: "Présent si `ERREUR`." }
+    Accepte:
+      type: object
+      properties:
+        async: { type: boolean, example: "true" }
+        tracking_id: { type: string, format: uuid }
+        message: { type: string }
+
+    # ── Ressources ──
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, description: "Code de rôle (8 profils système ou rôle personnalisé)." }
+        organisation_id: { type: integer, nullable: true, description: "Null pour l'exploitant seul." }
+        role_libelle: { type: string }
+        telephone: { type: string, nullable: true }
+        agent_id: { type: integer, nullable: true, description: "Fiche agent de la personne (règle « signataire non bénéficiaire »)." }
+        agent:
+          type: object
+          nullable: true
+          description: "Fiche agent rattachée (listes et réponses d'écriture)."
+          properties:
+            id: { type: integer }
+            nom_complet: { type: string }
+            matricule: { type: string }
+        actif: { type: boolean }
+        mfa_active: { type: boolean, description: Double authentification activée. }
+        must_change_password: { type: boolean }
+        derniere_connexion: { type: string, format: date-time, nullable: true }
+        cree_par: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    Agent:
+      type: object
+      properties:
+        id: { type: integer }
+        nom: { type: string }
+        prenoms: { type: string }
+        nom_complet: { type: string }
+        matricule: { type: string }
+        ifu: { type: string, nullable: true }
+        grade: { type: string, nullable: true }
+        indice: { type: integer, nullable: true }
+        salaire_brut: { type: integer, nullable: true }
+        categorie: { $ref: '#/components/schemas/Categorie' }
+        telephone: { type: string, description: "National, 10 chiffres, débute par 01.", example: "0167000455" }
+        operateur: { $ref: '#/components/schemas/Operateur' }
+        actif: { type: boolean }
+        ordres_mission:
+          type: array
+          description: Chargé sur la fiche détail.
+          items: { $ref: '#/components/schemas/OrdreMission' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AgentInput:
+      type: object
+      properties:
+        nom: { type: string, maxLength: 255 }
+        prenoms: { type: string, maxLength: 255 }
+        matricule: { type: string, maxLength: 50, description: "Unique." }
+        ifu: { type: string, maxLength: 50, nullable: true }
+        grade: { type: string, maxLength: 255, nullable: true }
+        indice: { type: integer, minimum: 0, nullable: true }
+        salaire_brut: { type: integer, minimum: 0, nullable: true }
+        categorie: { $ref: '#/components/schemas/Categorie' }
+        telephone: { type: string, description: "Unique ; cohérent avec l'opérateur." }
+        operateur: { $ref: '#/components/schemas/Operateur' }
+        actif: { type: boolean }
+
+    Mission:
+      type: object
+      properties:
+        id: { type: integer }
+        objet: { type: string }
+        destination: { type: string }
+        zone_code: { $ref: '#/components/schemas/Zone' }
+        date_depart: { type: string, format: date }
+        date_retour: { type: string, format: date }
+        imputation_budgetaire: { type: string, nullable: true }
+        prise_en_charge_tiers: { type: boolean, description: "Vrai ⇒ exonération (aucun frais, aucun versement)." }
+        observations: { type: string, nullable: true }
+        ordres_mission:
+          type: array
+          items: { $ref: '#/components/schemas/OrdreMission' }
+        etat_paiement:
+          type: object
+          nullable: true
+          description: État des AVANCES (quand chargé).
+          properties:
+            id: { type: integer }
+            tranche: { $ref: '#/components/schemas/Tranche' }
+            statut: { $ref: '#/components/schemas/StatutEtat' }
+            numero: { type: string, nullable: true }
+            valide: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    MissionLigne:
+      type: object
+      description: Ligne de la liste des missions, avec l'avancement des deux états.
+      properties:
+        id: { type: integer }
+        objet: { type: string }
+        destination: { type: string }
+        zone_code: { $ref: '#/components/schemas/Zone' }
+        date_depart: { type: string, format: date }
+        date_retour: { type: string, format: date }
+        imputation_budgetaire: { type: string, nullable: true }
+        prise_en_charge_tiers: { type: boolean }
+        nb_ordres: { type: integer, description: "Hors OM rejetés/annulés." }
+        montant_total: { type: integer, description: "Hors OM rejetés/annulés." }
+        # OpenAPI 3.0 : `nullable` n'agit pas à côté d'un seul `allOf`/`$ref` ; l'énumération
+        # est donc reprise en ligne, `null` compris (vérifié contre les réponses réelles).
+        etat_statut: { type: string, nullable: true, enum: [BROUILLON, CONTROLE, VISA_DAF, VALIDE, REJETE, null], description: "État des avances ; null tant que le récapitulatif n'est pas établi." }
+        etat_numero: { type: string, nullable: true }
+        etat_reliquat_statut: { type: string, nullable: true, enum: [BROUILLON, CONTROLE, VISA_DAF, VALIDE, REJETE, null], description: "État des reliquats ; null tant qu'il n'est pas établi." }
+        etat_reliquat_numero: { type: string, nullable: true }
+
+    LignePerDiem:
+      type: object
+      required: [type, nb_jours]
+      properties:
+        type: { $ref: '#/components/schemas/TypePriseEnCharge' }
+        nb_jours: { type: integer, minimum: 0 }
+        taux: { type: integer, readOnly: true, description: "Taux journalier du barème (réponse seulement, calculé)." }
+        montant: { type: integer, readOnly: true, description: "taux × nb_jours (réponse seulement, calculé)." }
+
+    Signature:
+      type: object
+      nullable: true
+      description: Instantané du signataire ; null tant que l'étape n'est pas franchie.
+      properties:
+        nom: { type: string }
+        fonction: { type: string, nullable: true }
+        date: { type: string, format: date-time, nullable: true }
+        code: { type: string, nullable: true, description: "Code de vérification dérivé du scellé HMAC." }
+
+    OrdreMission:
+      type: object
+      properties:
+        id: { type: integer }
+        reference_om: { type: string, description: "Clé naturelle unique (anti-doublon)." }
+        mission_id: { type: integer }
+        mission: { $ref: '#/components/schemas/Mission' }
+        agent_id: { type: integer }
+        agent: { $ref: '#/components/schemas/Agent' }
+        role: { type: string, enum: [PARTICIPANT, CAV], description: "Le CAV est payé selon SA catégorie." }
+        categorie: { $ref: '#/components/schemas/Categorie' }
+        zone_code: { $ref: '#/components/schemas/Zone' }
+        type_prise_en_charge: { $ref: '#/components/schemas/TypePriseEnCharge' }
+        nb_jours: { type: integer }
+        lignes_per_diem:
+          type: array
+          items: { $ref: '#/components/schemas/LignePerDiem' }
+        montant_transport: { type: integer }
+        montant_total: { type: integer, description: "FCFA." }
+        avance: { type: integer, description: "round(montant_total × partAvance / 100), 70 % par défaut." }
+        avance_engagee: { type: integer, nullable: true, description: "Figée à la validation de l'état des avances." }
+        reliquat: { type: integer, description: "Peut être NÉGATIF après amendement (trop-perçu)." }
+        statut: { $ref: '#/components/schemas/StatutOm' }
+        conducteur_a_bord: { type: string, nullable: true, description: "Mention logistique uniquement." }
+        reference_autorisation: { type: string, nullable: true }
+        moyen_transport: { type: string, nullable: true }
+        commentaire_rejet: { type: string, nullable: true }
+        versements:
+          type: array
+          items: { $ref: '#/components/schemas/Versement' }
+        amendements:
+          type: array
+          description: Chargé sur la fiche détail, du plus récent au plus ancien.
+          items: { $ref: '#/components/schemas/OmAmendement' }
+        verification: { $ref: '#/components/schemas/Signature' }
+        visa_daf: { $ref: '#/components/schemas/Signature' }
+        validation_dg: { $ref: '#/components/schemas/Signature' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    OmAmendement:
+      type: object
+      properties:
+        id: { type: integer }
+        nb_jours_avant: { type: integer }
+        nb_jours_apres: { type: integer }
+        montant_total_avant: { type: integer }
+        montant_total_apres: { type: integer }
+        delta_montant: { type: integer, description: "Signé." }
+        motif: { type: string }
+        amende_par_nom: { type: string }
+        amende_le: { type: string, format: date-time }
+
+    Versement:
+      type: object
+      properties:
+        id: { type: integer }
+        ordre_mission_id: { type: integer }
+        lot_id: { type: integer, nullable: true }
+        type: { $ref: '#/components/schemas/Tranche' }
+        montant: { type: integer, description: "Signé." }
+        operateur: { $ref: '#/components/schemas/Operateur' }
+        telephone: { type: string }
+        statut: { $ref: '#/components/schemas/StatutVersement' }
+        date_paiement: { type: string, format: date-time, nullable: true }
+        reference_om: { type: string, description: "Quand l'OM est chargé (historique)." }
+        beneficiaire: { type: string }
+        mission:
+          type: object
+          properties:
+            objet: { type: string }
+            destination: { type: string }
+
+    EtatPaiement:
+      type: object
+      properties:
+        id: { type: integer }
+        mission_id: { type: integer }
+        tranche: { $ref: '#/components/schemas/Tranche' }
+        mission:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            objet: { type: string }
+            destination: { type: string }
+            date_depart: { type: string, format: date }
+            date_retour: { type: string, format: date }
+        numero: { type: string, nullable: true, description: "Registre papier, sans préfixe « N° »." }
+        statut: { $ref: '#/components/schemas/StatutEtat' }
+        nb_beneficiaires: { type: integer }
+        montant_total: { type: integer, description: "Total DE LA TRANCHE. Reliquats : Σ des reliquats positifs (montant payable)." }
+        montant_avance: { type: integer }
+        montant_reliquat: { type: integer }
+        montant_total_lettres: { type: string }
+        part_avance: { type: integer, nullable: true, description: "Part d'avance (%) des OM de la mission, figée à la retranscription (Mission::partAvanceReelle) — pas le réglage courant. null : mission exonérée, ou file de travail (GET /etats)." }
+        controle: { $ref: '#/components/schemas/Signature' }
+        visa_daf: { $ref: '#/components/schemas/Signature' }
+        validation_dg: { $ref: '#/components/schemas/Signature' }
+        commentaire_rejet: { type: string, nullable: true }
+        prochaine_etape: { type: string, nullable: true, enum: [CONTROLE, VISA_DAF, VALIDATION_DG, null] }
+        paiement_ouvert: { type: boolean, description: "Vrai quand l'état est VALIDE." }
+        pieces:
+          type: array
+          description: "État des RELIQUATS seulement (détail, pas la file `GET /etats`) : preuves de mission jointes au tableau figé, numérotées comme au bordereau du PDF (docs/preuves-mission.md)."
+          items: { $ref: '#/components/schemas/PieceJointe' }
+        exclus:
+          type: array
+          description: "État des RELIQUATS seulement : bénéficiaires écartés faute de preuve acceptée (non payés par cet état)."
+          items:
+            type: object
+            properties:
+              numero: { type: string, description: "Référence de l'OM de l'OM." }
+              beneficiaire: { type: string }
+              reliquat: { type: string, description: "Montant formaté." }
+              reliquat_brut: { type: integer }
+
+    PieceJointe:
+      type: object
+      properties:
+        annexe: { type: string, example: A-1 }
+        preuve_id: { type: integer }
+        mime: { type: string }
+        numero: { type: string, description: "Référence de l'OM de l'OM." }
+        beneficiaire: { type: string }
+        reference: { type: string, description: "Référence de la preuve (« — » si absente)." }
+        date: { type: string, description: "Date de réalisation (jj/mm/aaaa) ou « — »." }
+        nom: { type: string }
+        empreinte: { type: string, description: "16 premiers caractères du SHA-256." }
+
+    StatutPreuve:
+      type: string
+      enum: [SOUMISE, ACCEPTEE, REFUSEE]
+
+    Preuve:
+      type: object
+      properties:
+        id: { type: integer }
+        ordre_mission_id: { type: integer }
+        depot: { type: string, description: "Numéro du dépôt (DEP-aaaa-nnnnn), commun aux fichiers déposés ensemble." }
+        source: { type: string, enum: [AGENT, GUICHET] }
+        statut: { $ref: '#/components/schemas/StatutPreuve' }
+        nom: { type: string }
+        mime: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+        taille: { type: integer, description: Octets. }
+        empreinte: { type: string, description: SHA-256 du fichier. }
+        reference: { type: string, nullable: true }
+        date_realisation: { type: string, format: date, nullable: true }
+        lieu: { type: string, nullable: true }
+        motif_refus: { type: string, nullable: true }
+        verifiee_par_nom: { type: string, nullable: true }
+        verifiee_le: { type: string, format: date-time, nullable: true }
+        deposee_le: { type: string, format: date-time }
+        figee: { type: boolean, description: "Vrai si l'état des reliquats qui la porte est en signature ou validé : ni refus ni suppression." }
+        ordre_mission:
+          type: object
+          nullable: true
+          description: Présent dans la file, le détail et les décisions.
+          properties:
+            id: { type: integer }
+            reference_om: { type: string }
+            statut: { $ref: '#/components/schemas/StatutOm' }
+            reliquat: { type: integer }
+            beneficiaire: { type: string, nullable: true }
+            matricule: { type: string, nullable: true }
+            role: { type: string, enum: [PARTICIPANT, CAV] }
+        mission:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            objet: { type: string }
+            destination: { type: string }
+            date_depart: { type: string, format: date, nullable: true }
+            date_retour: { type: string, format: date, nullable: true }
+        controles:
+          type: array
+          description: "Détail seulement : contrôles automatiques (référence unique, date dans la période)."
+          items:
+            type: object
+            properties:
+              cle: { type: string, enum: [reference_unique, date_periode] }
+              ok: { type: boolean, nullable: true }
+              libelle: { type: string }
+              detail: { type: string }
+        autres:
+          type: array
+          description: Détail seulement — autres pièces du même OM.
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              nom: { type: string }
+              mime: { type: string }
+              statut: { $ref: '#/components/schemas/StatutPreuve' }
+
+    PortailOrdre:
+      type: object
+      description: Ce que l'agent voit de SON OM — numéro Mobile Money masqué, aucune donnée d'un autre bénéficiaire.
+      properties:
+        reference_om: { type: string }
+        beneficiaire: { type: string, nullable: true }
+        mission:
+          type: object
+          properties:
+            objet: { type: string, nullable: true }
+            destination: { type: string, nullable: true }
+            date_depart: { type: string, format: date, nullable: true }
+            date_retour: { type: string, format: date, nullable: true }
+        nb_jours: { type: integer }
+        avance:
+          type: object
+          properties:
+            montant: { type: integer }
+            paye: { type: boolean }
+        reliquat:
+          type: object
+          properties:
+            montant: { type: integer }
+            statut: { type: string, enum: [SANS_RELIQUAT, PAYE, JUSTIFIE, EN_VERIFICATION, A_JUSTIFIER] }
+            etape:
+              type: string
+              nullable: true
+              enum: [EN_PREPARATION, CONTROLE, VISE_DAF, AVANCE_A_VERSER, VALIDE, FICHIER_TRANSMIS, HORS_ETAT, null]
+              description: >-
+                Étape du paiement d'un reliquat JUSTIFIE (null sinon) : état des reliquats en préparation,
+                contrôlé, visé par le DAF, validé par le DG, avance de l’OM encore à verser, fichier de paiement transmis, ou OM absent
+                de l'état signé (preuve acceptée trop tard).
+        operateur: { $ref: '#/components/schemas/Operateur' }
+        telephone_fin: { type: string, nullable: true, description: "4 derniers chiffres." }
+        peut_deposer: { type: boolean }
+        preuves:
+          type: array
+          items:
+            type: object
+            properties:
+              depot: { type: string }
+              nom: { type: string }
+              statut: { $ref: '#/components/schemas/StatutPreuve' }
+              motif_refus: { type: string, nullable: true }
+              deposee_le: { type: string, format: date-time }
+
+    LotPaiement:
+      type: object
+      properties:
+        id: { type: integer }
+        mission_id: { type: integer }
+        mission: { $ref: '#/components/schemas/Mission' }
+        tranche: { $ref: '#/components/schemas/Tranche' }
+        operateur: { $ref: '#/components/schemas/Operateur' }
+        sequence: { type: integer, description: "1 = lot initial ; 2.. = lot complémentaire (fichier `…_COMPL{n}`)." }
+        statut: { $ref: '#/components/schemas/StatutLot' }
+        nom_fichier: { type: string, nullable: true }
+        nb_lignes: { type: integer }
+        montant_total: { type: integer }
+        genere_le: { type: string, format: date-time, nullable: true }
+        genere_par: { type: integer, nullable: true }
+        confirme_le: { type: string, format: date-time, nullable: true }
+        confirme_par: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Apercu:
+      type: object
+      properties:
+        mission_id: { type: integer }
+        mission: { type: string }
+        tranche: { $ref: '#/components/schemas/Tranche' }
+        operateur: { $ref: '#/components/schemas/Operateur' }
+        part_avance: { type: integer, nullable: true, description: "Part d'avance (%) des OM de la mission (Mission::partAvanceReelle), null si exonérée." }
+        operateur_actif: { type: boolean, description: "Faux si l'opérateur est désactivé (Paramètres › Paiements) : aperçu possible, génération refusée." }
+        nb_lignes: { type: integer }
+        total: { type: integer }
+        sans_preuve: { type: integer, description: "Tranche RELIQUAT seulement : reliquats en attente retenus faute de preuve acceptée (ou absents de l'état des reliquats signé)." }
+        avance_non_versee: { type: integer, description: "Tranche RELIQUAT seulement : reliquats justifiés retenus parce que l'avance de l'OM n'est pas encore confirmée." }
+        vous_beneficiaire: { type: string, nullable: true, description: "Référence de l'OM du compte connecté (fiche agent rattachée) parmi les bénéficiaires : la génération lui est refusée (payeur non bénéficiaire)." }
+        beneficiaires:
+          type: array
+          items:
+            type: object
+            properties:
+              versement_id: { type: integer }
+              reference_om: { type: string }
+              beneficiaire: { type: string }
+              telephone: { type: string }
+              montant: { type: integer }
+
+    Regularisation:
+      type: object
+      properties:
+        versement_id: { type: integer }
+        ordre_mission_id: { type: integer, description: "Lien vers la fiche OM (pour amender)." }
+        reference_om: { type: string }
+        beneficiaire: { type: string }
+        mission: { type: string }
+        operateur: { $ref: '#/components/schemas/Operateur' }
+        telephone: { type: string }
+        montant_a_recouvrer: { type: integer, description: "|reliquat|." }
+        statut: { type: string, enum: [A_RECOUVRER, RECOUVRE] }
+        date_regularisation: { type: string, format: date-time, nullable: true }
+
+    Bareme:
+      type: object
+      properties:
+        id: { type: integer }
+        categorie: { $ref: '#/components/schemas/Categorie' }
+        zone_code: { $ref: '#/components/schemas/Zone' }
+        type_prise_en_charge: { $ref: '#/components/schemas/TypePriseEnCharge' }
+        taux_journalier: { type: integer, description: "FCFA." }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AuditLog:
+      type: object
+      properties:
+        id: { type: integer }
+        action: { type: string, example: "VALIDATE_OM" }
+        entite: { type: string, example: "ordre_mission" }
+        entite_id: { type: integer, nullable: true }
+        donnees: { type: object, nullable: true }
+        ip_address: { type: string, nullable: true }
+        utilisateur:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            email: { type: string }
+            role: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        titre: { type: string }
+        message: { type: string }
+        lu: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    Signataire:
+      type: object
+      properties:
+        nom: { type: string }
+        prenoms: { type: string }
+        nom_complet: { type: string }
+        fonction: { type: string, description: "Libellé saisi dans les Paramètres, sinon celui du poste par défaut." }
+        fonction_saisie: { type: string, description: "Saisie des Paramètres seule (vide si aucune)." }
+        signature_enregistree: { type: boolean, description: "L'image elle-même n'est jamais renvoyée." }
+
+    Signataires:
+      type: object
+      properties:
+        controleur: { $ref: '#/components/schemas/Signataire' }
+        daf: { $ref: '#/components/schemas/Signataire' }
+        dg: { $ref: '#/components/schemas/Signataire' }
+
+    IdentiteOrganisation:
+      type: object
+      description: Interface, en-tête et couleur des documents PDF.
+      properties:
+        code: { type: string, description: "Saisi par les agents sur le portail des preuves." }
+        nom: { type: string }
+        sigle: { type: string, nullable: true }
+        mention: { type: string, nullable: true, description: "Ligne imprimée au-dessus du nom." }
+        adresse: { type: string, nullable: true }
+        telephone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        couleur: { type: string, nullable: true, example: "#1F5F8B" }
+
+    Organisation:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        nom: { type: string }
+        sigle: { type: string, nullable: true }
+        actif: { type: boolean }
+        suspendue_le: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        nb_comptes: { type: integer }
+
+    Sauvegarde:
+      type: object
+      properties:
+        name: { type: string, example: "backup_2026-10-22_020000.sql.gz" }
+        date: { type: string, example: 22/10/2026 02:00 }
+        size: { type: string, example: 1.2 MB }
+        type: { type: string, enum: [Automatique, Manuel] }
+        status: { type: string, example: "Complet" }
+
+    ResultatCommande:
+      type: object
+      properties:
+        message: { type: string }
+        details: { type: string, description: "Sortie de la commande artisan." }
+
+    Settings:
+      type: object
+      description: |
+        Réglages persistés dans `storage/app/les réglages de l'organisation (hors sauvegarde de la base).
+        Écriture par liste blanche ; clés inconnues ignorées ; fusion avec l'existant.
+        `smtpPassword` est chiffré au repos et renvoyé masqué (`********`) ; envoyer
+        `""` ou `********` le laisse inchangé.
+        Toujours un objet JSON, `{}` quand rien n'est enregistré (correctif n° 32).
+      properties:
+        appName: { type: string }
+        appVersion: { type: string }
+        fiscalYear: { type: integer, minimum: 2000, maximum: 2100 }
+        fiscalYearStartMonth: { type: integer, minimum: 1, maximum: 12 }
+        partAvance: { type: integer, minimum: 0, maximum: 100, description: "Doit être un entier JSON (pas une chaîne)." }
+        batchSize: { type: integer }
+        reconciliationDays: { type: integer }
+        sessionDuration: { type: integer }
+        mtnEnabled: { type: boolean }
+        mtnCompte: { type: string, maxLength: 40, description: "Compte émetteur de l'en-tête du fichier MTN. Sans lui, la génération MTN est refusée (422)." }
+        moovEnabled: { type: boolean }
+        logConnections: { type: boolean }
+        maintenanceMode: { type: boolean }
+        notifications: { type: object }
+        smtpHost: { type: string, description: "Serveur SMTP (Paramètres › Messagerie). Renseigné, il remplace le transport du .env ; vide : retour au .env." }
+        smtpPort: { type: integer, minimum: 1, maximum: 65535 }
+        smtpUser: { type: string }
+        smtpPassword: { type: string }
+        smtpEncryption: { type: string, enum: [TLS, SSL, Aucun], description: "TLS : STARTTLS exigé ; SSL : TLS implicite (port 465) ; Aucun : en clair." }
+        fromAddress: { type: string, description: "Expéditeur (remplace MAIL_FROM_ADDRESS s'il est renseigné ; adresse e-mail valide ou vide)." }
+        fromName: { type: string, maxLength: 100 }
+        controleurNom: { type: string }
+        controleurPrenoms: { type: string }
+        controleurFonction: { type: string }
+        dafNom: { type: string }
+        dafPrenoms: { type: string }
+        dafFonction: { type: string }
+        dgNom: { type: string }
+        dgPrenoms: { type: string }
+        dgFonction: { type: string }
+
+  responses:
+    Ok:
+      description: Succès
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+    Unauthorized:
+      description: Non authentifié (JSON, jamais de redirection)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Permission manquante
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unprocessable:
+      description: Données invalides ou règle métier refusée
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Pdf:
+      description: Document PDF
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+    Fichier:
+      description: Fichier en téléchargement
+      content:
+        application/octet-stream:
+          schema: { type: string, format: binary }
+
+paths:
+  # ───────────────────────────── Auth ─────────────────────────────
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Connexion
+      description: Message unique en cas d'échec (n'indique jamais si l'e-mail existe ou si le compte est désactivé). Met à jour `derniere_connexion`, audit `LOGIN`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: "controle@demo.test" }
+                password: { type: string, format: password }
+                jeton: { type: boolean, description: "Client sans navigateur : renvoie `token` au lieu du cookie." }
+      responses:
+        '200':
+          description: "Session ouverte (cookie), ou second facteur demandé (`mfa_requise` et `defi`)"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string, description: "Seulement avec `jeton: true`." }
+                      user: { $ref: '#/components/schemas/User' }
+                      permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      mfa_a_activer: { type: boolean, description: "Double authentification exigée et pas encore activée." }
+                      mfa_requise: { type: boolean }
+                      defi: { type: string, description: "À renvoyer avec le code (5 min)." }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { description: "Trop de tentatives" }
+
+  /auth/mfa/verifier:
+    post:
+      tags: [Auth]
+      summary: Second facteur de la connexion (code de l'application ou code de secours)
+      description: Un code ne sert qu'une fois. Débit `mfa` (5/min et 20/h par compte).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [defi, code]
+              properties:
+                defi: { type: string }
+                code: { type: string, maxLength: 20 }
+                jeton: { type: boolean }
+      responses:
+        '200':
+          description: Session ouverte
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string }
+                      user: { $ref: '#/components/schemas/User' }
+                      permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      mfa_a_activer: { type: boolean }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { description: "Trop de tentatives" }
+
+  /auth/mfa/preparer:
+    post:
+      tags: [Auth]
+      summary: Secret et QR code à scanner (sans effet avant activation)
+      responses:
+        '200':
+          description: Enrôlement préparé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      secret: { type: string }
+                      qr: { type: string, description: "Image SVG en data-URI." }
+        '409': { description: Déjà active }
+
+  /auth/mfa/activer:
+    post:
+      tags: [Auth]
+      summary: Activer la double authentification
+      description: Renvoie une seule fois les codes de secours. Audit `MFA_ACTIVATION`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        '200':
+          description: Activée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      codes_secours: { type: array, items: { type: string } }
+        '409': { description: Déjà active }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Déconnexion (révoque le jeton courant)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Utilisateur connecté
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/me/permissions:
+    get:
+      tags: [Auth]
+      summary: Permissions effectives (pilote l'UI)
+      description: "`base du profil ∪ accordées − retirées`, matrice à jour."
+      responses:
+        '200':
+          description: Liste des clés
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/mot-de-passe/changer:
+    post:
+      tags: [Auth]
+      summary: Changer son mot de passe
+      description: Lève le verrou 423 ; révoque les autres sessions (garde le jeton courant) ; audit `PWD_CHANGE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password: { type: string, format: password }
+                password: { type: string, format: password, description: "Différent de l'actuel." }
+                password_confirmation: { type: string, format: password }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /auth/mot-de-passe/email:
+    post:
+      tags: [Auth]
+      summary: Demander un lien de réinitialisation
+      description: Réponse identique que l'e-mail existe ou non (anti-énumération).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '429': { description: "Trop de tentatives" }
+
+  /auth/mot-de-passe/reset:
+    post:
+      tags: [Auth]
+      summary: Réinitialiser le mot de passe (lien reçu par e-mail)
+      description: Révoque tous les jetons ; lève `must_change_password` ; audit `PWD_RESET`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, email, password, password_confirmation]
+              properties:
+                token: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                password_confirmation: { type: string, format: password }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────────────────────── Notifications ─────────────────────────────
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: 30 dernières notifications de l'utilisateur
+      responses:
+        '200':
+          description: Notifications et compteur de non-lues
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+                  meta:
+                    type: object
+                    properties:
+                      non_lues: { type: integer }
+
+  /notifications/lues:
+    post:
+      tags: [Notifications]
+      summary: Tout marquer lu
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /notifications/{notification}/lu:
+    post:
+      tags: [Notifications]
+      summary: Marquer une notification lue
+      description: 404 si la notification appartient à un autre utilisateur.
+      parameters: [{ $ref: '#/components/parameters/notification' }]
+      responses:
+        '200':
+          description: Notification mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Notification' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────────────────────── Agents ─────────────────────────────
+  /agents:
+    get:
+      tags: [Agents]
+      summary: Liste paginée des agents
+      x-permission: personnel.consulter
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: categorie, in: query, schema: { $ref: '#/components/schemas/Categorie' } }
+        - { name: operateur, in: query, schema: { $ref: '#/components/schemas/Operateur' } }
+        - { name: actif, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200':
+          description: Page d'agents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Agent' } }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+                  links: { $ref: '#/components/schemas/PaginationLiens' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Agents]
+      summary: Créer un agent
+      description: Catégorie déduite de l'indice ou du salaire brut (l'un des deux est requis) ; cohérence numéro ↔ opérateur contrôlée.
+      x-permission: personnel.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AgentInput'
+                - required: [nom, prenoms, matricule, telephone, operateur]
+      responses:
+        '201':
+          description: Agent créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Agent' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /agents/stats:
+    get:
+      tags: [Agents]
+      summary: Compteurs sur l'ensemble filtré
+      x-permission: personnel.consulter
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: categorie, in: query, schema: { $ref: '#/components/schemas/Categorie' } }
+        - { name: operateur, in: query, schema: { $ref: '#/components/schemas/Operateur' } }
+        - { name: actif, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Compteurs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      actifs: { type: integer }
+                      inactifs: { type: integer }
+                      mtn: { type: integer }
+                      moov: { type: integer }
+
+  /agents/recherche:
+    get:
+      tags: [Agents]
+      summary: Autocomplétion (nom, matricule, IFU)
+      x-permission: personnel.consulter
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        '200':
+          description: Agents correspondants
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Agent' } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /agents/import:
+    post:
+      tags: [Agents]
+      summary: Import CSV / XLSX
+      description: Tout ou rien — une ligne en erreur annule l'import (422 avec rapport ligne à ligne).
+      x-permission: personnel.gerer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichier]
+              properties:
+                fichier: { type: string, format: binary, description: "csv, txt ou xlsx." }
+      responses:
+        '200':
+          description: Import réussi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      importes: { type: integer }
+                      ignores: { type: integer }
+                      rollback: { type: boolean }
+                      erreurs: { type: array, items: {} }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /agents/{agent}:
+    parameters: [{ $ref: '#/components/parameters/agent' }]
+    get:
+      tags: [Agents]
+      summary: Fiche agent et ses ordres de mission
+      x-permission: personnel.consulter
+      responses:
+        '200':
+          description: Agent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Agent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Agents]
+      summary: Modifier un agent
+      description: Les nouvelles coordonnées valent pour les versements à venir ; un lot passé en ERREUR reprend les coordonnées courantes.
+      x-permission: personnel.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentInput' }
+      responses:
+        '200':
+          description: Agent modifié
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Agent' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Agents]
+      summary: Désactiver un agent (pas de suppression)
+      x-permission: personnel.gerer
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  # ───────────────────────────── Missions ─────────────────────────────
+  /missions:
+    get:
+      tags: [Missions]
+      summary: Missions et avancement des deux états
+      x-permission: om.consulter
+      parameters:
+        - { name: search, in: query, schema: { type: string }, description: "Objet, destination ou imputation." }
+        - name: etat
+          in: query
+          description: "`sans_etat` = récapitulatif à établir ; sinon un statut d'état, recherché sur l'une OU l'autre tranche."
+          schema:
+            type: string
+            enum: [sans_etat, BROUILLON, CONTROLE, VISA_DAF, VALIDE, REJETE]
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage20' }
+      responses:
+        '200':
+          description: Page de missions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/MissionLigne' } }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+    post:
+      tags: [Missions]
+      summary: Retranscrire une mission (mission + N OM)
+      description: |
+        Crée la mission et un OM par bénéficiaire (statut `IMPORTE`), calcule le per diem
+        (barème × jours, règle des 12 h, transport) et les versements `EN_ATTENTE`
+        (avance `partAvance` %, reliquat). Exonération si `prise_en_charge_tiers`.
+        Téléphone et opérateur viennent du référentiel agent. Audit `IMPORT_OM`.
+      x-permission: om.retranscrire
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [objet, destination, date_depart, date_retour, ordres]
+              properties:
+                objet: { type: string, maxLength: 255 }
+                destination: { type: string, maxLength: 255 }
+                zone_code: { allOf: [{ $ref: '#/components/schemas/Zone' }], description: "Déduite de la destination si absente." }
+                date_depart: { type: string, format: date }
+                date_retour: { type: string, format: date, description: "≥ date_depart." }
+                imputation_budgetaire: { type: string, maxLength: 255 }
+                prise_en_charge_tiers: { type: boolean }
+                observations: { type: string }
+                ordres:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [reference_om, agent_id, role]
+                    properties:
+                      reference_om: { type: string, description: "Unique en base et dans la requête." }
+                      agent_id: { type: integer, description: "Un agent ne figure qu'une fois par mission." }
+                      role: { type: string, enum: [PARTICIPANT, CAV] }
+                      categorie: { allOf: [{ $ref: '#/components/schemas/Categorie' }], description: "Celle de l'agent si absente." }
+                      type_prise_en_charge: { allOf: [{ $ref: '#/components/schemas/TypePriseEnCharge' }], description: "Requis sans `lignes`." }
+                      nb_jours: { type: integer, minimum: 1, description: "Calculé depuis les dates si absent." }
+                      lignes:
+                        type: array
+                        description: Répartition détaillée des jours par type (état).
+                        items: { $ref: '#/components/schemas/LignePerDiem' }
+                      montant_transport: { type: integer, minimum: 0 }
+                      conducteur_a_bord: { type: string }
+                      reference_autorisation: { type: string }
+                      moyen_transport: { type: string }
+      responses:
+        '201':
+          description: Mission et OM créés
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Mission' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────────────────────── Ordres ─────────────────────────────
+  /ordres:
+    get:
+      tags: [Ordres]
+      summary: Liste filtrée des OM
+      x-permission: om.consulter
+      parameters:
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutOm' } }
+        - { name: zone, in: query, schema: { $ref: '#/components/schemas/Zone' } }
+        - { name: agent_id, in: query, schema: { type: integer } }
+        - name: operateur
+          in: query
+          description: Opérateur des VERSEMENTS (repli sur celui de l'agent pour un OM sans versement).
+          schema: { $ref: '#/components/schemas/Operateur' }
+        - { $ref: '#/components/parameters/dateDebut' }
+        - { $ref: '#/components/parameters/dateFin' }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: actifs, in: query, schema: { type: boolean }, description: "Exclut REJETE et ANNULE." }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200':
+          description: Page d'OM
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/OrdreMission' } }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+                  links: { $ref: '#/components/schemas/PaginationLiens' }
+
+  /ordres/{ordre}:
+    get:
+      tags: [Ordres]
+      summary: Détail d'un OM (mission et état des avances, agent, versements, amendements)
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      responses:
+        '200':
+          description: OM
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OrdreMission' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /ordres/{ordre}/amender:
+    post:
+      tags: [Ordres]
+      summary: Amender les jours facturés (avenant)
+      description: |
+        L'avance est figée (`avance_engagee`) ; seul le reliquat absorbe l'écart et peut
+        devenir négatif (trop-perçu → versement `A_RECOUVRER`). 422 si l'OM est
+        `REJETE`/`ANNULE`, si un état est en cours de signature, si l'état des reliquats
+        est validé, si un trop-perçu de l'OM est déjà `RECOUVRE`, si son reliquat est déjà
+        `CONFIRME`, ou si un versement de l'OM est `GENERE`. Le statut suit ce qui reste à régler :
+        reliquat ramené à 0 (avance payée) → `SOLDE` ; OM soldé à qui l'amendement recrée un
+        montant à régler → `VALIDE`. Journal `om_amendements`, audit `AMEND_OM`.
+        Référence : `docs/amendement-om.md`.
+      x-permission: om.retranscrire
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif: { type: string, minLength: 10, maxLength: 1000 }
+                nb_jours: { type: integer, minimum: 1, description: "Requis sans `lignes`." }
+                lignes:
+                  type: array
+                  items: { $ref: '#/components/schemas/LignePerDiem' }
+      responses:
+        '200':
+          description: OM amendé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OrdreMission' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /ordres/{ordre}/historique:
+    get:
+      tags: [Ordres]
+      summary: Journal d'audit de l'OM
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      responses:
+        '200':
+          description: Entrées d'audit (modèle brut, utilisateur inclus)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { type: object } }
+
+  /ordres/{ordre}/pdf:
+    get:
+      tags: [Ordres]
+      summary: Générer le PDF de l'OM
+      description: |
+        Reprend les signatures de l'**état des avances** qui couvre l'OM (même instantané,
+        paraphe archivé, code de vérification) ; une signature portée par l'OM reste
+        prioritaire. OM `REJETE`/`ANNULE` ou état `REJETE` : aucune signature.
+        Mis en cache sous `ordres/OM-{ref}-{statut}[-ETAT-{statut_etat}][-AMD{n}].pdf` (n = nombre d'amendements).
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      responses:
+        '200':
+          description: Lien de téléchargement
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      url: { type: string, example: "/api/ordres/12/pdf/download" }
+                      fichier: { type: string }
+
+  /ordres/{ordre}/pdf/download:
+    get:
+      tags: [Ordres]
+      summary: Télécharger le PDF de l'OM
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+
+  /ordres/{ordre}/pdf/brouillon:
+    get:
+      tags: [Ordres]
+      summary: PDF filigrané « brouillon » (toujours régénéré, sans signature)
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+
+  # ───────────────────────────── Validation OM (repli) ─────────────────────────────
+  /ordres/{ordre}/valider:
+    post:
+      tags: [Validation OM]
+      summary: IMPORTE → VALIDE (circuit par OM)
+      description: Réservé aux missions SANS état de paiement (422 sinon — `MissionService::exigerAbsenceDEtat`). Un OM exonéré (montant nul) passe directement `SOLDE` (correctif n° 24). Référence `docs/circuits-validation.md`.
+      x-permission: om.valider
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                commentaire: { type: string, maxLength: 1000 }
+      responses:
+        '200':
+          description: OM validé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OrdreMission' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /ordres/{ordre}/rejeter:
+    post:
+      tags: [Validation OM]
+      summary: IMPORTE → REJETE (motif obligatoire)
+      description: Réservé aux missions SANS état de paiement (422 sinon — sur le circuit par état, on rejette l'état). Les versements `EN_ATTENTE` passent `ANNULE` ; un OM rejeté ne redevient jamais `VALIDE`.
+      x-permission: om.rejeter
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif: { type: string, minLength: 10 }
+      responses:
+        '200':
+          description: OM rejeté
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OrdreMission' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────────────────────── États de paiement ─────────────────────────────
+  /missions/{mission}/etat:
+    get:
+      tags: [États de paiement]
+      summary: États de la mission, par tranche
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/mission' }]
+      responses:
+        '200':
+          description: "`data: null` tant qu'aucun récapitulatif n'est établi."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    properties:
+                      # OpenAPI 3.0 : `null` s'exprime par une branche `enum: [null]` (cf. MissionLigne).
+                      avance: { oneOf: [{ $ref: '#/components/schemas/EtatPaiement' }, { type: object, nullable: true, enum: [null] }] }
+                      reliquat: { oneOf: [{ $ref: '#/components/schemas/EtatPaiement' }, { type: object, nullable: true, enum: [null] }], description: "null tant que l'état des reliquats n'est pas établi." }
+
+  /missions/{mission}/etat/recapituler:
+    post:
+      tags: [États de paiement]
+      summary: Établir / rafraîchir l'état d'une tranche en BROUILLON
+      description: "Fige le tableau `lignes`. `RELIQUAT` : 422 tant que l'état des avances n'est pas `VALIDE`."
+      x-permission: om.retranscrire
+      parameters: [{ $ref: '#/components/parameters/mission' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tranche: { allOf: [{ $ref: '#/components/schemas/Tranche' }], description: "Défaut AVANCE." }
+      responses:
+        '200':
+          description: État en brouillon
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/EtatPaiement' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /missions/{mission}/etat/brouillon:
+    get:
+      tags: [États de paiement]
+      summary: PDF filigrané de la tranche
+      x-permission: om.consulter
+      parameters:
+        - { $ref: '#/components/parameters/mission' }
+        - { $ref: '#/components/parameters/trancheQuery' }
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /missions/{mission}/etat/telecharger:
+    get:
+      tags: [États de paiement]
+      summary: PDF de la tranche (filigrané tant que non validé)
+      x-permission: om.consulter
+      parameters:
+        - { $ref: '#/components/parameters/mission' }
+        - { $ref: '#/components/parameters/trancheQuery' }
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /missions/{mission}/etat/final:
+    get:
+      tags: [États de paiement]
+      summary: État général consolidé (avances + reliquats)
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/mission' }]
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '422':
+          description: Les deux tranches ne sont pas encore VALIDE
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /etats:
+    get:
+      tags: [États de paiement]
+      summary: File de travail des états
+      x-permission: om.consulter
+      parameters:
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutEtat' } }
+        - { name: tranche, in: query, schema: { $ref: '#/components/schemas/Tranche' } }
+        - { name: search, in: query, schema: { type: string }, description: "Numéro, objet ou destination." }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage20' }
+      responses:
+        '200':
+          description: Page d'états
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/EtatPaiement' } }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+  /etats/{etat}/numero:
+    put:
+      tags: [États de paiement]
+      summary: Numéro de registre (unique ; figé à la validation finale)
+      x-permission: om.numeroter
+      parameters: [{ $ref: '#/components/parameters/etat' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [numero]
+              properties:
+                numero: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: État mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/EtatPaiement' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /etats/{etat}/controler:
+    post:
+      tags: [États de paiement]
+      summary: Étape 1 — BROUILLON → CONTROLE
+      description: Signe (instantané du signataire, paraphe archivé, scellé HMAC incluant la tranche).
+      x-permission: om.valider
+      parameters: [{ $ref: '#/components/parameters/etat' }]
+      responses:
+        '200':
+          description: État contrôlé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/EtatPaiement' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /etats/{etat}/viser:
+    post:
+      tags: [États de paiement]
+      summary: Étape 2 — CONTROLE → VISA_DAF
+      description: Séparation des tâches — 422 si le DAF a contrôlé cet état (vaut aussi pour le SUPER_ADMIN).
+      x-permission: om.viser
+      parameters: [{ $ref: '#/components/parameters/etat' }]
+      responses:
+        '200':
+          description: État visé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/EtatPaiement' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /etats/{etat}/approuver:
+    post:
+      tags: [États de paiement]
+      summary: Étape 3 — VISA_DAF → VALIDE (ouvre le paiement de la tranche)
+      description: |
+        Exige un numéro. Séparation des tâches : 422 si le DG a contrôlé ou visé l'état.
+        Avances : les OM passent `VALIDE` (jamais un OM `REJETE`) et l'avance est engagée
+        (`avance_engagee`) ; ouvre les fichiers avance. Reliquats : ouvre les fichiers reliquat.
+        Nom et fonction figés à chaque signature (contrôle, visa, validation) : *Paramètres ›
+        Signatures*, sinon le compte du signataire, sinon le libellé du poste (correctif n° 30).
+        Notifications aux comptes **actifs** des profils système (correctif n° 27).
+      x-permission: om.approuver
+      parameters: [{ $ref: '#/components/parameters/etat' }]
+      responses:
+        '200':
+          description: État validé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/EtatPaiement' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /etats/{etat}/rejeter:
+    post:
+      tags: [États de paiement]
+      summary: Rejet motivé (à toute étape)
+      description: Efface les signatures amont et purge les paraphes archivés.
+      x-permission: om.rejeter
+      parameters: [{ $ref: '#/components/parameters/etat' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif: { type: string, minLength: 10 }
+      responses:
+        '200':
+          description: État rejeté
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/EtatPaiement' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────────────────────── Paiements ─────────────────────────────
+  /paiements/lots:
+    get:
+      tags: [Paiements]
+      summary: Liste des lots
+      x-permission: paiements.consulter
+      parameters:
+        - { name: mission_id, in: query, schema: { type: integer } }
+        - { name: tranche, in: query, schema: { $ref: '#/components/schemas/Tranche' } }
+        - { name: operateur, in: query, schema: { $ref: '#/components/schemas/Operateur' } }
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutLot' } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200':
+          description: Page de lots
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/LotPaiement' } }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+                  links: { $ref: '#/components/schemas/PaginationLiens' }
+
+  /paiements/lots/previsualiser:
+    get:
+      tags: [Paiements]
+      summary: Bénéficiaires éligibles d'un lot
+      description: Périmètre `Versement::scopeEligiblesLot` — état de la tranche VALIDE (ou OM VALIDE pour une mission sans état), montant > 0, jamais un versement CONFIRME ni porté par un lot CONFIRME. RELIQUAT — l'OM doit avoir une preuve de mission ACCEPTEE et, si la mission a un état des reliquats, figurer dans son tableau figé.
+      x-permission: paiements.consulter
+      parameters:
+        - { name: mission_id, in: query, required: true, schema: { type: integer } }
+        - { name: tranche, in: query, required: true, schema: { $ref: '#/components/schemas/Tranche' } }
+        - { name: operateur, in: query, required: true, schema: { $ref: '#/components/schemas/Operateur' } }
+      responses:
+        '200':
+          description: Aperçu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Apercu' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /paiements/lots/generer:
+    post:
+      tags: [Paiements]
+      summary: Générer (ou régénérer) le fichier d'un lot
+      description: |
+        Un fichier = 1 mission × 1 tranche × 1 opérateur. MTN → `.txt`, Moov → `.xlsx`.
+        Un lot CONFIRME n'est jamais réécrit : les versements devenus payables partent dans
+        un lot complémentaire (`sequence` suivante). Au-delà de `PAIEMENT_ASYNC_SEUIL`
+        (défaut 50) bénéficiaires : 202 et génération en file (`docs/queues.md`). En
+        `QUEUE_CONNECTION=sync` (production cPanel), le job tourne dans la requête : 202 si la
+        génération réussit, sinon l'erreur revient dans cette réponse même, sans 202.
+        422 si l'état de la tranche n'est pas VALIDE ou si aucun versement n'est éligible.
+        Audit `GENERATE_LOT`.
+      x-permission: paiements.generer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mission_id, tranche, operateur]
+              properties:
+                mission_id: { type: integer }
+                tranche: { $ref: '#/components/schemas/Tranche' }
+                operateur: { $ref: '#/components/schemas/Operateur' }
+      responses:
+        '200':
+          description: Petit lot — fichier en téléchargement direct
+          content:
+            text/plain:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '202':
+          description: Gros lot — génération en file
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Accepte'
+                  - type: object
+                    properties:
+                      nb_lignes: { type: integer }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { description: "Limite `paiement` (5/min)" }
+
+  /paiements/lots/job/{trackingId}:
+    get:
+      tags: [Paiements]
+      summary: Suivi d'une génération asynchrone
+      x-permission: paiements.consulter
+      parameters: [{ $ref: '#/components/parameters/trackingId' }]
+      responses:
+        '200':
+          description: État du job
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/Suivi'
+                      - type: object
+                        properties:
+                          lot_id: { type: integer, description: "Si TERMINE." }
+                          fichier: { type: string, description: "Si TERMINE." }
+
+  /paiements/lots/{lot}/download:
+    get:
+      tags: [Paiements]
+      summary: Re-télécharger le fichier d'un lot
+      x-permission: paiements.consulter
+      parameters: [{ $ref: '#/components/parameters/lot' }]
+      responses:
+        '200': { $ref: '#/components/responses/Fichier' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /paiements/lots/{lot}/confirmer:
+    post:
+      tags: [Paiements]
+      summary: Confirmer le lot après dépôt réussi (manuel)
+      description: Lot et versements → CONFIRME, horodatés. Un OM dont tous les versements non nuls sont réglés passe `SOLDE` (`OrdreMission::solderSiRegle`). Audit, notification.
+      x-permission: paiements.confirmer
+      parameters: [{ $ref: '#/components/parameters/lot' }]
+      responses:
+        '200':
+          description: Lot confirmé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LotPaiement' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /paiements/lots/{lot}/erreur:
+    post:
+      tags: [Paiements]
+      summary: Marquer le lot en ERREUR (dépôt échoué)
+      description: Versements GENERE → EN_ATTENTE avec les coordonnées courantes de l'agent ; régénération possible. 422 sur un lot CONFIRME. Audit `ERROR_LOT`.
+      x-permission: paiements.generer
+      parameters: [{ $ref: '#/components/parameters/lot' }]
+      responses:
+        '200':
+          description: Lot en erreur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LotPaiement' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /paiements/statuts:
+    get:
+      tags: [Paiements]
+      summary: Synthèse des versements par opérateur et statut
+      description: Hors régularisations (A_RECOUVRER / RECOUVRE).
+      x-permission: paiements.consulter
+      responses:
+        '200':
+          description: Agrégats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        operateur: { $ref: '#/components/schemas/Operateur' }
+                        statut: { $ref: '#/components/schemas/StatutVersement' }
+                        total: { type: integer }
+                        montant_total: { type: integer }
+
+  /paiements/historique:
+    get:
+      tags: [Paiements]
+      summary: Versements confirmés
+      x-permission: paiements.consulter
+      parameters:
+        - { name: periode, in: query, schema: { type: string, example: 2026-10 }, description: "Mois de `date_paiement`." }
+        - { $ref: '#/components/parameters/dateDebut' }
+        - { name: date_fin, in: query, schema: { type: string, format: date }, description: "Incluse (bornée à la fin du jour)." }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200':
+          description: Page de versements ; `meta.total_montant` = total de la période
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Versement' } }
+                  meta:
+                    allOf:
+                      - $ref: '#/components/schemas/PaginationMeta'
+                      - type: object
+                        properties:
+                          total_montant: { type: integer }
+                  links: { $ref: '#/components/schemas/PaginationLiens' }
+
+  /paiements/regularisations:
+    get:
+      tags: [Paiements]
+      summary: Trop-perçus (reliquats négatifs après amendement)
+      x-permission: paiements.consulter
+      parameters:
+        - { name: statut, in: query, schema: { type: string, enum: [A_RECOUVRER, RECOUVRE] } }
+        - { name: mission_id, in: query, schema: { type: integer } }
+        - { name: search, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200':
+          description: Paginateur « à plat » (champs de pagination à la racine) + total global à recouvrer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Regularisation' } }
+                  current_page: { type: integer }
+                  last_page: { type: integer }
+                  first_page_url: { type: string }
+                  from: { type: integer, nullable: true }
+                  last_page_url: { type: string }
+                  links: { type: array, items: { $ref: '#/components/schemas/PaginationLien' } }
+                  next_page_url: { type: string, nullable: true }
+                  path: { type: string }
+                  per_page: { type: integer }
+                  prev_page_url: { type: string, nullable: true }
+                  to: { type: integer, nullable: true }
+                  total: { type: integer }
+                  total_a_recouvrer: { type: integer }
+
+  /paiements/regularisations/{versement}/document:
+    get:
+      tags: [Paiements]
+      summary: Document de retenue sur salaire (PDF, à remettre à la RH)
+      x-permission: paiements.consulter
+      parameters: [{ $ref: '#/components/parameters/versement' }]
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /paiements/regularisations/{versement}/recouvrer:
+    post:
+      tags: [Paiements]
+      summary: Constater le recouvrement (A_RECOUVRER → RECOUVRE)
+      description: Retenue appliquée par la RH, hors application. Un OM dont un trop-perçu est RECOUVRE n'est plus amendable ; il passe `SOLDE` si tous ses autres versements non nuls sont réglés (correctif n° 23).
+      x-permission: paiements.confirmer
+      parameters: [{ $ref: '#/components/parameters/versement' }]
+      responses:
+        '200':
+          description: Régularisation recouvrée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      versement_id: { type: integer }
+                      statut: { type: string, enum: [RECOUVRE] }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────────────────────── Preuves de mission ─────────────────────────────
+  /preuves:
+    get:
+      tags: [Preuves de mission]
+      summary: File de vérification des preuves
+      description: Les SOUMISES d'abord, puis par ancienneté. Paginateur « à plat » + compteurs globaux.
+      x-permission: paiements.preuves
+      parameters:
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutPreuve' } }
+        - { name: mission_id, in: query, schema: { type: integer } }
+        - { name: search, in: query, description: "Référence de preuve, n° de dépôt, référence de l'OM, nom ou matricule.", schema: { type: string } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage20' }
+      responses:
+        '200':
+          description: File paginée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Preuve' } }
+                  current_page: { type: integer }
+                  last_page: { type: integer }
+                  first_page_url: { type: string }
+                  from: { type: integer, nullable: true }
+                  last_page_url: { type: string }
+                  links: { type: array, items: { $ref: '#/components/schemas/PaginationLien' } }
+                  next_page_url: { type: string, nullable: true }
+                  path: { type: string }
+                  per_page: { type: integer }
+                  prev_page_url: { type: string, nullable: true }
+                  to: { type: integer, nullable: true }
+                  total: { type: integer }
+                  compteurs:
+                    type: object
+                    properties:
+                      soumises: { type: integer }
+                      acceptees: { type: integer }
+                      refusees: { type: integer }
+                      om_sans_preuve: { type: integer, description: "OM au reliquat positif, non payé, sans preuve acceptée." }
+
+  /preuves/{preuve}:
+    get:
+      tags: [Preuves de mission]
+      summary: Détail d'une preuve et contrôles automatiques
+      x-permission: paiements.preuves
+      parameters: [{ $ref: '#/components/parameters/preuve' }]
+      responses:
+        '200':
+          description: Preuve
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Preuve' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Preuves de mission]
+      summary: Supprimer une preuve (dépôt erroné)
+      description: Refusé (422) si la preuve est figée par un état des reliquats en signature ou validé. Audit `PREUVE_SUPPRIMEE`.
+      x-permission: paiements.preuves
+      parameters: [{ $ref: '#/components/parameters/preuve' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /preuves/{preuve}/fichier:
+    get:
+      tags: [Preuves de mission]
+      summary: Fichier de la preuve, servi en ligne (visualiser, imprimer)
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/preuve' }]
+      responses:
+        '200':
+          description: "PDF ou photo (`Content-Disposition: inline`)"
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /preuves/{preuve}/accepter:
+    post:
+      tags: [Preuves de mission]
+      summary: Accepter une preuve — le reliquat de l'OM devient justifié
+      description: Depuis SOUMISE ou REFUSEE. Référence, date et lieu peuvent être complétés ou corrigés ; une même référence ne justifie qu'un OM. L'état des reliquats en brouillon est recalé. Audit `PREUVE_ACCEPTEE`.
+      x-permission: paiements.preuves
+      parameters: [{ $ref: '#/components/parameters/preuve' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reference: { type: string, nullable: true, maxLength: 60 }
+                date_realisation: { type: string, format: date, nullable: true }
+                lieu: { type: string, nullable: true, maxLength: 250 }
+      responses:
+        '200':
+          description: Preuve acceptée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Preuve' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /preuves/{preuve}/refuser:
+    post:
+      tags: [Preuves de mission]
+      summary: Refuser une preuve (motif rendu à l'agent sur le portail)
+      description: Refusé (422) si la preuve est figée. Audit `PREUVE_REFUSEE`.
+      x-permission: paiements.preuves
+      parameters: [{ $ref: '#/components/parameters/preuve' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        '200':
+          description: Preuve refusée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Preuve' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /ordres/{ordre}/preuves:
+    get:
+      tags: [Preuves de mission]
+      summary: Preuves d'un OM (bloc de la fiche OM)
+      x-permission: om.consulter
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      responses:
+        '200':
+          description: Preuves de l'OM
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      reliquat_a_justifier: { type: boolean }
+                      justifie: { type: boolean, description: Au moins une preuve ACCEPTEE. }
+                      preuves: { type: array, items: { $ref: '#/components/schemas/Preuve' } }
+    post:
+      tags: [Preuves de mission]
+      summary: Dépôt au guichet (agent sans smartphone)
+      description: 1 à 5 fichiers PDF/JPG/PNG de 5 Mo au plus, type contrôlé sur le contenu. Refusé si l'OM est rejeté/annulé, sans reliquat positif ou déjà payé. Audit `PREUVE_DEPOT`.
+      x-permission: paiements.preuves
+      parameters: [{ $ref: '#/components/parameters/ordre' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichiers]
+              properties:
+                fichiers: { type: array, minItems: 1, maxItems: 5, items: { type: string, format: binary } }
+                reference: { type: string, maxLength: 60 }
+                date_realisation: { type: string, format: date }
+                lieu: { type: string, maxLength: 250 }
+      responses:
+        '201':
+          description: Preuves déposées (SOUMISE)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { type: array, items: { $ref: '#/components/schemas/Preuve' } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────────────────────── Portail agent (public) ─────────────────────────────
+  /portail/acces:
+    post:
+      tags: [Portail agent]
+      summary: Identification de l'agent (code d'organisation + référence de l'OM + matricule)
+      description: Message unique en cas d'échec (ne révèle pas si la référence existe). Audit `PORTAIL_ACCES`. Débit `portail` (10/min par IP).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [organisation, reference_om, matricule]
+              properties:
+                organisation: { type: string, maxLength: 40, description: "Code de l'organisation." }
+                reference_om: { type: string, maxLength: 60 }
+                matricule: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: Jeton d'accès (2 h, limité à cet OM)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      jeton: { type: string }
+                      expire_dans: { type: integer, description: Secondes. }
+                      ordre: { $ref: '#/components/schemas/PortailOrdre' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { description: Trop de tentatives }
+
+  /portail/ordre:
+    get:
+      tags: [Portail agent]
+      summary: Résumé de l'OM de l'agent et suivi de ses preuves
+      security: []
+      parameters: [{ $ref: '#/components/parameters/jetonPreuve' }]
+      responses:
+        '200':
+          description: OM de l'agent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/PortailOrdre' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /portail/preuves:
+    post:
+      tags: [Portail agent]
+      summary: Dépôt des preuves par l'agent
+      description: 1 à 5 fichiers PDF/JPG/PNG (5 Mo au plus, type contrôlé sur le contenu) et la certification d'authenticité. Preuves SOUMISES à la comptabilité.
+      security: []
+      parameters: [{ $ref: '#/components/parameters/jetonPreuve' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichiers, certification]
+              properties:
+                fichiers: { type: array, minItems: 1, maxItems: 5, items: { type: string, format: binary } }
+                reference: { type: string, maxLength: 60 }
+                date_realisation: { type: string, format: date }
+                lieu: { type: string, maxLength: 250 }
+                certification: { type: boolean }
+      responses:
+        '201':
+          description: Dépôt enregistré
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      depot: { type: string }
+                      deposee_le: { type: string, format: date-time }
+                      nb_fichiers: { type: integer }
+                      ordre: { $ref: '#/components/schemas/PortailOrdre' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────────────────────── Barème ─────────────────────────────
+  /baremes:
+    get:
+      tags: [Barème]
+      summary: Barème du per diem
+      x-permission: baremes.consulter
+      parameters:
+        - { name: categorie, in: query, schema: { $ref: '#/components/schemas/Categorie' } }
+        - { name: zone_code, in: query, schema: { $ref: '#/components/schemas/Zone' } }
+        - { name: type_prise_en_charge, in: query, schema: { $ref: '#/components/schemas/TypePriseEnCharge' } }
+      responses:
+        '200':
+          description: Taux (non paginé)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Bareme' } }
+                  message: { type: string, nullable: true, description: "Enveloppe des collections (`ApiResponse::success`) : null." }
+    post:
+      tags: [Barème]
+      summary: Créer un taux
+      description: Contrainte type ↔ zone et unicité (catégorie, zone, type). Audit `CREATE_BAREME`.
+      x-permission: baremes.modifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [categorie, zone_code, type_prise_en_charge, taux_journalier]
+              properties:
+                categorie: { $ref: '#/components/schemas/Categorie' }
+                zone_code: { $ref: '#/components/schemas/Zone' }
+                type_prise_en_charge: { $ref: '#/components/schemas/TypePriseEnCharge' }
+                taux_journalier: { type: integer, minimum: 0 }
+      responses:
+        '201':
+          description: Taux créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Bareme' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /baremes/{bareme}:
+    parameters: [{ $ref: '#/components/parameters/bareme' }]
+    get:
+      tags: [Barème]
+      summary: Détail d'un taux
+      x-permission: baremes.consulter
+      responses:
+        '200':
+          description: Taux
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Bareme' }
+    put:
+      tags: [Barème]
+      summary: Modifier le taux journalier
+      description: Ne recalcule pas les OM déjà retranscrits. Audit `UPDATE_BAREME` (ancien → nouveau).
+      x-permission: baremes.modifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taux_journalier]
+              properties:
+                taux_journalier: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Taux modifié
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Bareme' }
+                  message: { type: string }
+    delete:
+      tags: [Barème]
+      summary: Supprimer un taux
+      x-permission: baremes.modifier
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /taux:
+    get:
+      tags: [Barème]
+      summary: Alias rétro-compatible de GET /baremes
+      deprecated: true
+      x-permission: baremes.consulter
+      responses:
+        '200':
+          description: Identique à GET /baremes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Bareme' } }
+                  message: { type: string, nullable: true, description: "Enveloppe des collections (`ApiResponse::success`) : null." }
+
+  # ───────────────────────────── Rapports ─────────────────────────────
+  /rapports/mensuel:
+    get:
+      tags: [Rapports]
+      summary: Synthèse d'un mois (versements confirmés)
+      x-permission: rapports.consulter
+      parameters:
+        - { name: mois, in: query, schema: { type: string, example: 2026-10 }, description: "Défaut le mois courant." }
+      responses:
+        '200':
+          description: Synthèse, par opérateur, par tranche, par statut
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      mois: { type: string }
+                      periode: { type: object, properties: { debut: { type: string, format: date }, fin: { type: string, format: date } } }
+                      synthese: { type: object, properties: { nb_versements: { type: integer }, montant_total: { type: integer } } }
+                      par_operateur: { type: array, items: { type: object } }
+                      par_tranche: { type: array, items: { type: object } }
+                      par_statut: { type: array, items: { type: object } }
+
+  /rapports/agents:
+    get:
+      tags: [Rapports]
+      summary: État par agent
+      x-permission: rapports.consulter
+      parameters:
+        - { $ref: '#/components/parameters/dateDebut' }
+        - { $ref: '#/components/parameters/dateFin' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /rapports/operateurs:
+    get:
+      tags: [Rapports]
+      summary: État par opérateur
+      x-permission: rapports.consulter
+      parameters:
+        - { $ref: '#/components/parameters/dateDebut' }
+        - { $ref: '#/components/parameters/dateFin' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /rapports/zones:
+    get:
+      tags: [Rapports]
+      summary: État par zone
+      x-permission: rapports.consulter
+      parameters:
+        - { $ref: '#/components/parameters/dateDebut' }
+        - { $ref: '#/components/parameters/dateFin' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /rapports/imputations:
+    get:
+      tags: [Rapports]
+      summary: État par imputation budgétaire
+      x-permission: rapports.consulter
+      parameters:
+        - { $ref: '#/components/parameters/dateDebut' }
+        - { $ref: '#/components/parameters/dateFin' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /rapports/trop-percus:
+    get:
+      tags: [Rapports]
+      summary: Synthèse des trop-perçus (à recouvrer vs recouvrés, montants absolus)
+      x-permission: rapports.consulter
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /rapports/export:
+    get:
+      tags: [Rapports]
+      summary: Produire un export (dans la requête)
+      x-permission: rapports.consulter
+      parameters:
+        - { name: dimension, in: query, schema: { type: string, enum: [agent, operateur, zone, imputation] } }
+        - { name: format, in: query, schema: { type: string, enum: [xlsx, pdf] } }
+        - { $ref: '#/components/parameters/dateDebut' }
+        - { $ref: '#/components/parameters/dateFin' }
+      responses:
+        '200':
+          description: Fichier produit
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      fichier: { type: string }
+                      url: { type: string, example: "/api/rapports/export/download?fichier=..." }
+                      dimension: { type: string }
+                      format: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { description: "Limite `export` (10/min)" }
+
+  /rapports/export/download:
+    get:
+      tags: [Rapports]
+      summary: Télécharger un export produit
+      x-permission: rapports.consulter
+      parameters:
+        - { name: fichier, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Fichier' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /rapports/export-async:
+    post:
+      tags: [Rapports]
+      summary: Produire un export en file
+      description: Job `GenererEtatJob` sur la file `etats` (`docs/queues.md`). Aucun écran du SPA ne l'emploie (l'écran *Rapports › Export* appelle `GET /rapports/export`).
+      x-permission: rapports.consulter
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dimension: { type: string, enum: [agent, operateur, zone, imputation] }
+                format: { type: string, enum: [xlsx, pdf] }
+                date_debut: { type: string, format: date }
+                date_fin: { type: string, format: date }
+      responses:
+        '202':
+          description: Export lancé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Accepte' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { description: "Limite `export` (10/min)" }
+
+  /rapports/export/job/{trackingId}:
+    get:
+      tags: [Rapports]
+      summary: Suivi d'un export asynchrone
+      x-permission: rapports.consulter
+      parameters: [{ $ref: '#/components/parameters/trackingId' }]
+      responses:
+        '200':
+          description: État du job
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/Suivi'
+                      - type: object
+                        properties:
+                          fichier: { type: string, description: "Si TERMINE." }
+                          url: { type: string, description: "Si TERMINE." }
+
+  # ───────────────────────────── Audit ─────────────────────────────
+  /audit:
+    get:
+      tags: [Audit]
+      summary: Journal d'activité
+      description: Vocabulaire des actions en vigueur au moment de l'action (jamais réécrit).
+      x-permission: audit.consulter
+      parameters:
+        - { name: action, in: query, schema: { type: string } }
+        - { name: entite, in: query, schema: { type: string } }
+        - { name: user_id, in: query, schema: { type: integer } }
+        - { $ref: '#/components/parameters/dateDebut' }
+        - { $ref: '#/components/parameters/dateFin' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200':
+          description: Page d'entrées
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AuditLog' } }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+                  links: { $ref: '#/components/schemas/PaginationLiens' }
+
+  /audit/{audit}:
+    get:
+      tags: [Audit]
+      summary: Détail d'une action (qui, quoi, quand, IP)
+      x-permission: audit.consulter
+      parameters: [{ $ref: '#/components/parameters/audit' }]
+      responses:
+        '200':
+          description: Entrée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AuditLog' }
+
+  # ───────────────────────────── Administration ─────────────────────────────
+  /admin/users:
+    get:
+      tags: [Administration]
+      summary: Utilisateurs
+      x-permission: utilisateurs.gerer
+      parameters:
+        - { name: search, in: query, schema: { type: string }, description: "Nom ou e-mail." }
+        - { name: role, in: query, schema: { type: string } }
+        - { name: actif, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200':
+          description: Page d'utilisateurs + répartition sur l'ensemble filtré
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/User' } }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+                  links: { $ref: '#/components/schemas/PaginationLiens' }
+                  stats:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      super_admins: { type: integer }
+                      admins: { type: integer }
+                      autres: { type: integer }
+    post:
+      tags: [Administration]
+      summary: Créer un utilisateur
+      description: "Créer un SUPER_ADMIN exige `superadmins.gerer`. `cree_par` renseigné d'office. Audit."
+      x-permission: utilisateurs.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, role]
+              properties:
+                name: { type: string, maxLength: 255 }
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                telephone: { type: string, maxLength: 30 }
+                fonction: { type: string, maxLength: 255, nullable: true, description: "Imprimée sous la signature d'un état quand « Signatures » n'en donne pas." }
+                agent_id: { type: integer, nullable: true, description: "Fiche agent de la personne ; une fiche = un compte (422 sinon)." }
+                role: { type: string, description: "Code valide (`PermissionRepository::codes()`)." }
+                actif: { type: boolean }
+      responses:
+        '201':
+          description: Utilisateur créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+                  message: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/users/{user}:
+    parameters: [{ $ref: '#/components/parameters/user' }]
+    put:
+      tags: [Administration]
+      summary: Modifier un utilisateur
+      description: |
+        Toucher un SUPER_ADMIN exige `superadmins.gerer`. 422 pour rétrograder ou désactiver le
+        dernier SUPER_ADMIN actif, ou pour un changement de rôle qui créerait le cumul
+        ordonnateur/payeur avec ses overrides. Un changement de rôle révoque ses sessions.
+      x-permission: utilisateurs.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                telephone: { type: string, nullable: true }
+                agent_id: { type: integer, nullable: true, description: "Fiche agent de la personne ; null la détache." }
+                role: { type: string }
+                actif: { type: boolean }
+      responses:
+        '200':
+          description: Utilisateur modifié
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+                  message: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Administration]
+      summary: Supprimer un utilisateur
+      description: 422 sur le dernier SUPER_ADMIN actif ou sur soi-même.
+      x-permission: utilisateurs.gerer
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/users/{user}/statut:
+    post:
+      tags: [Administration]
+      summary: Activer / désactiver
+      description: 422 pour désactiver le dernier SUPER_ADMIN actif ou son propre compte.
+      x-permission: utilisateurs.gerer
+      parameters: [{ $ref: '#/components/parameters/user' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actif]
+              properties:
+                actif: { type: boolean }
+      responses:
+        '200':
+          description: Statut modifié
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/users/{user}/reset-password:
+    post:
+      tags: [Administration]
+      summary: Réinitialiser le mot de passe (temporaire)
+      description: Pose `must_change_password` (verrou 423 jusqu'au changement) et révoque les sessions.
+      x-permission: utilisateurs.gerer
+      parameters: [{ $ref: '#/components/parameters/user' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, format: password, description: "Généré si absent." }
+      responses:
+        '200':
+          description: Mot de passe temporaire
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      password: { type: string }
+
+  /admin/users/{user}/permissions:
+    parameters: [{ $ref: '#/components/parameters/user' }]
+    get:
+      tags: [Administration]
+      summary: Overrides d'un utilisateur (RBAC niveau 2)
+      x-permission: utilisateurs.gerer
+      responses:
+        '200':
+          description: Base, accords, retraits, effectif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      user_id: { type: integer }
+                      role: { type: string }
+                      super_admin: { type: boolean }
+                      base: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      granted: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      revoked: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      effectives: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      non_assignables: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+    put:
+      tags: [Administration]
+      summary: Remplacer les overrides d'un utilisateur
+      description: |
+        422 : utilisateur SUPER_ADMIN, clé à la fois accordée et retirée, clé réservée,
+        cumul ordonnateur/payeur (`om.approuver` avec `paiements.generer`/`confirmer`).
+        Audit `USER_PERM_UPDATE`.
+      x-permission: roles.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [granted, revoked]
+              properties:
+                granted: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                revoked: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+      responses:
+        '200':
+          description: Overrides enregistrés
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      user_id: { type: integer }
+                      granted: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      revoked: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      effectives: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/roles:
+    get:
+      tags: [Administration]
+      summary: Matrice effective et catalogue des clés
+      x-permission: utilisateurs.gerer
+      responses:
+        '200':
+          description: Profils, clés, matrice
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      profils:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            cle: { type: string }
+                            libelle: { type: string }
+                            systeme: { type: boolean }
+                            verrouille: { type: boolean, description: "SUPER_ADMIN." }
+                            personnalise: { type: boolean, description: "Profil édité : ses lignes `role_permissions` font foi (réinitialisable au défaut)." }
+                            nb_utilisateurs: { type: integer }
+                      permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      matrice:
+                        type: object
+                        additionalProperties: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+                      non_assignables: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+    post:
+      tags: [Administration]
+      summary: Créer un rôle personnalisé (RBAC niveau 3)
+      description: Code unique et non système. Mêmes garde-fous que l'édition de la matrice. Audit `ROLE_CREATE`.
+      x-permission: roles.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, libelle]
+              properties:
+                code: { type: string, maxLength: 50, pattern: '^[A-Z][A-Z0-9_]*$' }
+                libelle: { type: string, maxLength: 100 }
+                permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+      responses:
+        '201':
+          description: Rôle créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      code: { type: string }
+                      libelle: { type: string }
+                      permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/roles/{role}:
+    parameters: [{ $ref: '#/components/parameters/role' }]
+    put:
+      tags: [Administration]
+      summary: Renommer un rôle personnalisé
+      description: 422 sur un profil système. Audit `ROLE_RENAME`.
+      x-permission: roles.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [libelle]
+              properties:
+                libelle: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Rôle renommé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: object, properties: { code: { type: string }, libelle: { type: string } } }
+                  message: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Administration]
+      summary: Supprimer un rôle personnalisé
+      description: 422 sur un profil système ou si des utilisateurs y sont rattachés. Audit `ROLE_DELETE`.
+      x-permission: roles.gerer
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/roles/{role}/permissions:
+    parameters: [{ $ref: '#/components/parameters/role' }]
+    put:
+      tags: [Administration]
+      summary: Remplacer les permissions d'un profil
+      description: |
+        422 : SUPER_ADMIN (non éditable), clé réservée, cumul ordonnateur/payeur — contrôlé
+        aussi sur l'effectif de chaque membre (overrides compris). Purge le cache de la
+        matrice. Audit `ROLE_PERM_UPDATE`.
+      x-permission: roles.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permissions]
+              properties:
+                permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+      responses:
+        '200':
+          description: Permissions du profil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      role: { type: string }
+                      permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Administration]
+      summary: Réinitialiser le profil au défaut (`config/profils.php`)
+      description: Audit `ROLE_PERM_RESET`.
+      x-permission: roles.gerer
+      responses:
+        '200':
+          description: Permissions par défaut
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      role: { type: string }
+                      permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────────────────────── Paramètres ─────────────────────────────
+  /admin/parametres/part-avance:
+    get:
+      tags: [Paramètres]
+      summary: Part de l'avance en % (lecture, tout authentifié)
+      description: "Défaut 70. Écriture via `PUT /admin/settings` (`partAvance`)."
+      responses:
+        '200':
+          description: Pourcentage
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: integer, example: 70 }
+
+  /admin/parametres/annee-fiscale:
+    get:
+      tags: [Paramètres]
+      summary: Exercice courant (lecture, tout authentifié)
+      description: Aucun écran ni traitement ne consomme encore l'exercice (`docs/annee-fiscale.md`).
+      responses:
+        '200':
+          description: Exercice
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      annee: { type: integer, example: 2026 }
+                      mois_debut: { type: integer, example: 1 }
+                      libelle: { type: string, example: "2026", description: "« 2026-2027 » pour un exercice à cheval." }
+
+  /admin/parametres/application:
+    get:
+      tags: [Paramètres]
+      summary: Nom de l'application et opérateurs ouverts (lecture, tout authentifié)
+      description: "Réglages `appName`, `mtnEnabled`, `moovEnabled` de `PUT /admin/settings`. Le nom sert de titre à l'onglet du navigateur et préfixe l'objet des e-mails ; un opérateur fermé refuse la génération (422)."
+      responses:
+        '200':
+          description: Réglages publics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    required: [nom, organisation, operateurs, validation_par_om]
+                    properties:
+                      nom: { type: string, example: "Ordres de mission" }
+                      organisation: { $ref: '#/components/schemas/IdentiteOrganisation' }
+                      operateurs:
+                        type: object
+                        required: [MTN, MOOV]
+                        properties:
+                          MTN: { type: boolean }
+                          MOOV: { type: boolean }
+                      validation_par_om:
+                        type: boolean
+                        description: "Validation OM par OM ouverte (`WORKFLOW_VALIDATION_PAR_OM`). Fermée, `POST /ordres/{id}/valider` répond 422 : toute mission passe par l'état des avances."
+
+  /admin/settings:
+    get:
+      tags: [Paramètres]
+      summary: Réglages système (secret SMTP masqué)
+      x-permission: parametres.gerer
+      responses:
+        '200':
+          description: Réglages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Settings' }
+    put:
+      tags: [Paramètres]
+      summary: Écrire des réglages (liste blanche, fusion)
+      x-permission: parametres.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Settings' }
+      responses:
+        '200':
+          description: Réglages enregistrés
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Settings' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/settings/test-email:
+    post:
+      tags: [Paramètres]
+      summary: Envoyer un e-mail de test au super administrateur connecté
+      description: "Utilise la configuration ENREGISTRÉE (serveur de Paramètres › Messagerie, sinon le .env). Un échec d'envoi répond 422 (champ `smtpHost`) avec le message du serveur."
+      x-permission: parametres.gerer
+      responses:
+        '200':
+          description: E-mail de test envoyé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    required: [destinataire, transport]
+                    properties:
+                      destinataire: { type: string, example: "superadmin@demo.test" }
+                      transport: { type: string, example: "smtp", description: "Mailer effectivement utilisé (smtp si un serveur est réglé, sinon MAIL_MAILER)." }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/signatures:
+    get:
+      tags: [Paramètres]
+      summary: Signataires du circuit (contrôleur, DAF, DG)
+      x-permission: parametres.gerer
+      responses:
+        '200':
+          description: Identités et présence d'un paraphe
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Signataires' }
+
+  /admin/signatures/{poste}:
+    parameters: [{ $ref: '#/components/parameters/poste' }]
+    post:
+      tags: [Paramètres]
+      summary: Téléverser le paraphe d'un poste
+      description: Type déterminé par le contenu réel du fichier. Stocké dans `storage/app/private/signatures/` (hors sauvegarde de la base).
+      x-permission: parametres.gerer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [signature]
+              properties:
+                signature: { type: string, format: binary, description: "PNG ou JPEG, 500 Ko max." }
+      responses:
+        '200':
+          description: Signataires à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Signataires' }
+                  message: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Paramètres]
+      summary: Retirer le paraphe d'un poste
+      x-permission: parametres.gerer
+      responses:
+        '200':
+          description: Signataires à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Signataires' }
+                  message: { type: string }
+
+  /admin/organisation:
+    put:
+      tags: [Paramètres]
+      summary: Identité de l'organisation
+      description: Audit `UPDATE_ORGANISATION`.
+      x-permission: parametres.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdentiteOrganisation' }
+      responses:
+        '200':
+          description: Identité enregistrée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/IdentiteOrganisation' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /admin/users/{user}/mfa/reinitialiser:
+    post:
+      tags: [Utilisateurs]
+      summary: Retirer la double authentification d'un compte (téléphone perdu)
+      description: Ferme ses sessions. Jamais sur son propre compte. Audit `MFA_REINITIALISATION`.
+      x-permission: utilisateurs.gerer
+      parameters: [{ $ref: '#/components/parameters/user' }]
+      responses:
+        '200':
+          description: Réinitialisée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/User' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /plateforme/organisations:
+    get:
+      tags: [Plateforme]
+      summary: Organisations clientes
+      x-permission: plateforme.gerer
+      responses:
+        '200':
+          description: Organisations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Organisation' } }
+    post:
+      tags: [Plateforme]
+      summary: Créer une organisation et son premier super administrateur
+      description: Le mot de passe temporaire n'est renvoyé qu'ici ; changement forcé à la première connexion.
+      x-permission: plateforme.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, nom, admin_name, admin_email]
+              properties:
+                code: { type: string, minLength: 2, maxLength: 40, example: "agence-nord" }
+                nom: { type: string, maxLength: 150 }
+                sigle: { type: string, nullable: true, maxLength: 30 }
+                bareme_modele: { type: boolean, description: "Installe le barème modèle, à relire par l'organisation." }
+                admin_name: { type: string }
+                admin_email: { type: string, format: email }
+      responses:
+        '201':
+          description: Organisation créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      organisation: { $ref: '#/components/schemas/Organisation' }
+                      admin:
+                        type: object
+                        properties:
+                          name: { type: string }
+                          email: { type: string }
+                      mot_de_passe: { type: string }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /plateforme/organisations/{organisation}/suspendre:
+    post:
+      tags: [Plateforme]
+      summary: Suspendre une organisation (sessions fermées et données conservées)
+      x-permission: plateforme.gerer
+      parameters: [{ name: organisation, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: Suspendre une organisation (sessions fermées et données conservées)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Organisation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /plateforme/organisations/{organisation}/reactiver:
+    post:
+      tags: [Plateforme]
+      summary: Réactiver une organisation
+      x-permission: plateforme.gerer
+      parameters: [{ name: organisation, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: Réactiver une organisation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Organisation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /plateforme/journal:
+    get:
+      tags: [Plateforme]
+      summary: Actions de l'exploitant, les plus récentes d'abord (100)
+      x-permission: plateforme.gerer
+      responses:
+        '200':
+          description: Journal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        action: { type: string }
+                        par: { type: string, nullable: true }
+                        donnees: { type: object, nullable: true, additionalProperties: true }
+                        le: { type: string, format: date-time }
+
+  /plateforme/backups:
+    get:
+      tags: [Plateforme]
+      summary: Sauvegardes (.sql / .sql.gz), les plus récentes d'abord
+      x-permission: plateforme.gerer
+      responses:
+        '200':
+          description: Sauvegardes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Sauvegarde' } }
+    post:
+      tags: [Plateforme]
+      summary: Créer une sauvegarde compressée (`db:backup --compress`)
+      description: Base entière, toutes organisations. Ni paraphes, ni preuves, ni fichiers produits.
+      x-permission: plateforme.gerer
+      responses:
+        '200':
+          description: Sauvegarde créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultatCommande' }
+        '500':
+          description: Échec (`pg_dump`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultatCommande' }
+
+  /plateforme/backups/{name}:
+    delete:
+      tags: [Plateforme]
+      summary: Supprimer une sauvegarde
+      description: Idempotent — un fichier déjà absent répond 200.
+      x-permission: plateforme.gerer
+      parameters: [{ $ref: '#/components/parameters/backupName' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /plateforme/backups/{name}/download:
+    get:
+      tags: [Plateforme]
+      summary: Télécharger une sauvegarde
+      x-permission: plateforme.gerer
+      parameters: [{ $ref: '#/components/parameters/backupName' }]
+      responses:
+        '200': { $ref: '#/components/responses/Fichier' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /plateforme/backups/{name}/restaurer:
+    post:
+      tags: [Plateforme]
+      summary: Restaurer une sauvegarde (`db:restore --force`)
+      description: |
+        Destructeur : le corps recopie exactement le nom du fichier. Une sauvegarde de
+        sécurité de l'état courant est prise juste avant ; la matrice des permissions en
+        cache est purgée. Audit `BACKUP_RESTORE`.
+      x-permission: plateforme.gerer
+      parameters: [{ $ref: '#/components/parameters/backupName' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmation]
+              properties:
+                confirmation: { type: string, description: "Nom exact du fichier." }
+      responses:
+        '200':
+          description: Base restaurée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultatCommande' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500':
+          description: Échec de la restauration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultatCommande' }
