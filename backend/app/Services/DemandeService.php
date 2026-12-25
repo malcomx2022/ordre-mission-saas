@@ -45,8 +45,15 @@ class DemandeService
     public function creer(array $data, User $user): Demande
     {
         return DB::transaction(function () use ($data, $user) {
+            // Brouillon commencé sans réseau : renvoyé deux fois, il n'est créé qu'une.
+            if ($cle = $data['cle_saisie'] ?? null) {
+                DB::select('select pg_advisory_xact_lock(hashtext(?))', [$cle]);
+                if (($deja = Demande::where('demandeur_id', $user->id)->firstWhere('cle_saisie', $cle)) !== null) {
+                    return $deja;
+                }
+            }
             $demande = new Demande(array_intersect_key($data, array_flip(self::CHAMPS)));
-            $demande->fill(['type' => 'INITIALE', 'demandeur_id' => $user->id, 'demandeur_nom' => $user->name, 'numero' => $this->numero()]);
+            $demande->fill(['type' => 'INITIALE', 'demandeur_id' => $user->id, 'demandeur_nom' => $user->name, 'numero' => $this->numero(), 'cle_saisie' => $cle]);
             $demande->save();
             $this->remplir($demande, $data);
             $this->tracer($user, 'CREATE_DEMANDE', $demande);

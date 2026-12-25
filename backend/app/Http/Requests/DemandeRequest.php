@@ -19,6 +19,7 @@ class DemandeRequest extends FormRequest
         $actif = fn (string $table) => "nullable|integer|exists:{$table},id,actif,true";
 
         return [
+            'cle_saisie' => 'nullable|uuid',
             'objet' => 'required|string|max:255',
             'contexte' => 'nullable|string|max:5000',
             'destination' => 'required|string|max:255',

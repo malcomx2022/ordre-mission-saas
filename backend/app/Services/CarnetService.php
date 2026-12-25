@@ -7,6 +7,7 @@ use App\Models\Mission;
 use App\Models\Rapport;
 use App\Models\User;
 use App\Support\FichierControle;
+use App\Support\HorsConnexion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -39,9 +40,20 @@ class CarnetService
 
     public function enregistrerRapport(Mission $mission, array $data, User $user): Rapport
     {
-        return DB::transaction(function () use ($mission, $data, $user) {
+        $transmission = HorsConnexion::champs($data);
+
+        return DB::transaction(function () use ($mission, $data, $user, $transmission) {
+            $cle = $data['cle_saisie'] ?? null;
+            Mission::lockForUpdate()->findOrFail($mission->id);
+            if ($cle !== null && ($deja = Rapport::where('mission_id', $mission->id)->firstWhere('cle_saisie', $cle)) !== null) {
+                return $deja;   // même saisie, déjà reçue
+            }
             $rapport = $this->rapportModifiable($mission, $user);
-            $rapport->fill(array_intersect_key($data, array_flip(self::RUBRIQUES)));
+            // Un rapport peut s'écrire à plusieurs, ou sur deux appareils : on n'écrase pas ce que l'on n'a pas lu.
+            if (isset($data['version']) && (int) $data['version'] !== ($rapport->exists ? $rapport->version : 0)) {
+                abort(409, 'Ce rapport a été modifié entre-temps, par vous sur un autre appareil ou par une autre personne en mission.');
+            }
+            $rapport->fill(array_intersect_key($data, array_flip(self::RUBRIQUES)) + $transmission + ['cle_saisie' => $cle, 'version' => $rapport->exists ? $rapport->version + 1 : 1]);
             $rapport->save();
 
             return $rapport;

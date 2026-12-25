@@ -6,6 +6,7 @@ use App\Models\Mission;
 use App\Models\OrdreMission;
 use App\Models\User;
 use App\Models\VisaAccueil;
+use App\Support\Langue;
 use App\Support\Pays;
 use App\Support\Workflow;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -28,24 +29,24 @@ class TerrainPdf
         ]);
     }
 
-    public function visa(VisaAccueil $visa): string
+    public function visa(VisaAccueil $visa, string $langue = 'fr'): string
     {
         $personnes = OrdreMission::with('agent')->whereIn('id', $visa->ordres)->orderBy('id')->get();
         $ligne = fn ($sens, $date) => $date ? [['sens' => $sens, 'date' => $date->format('d/m/Y'), 'lieu' => $visa->lieu, 'moyen' => 'Visa d’accueil', 'par' => "{$visa->signataire_nom}, {$visa->signataire_fonction}"]] : [];
 
         return $this->rendre('pdf.attestation-passage', [
-            'mission' => $visa->mission, 'reference' => $personnes->pluck('reference_om')->implode(', '), 'personnes' => $personnes->map(fn ($o) => $o->agent->nom_complet)->all(), 'vierge' => false,
+            'langue' => $langue, 'mission' => $visa->mission, 'reference' => $personnes->pluck('reference_om')->implode(', '), 'personnes' => $personnes->map(fn ($o) => $o->agent->nom_complet)->all(), 'vierge' => false,
             'passages' => [...$ligne('Arrivée', $visa->arrivee), ...$ligne('Départ', $visa->depart)], 'observation' => $visa->observation,
-            'pied' => 'Signée en ligne le '.Pays::heure($visa->signe_le, 'd/m/Y à H:i').'.', 'controle' => Workflow::codeVerification($visa->sceau),
+            'pied' => Langue::dire('Signée en ligne le :le.', $langue, ['le' => Pays::heure($visa->signe_le)]), 'controle' => Workflow::codeVerification($visa->sceau),
         ]);
     }
 
     /** Formulaire à emporter : il se fait signer et tamponner là où il n'y a ni réseau ni GPS. */
-    public function vierge(Mission $mission, OrdreMission $ordre): string
+    public function vierge(Mission $mission, OrdreMission $ordre, string $langue = 'fr'): string
     {
         return $this->rendre('pdf.attestation-passage', [
-            'mission' => $mission, 'reference' => $ordre->reference_om, 'personnes' => [$ordre->agent->nom_complet], 'vierge' => true, 'passages' => [],
-            'pied' => 'À faire remplir sur place, puis à photographier et à joindre au passage dans l’application.', 'controle' => null,
+            'langue' => $langue, 'mission' => $mission, 'reference' => $ordre->reference_om, 'personnes' => [$ordre->agent->nom_complet], 'vierge' => true, 'passages' => [],
+            'pied' => Langue::dire('À faire remplir sur place, puis à photographier et à joindre au passage dans l’application.', $langue), 'controle' => null,
         ]);
     }
 

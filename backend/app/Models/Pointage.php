@@ -21,7 +21,7 @@ class Pointage extends Model
 
     protected function casts(): array
     {
-        return ['date_passage' => 'date', 'enregistre_le' => 'datetime', 'latitude' => 'float', 'longitude' => 'float', 'position_effacee_le' => 'datetime', 'decide_le' => 'datetime', 'conteste_le' => 'datetime'];
+        return ['date_passage' => 'date', 'enregistre_le' => 'datetime', 'latitude' => 'float', 'longitude' => 'float', 'position_effacee_le' => 'datetime', 'decide_le' => 'datetime', 'conteste_le' => 'datetime', 'hors_connexion' => 'boolean', 'declare_le' => 'datetime'];
     }
 
     public function mission(): BelongsTo

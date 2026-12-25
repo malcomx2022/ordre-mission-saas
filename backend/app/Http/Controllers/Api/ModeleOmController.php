@@ -7,6 +7,7 @@ use App\Models\ModeleOm;
 use App\Models\ModeleOmVersion;
 use App\Services\DocumentService;
 use App\Services\ModeleOmService;
+use App\Support\Langue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -68,6 +69,7 @@ class ModeleOmController extends Controller
     {
         return [
             'contenu' => 'required|array',
+            'contenu.langue' => 'sometimes|'.Langue::regle(),
             'contenu.titre' => 'required|string|max:120',
             'contenu.numerotation' => ['required', 'string', 'max:60', 'regex:~^(?:[A-Za-z0-9 _./-]|\{(?:SIGLE|ANNEE|MOIS|NUMERO)\})+$~', 'regex:/\{NUMERO\}/'],
             'contenu.blocs' => 'required|array|min:1',

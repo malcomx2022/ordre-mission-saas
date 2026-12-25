@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\CarnetService;
 use App\Services\DocumentService;
 use App\Support\CodeQr;
+use App\Support\HorsConnexion;
 use App\Support\Parametres;
 use App\Support\Permissions;
 use Illuminate\Http\JsonResponse;
@@ -51,7 +52,9 @@ class CarnetController extends Controller
             'depart_reel' => 'nullable|date', 'retour_reel' => 'nullable|date',
             'activites' => 'nullable|string|max:20000', 'resultats' => 'nullable|string|max:20000',
             'difficultes' => 'nullable|string|max:20000', 'recommandations' => 'nullable|string|max:20000',
-        ]);
+            'version' => 'sometimes|integer|min:0',
+        ] + HorsConnexion::regles());
+        $data['hors_connexion'] = $request->boolean('hors_connexion');
         $m = $this->service->mission($mission, $request->user());
         $this->service->enregistrerRapport($m, $data, $request->user());
 
@@ -191,6 +194,7 @@ class CarnetController extends Controller
             'statut' => $r->statut, 'auteur' => $r->auteur_nom, 'depart_reel' => $r->depart_reel?->toDateString(), 'retour_reel' => $r->retour_reel?->toDateString(),
             'activites' => $r->activites, 'resultats' => $r->resultats, 'difficultes' => $r->difficultes, 'recommandations' => $r->recommandations,
             'soumis_le' => $r->soumis_le?->toISOString(), 'decide_par' => $r->decide_par_nom, 'decide_le' => $r->decide_le?->toISOString(), 'commentaire' => $r->commentaire,
+            'version' => $r->version, 'hors_connexion' => (bool) $r->hors_connexion, 'declare_le' => $r->declare_le?->toISOString(),
         ];
     }
 }

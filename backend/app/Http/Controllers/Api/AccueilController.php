@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\VisaAccueil;
 use App\Services\PresenceService;
 use App\Services\TerrainPdf;
+use App\Support\Langue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,23 +32,27 @@ class AccueilController extends Controller
             'ordres' => [$premiere ? 'required' : 'nullable', 'array', 'max:200'], 'ordres.*' => 'integer',
             'arrivee' => [$premiere ? 'required' : 'nullable', 'date_format:Y-m-d'], 'depart' => 'nullable|date_format:Y-m-d',
             'observation' => 'nullable|string|max:2000', 'certification' => 'accepted',
-        ], ['ordres.required' => 'Indiquez au moins une personne reçue.', 'certification.accepted' => 'Certifiez l’exactitude de ces informations.']);
+        ], ['required' => __('Ce champ est obligatoire.'), 'ordres.required' => __('Indiquez au moins une personne reçue.'), 'certification.accepted' => __('Certifiez l’exactitude de ces informations.')]);
         $this->service->signerVisa($visa, $data);
 
-        return $this->success($this->presenter($this->visa($request)), 'Merci : l’attestation est signée.');
+        return $this->success($this->presenter($this->visa($request)), __('Merci : l’attestation est signée.'));
     }
 
     public function attestation(Request $request, TerrainPdf $pdf)
     {
         $visa = $this->visa($request);
-        abort_if($visa->signe_le === null, 404, 'Cette attestation n’est pas encore signée.');
+        abort_if($visa->signe_le === null, 404, __('Cette attestation n’est pas encore signée.'));
 
-        return PresenceController::pdf($pdf->visa($visa), 'attestation-de-passage.pdf');
+        return PresenceController::pdf($pdf->visa($visa, app()->getLocale()), 'attestation-de-passage.pdf');
     }
 
     private function visa(Request $request): VisaAccueil
     {
-        return $this->service->visaParJeton($request->validate(['jeton' => 'required|string|max:100'])['jeton']);
+        $data = $request->validate(['jeton' => 'required|string|max:100', 'langue' => 'sometimes|'.Langue::regle()]);
+        // Les messages et l'attestation suivent la langue choisie par la personne qui reçoit.
+        app()->setLocale($data['langue'] ?? 'fr');
+
+        return $this->service->visaParJeton($data['jeton']);
     }
 
     private function presenter(VisaAccueil $v): array

@@ -87,7 +87,7 @@ const LECTURES = [
     'modeles-om' => '', 'carnet' => '', 'comptes-rendus' => '', 'admin/invitations' => '',
     'presences' => '?resultat=A_VERIFIER', 'presences/qr' => '', 'presences/missions' => '', 'depenses' => '', 'liquidations' => '?vue=A_VALIDER', 'dossiers' => '',
     'admin/paiement/connexions' => '', 'paiements/connexions' => '', 'paiements/instructions' => '', 'comptabilite' => '', 'admin/abonnement' => '',
-    'taux-change' => '', 'rapports/bailleurs' => '',
+    'taux-change' => '', 'rapports/bailleurs' => '', 'analyses' => '?du=2020-01-01&au=2030-01-01', 'analyses/signalements' => '?du=2020-01-01&au=2030-01-01',
 ];
 
 /** Lectures où B voit bien ses propres données : prouve que l'absence chez A n'est pas un vide général. */
@@ -96,7 +96,7 @@ const TEMOINS = [
     'referentiels', 'demandes', 'demandes/agents', 'circuit', 'modeles-om', 'carnet', 'comptes-rendus', 'admin/invitations',
     'presences', 'presences/qr', 'presences/missions', 'depenses', 'liquidations', 'dossiers',
     'preuves', 'rapports/agents', 'rapports/imputations', 'admin/settings', 'admin/parametres/application',
-    'paiements/instructions', 'comptabilite', 'admin/abonnement', 'taux-change', 'rapports/bailleurs',
+    'paiements/instructions', 'comptabilite', 'admin/abonnement', 'taux-change', 'rapports/bailleurs', 'analyses', 'analyses/signalements',
 ];
 
 /** Routes traitées par un test nommé de ce fichier ou d'un autre. */
@@ -123,7 +123,7 @@ const TRAITEES_AILLEURS = [
     'POST accueil/lire', 'POST accueil/signer', 'POST accueil/attestation', 'POST presences/qr',
     // Prestataires de paiement (TransmissionTest : signature, compte propre à l'organisation) et plan de comptes.
     'POST webhooks/paiements/{organisation}/{prestataire}', 'PUT admin/paiement/connexions/{prestataire}', 'POST admin/paiement/connexions/{prestataire}/verifier',
-    'POST taux-change', 'PUT comptabilite/plan', 'POST comptabilite/exports',
+    'POST taux-change', 'POST analyses/signalements/examiner', 'PUT comptabilite/plan', 'POST comptabilite/exports',
     // Portail public (« portail »).
     'POST portail/acces', 'GET portail/ordre', 'POST portail/preuves',
     // Session du seul compte connecté (AuthTest, DoubleAuthentificationTest).
@@ -140,7 +140,7 @@ const TABLES = [
     'rapports', 'livrables', 'compteurs',
     'qr_codes', 'visas_accueil', 'pointages', 'depenses', 'liquidations', 'releves_paiement',
     'connexions_paiement', 'instructions_paiement', 'evenements_paiement', 'exports_comptables', 'pieces_comptables', 'abonnements', 'echeances_abonnement',
-    'taux_change', 'bailleurs',
+    'taux_change', 'bailleurs', 'signalements_examines',
 ];
 
 /** @return array<int,array{0:string,1:string}> [méthode, uri sans api/] */
@@ -238,7 +238,7 @@ beforeEach(function () {
             'qr' => QrCode::create(['code' => 'SECRETBQR', 'site_id' => Site::sole()->id, 'lieu' => 'SECRETB', 'expire_le' => now()->addDay(), 'cree_par_nom' => 'SECRETB']),
             'visa' => VisaAccueil::create(['mission_id' => $mission->id, 'lieu' => 'SECRETB', 'contact_nom' => 'SECRETB', 'emis_par_responsable' => true, 'jeton_hash' => hash('sha256', 'jeton-b'), 'expire_le' => now()->addDay(), 'emis_par_nom' => 'SECRETB']),
             'pointage' => Pointage::create(['mission_id' => $mission->id, 'ordre_mission_id' => $ordre->id, 'sens' => 'ARRIVEE', 'methode' => 'DECLARATION', 'lieu' => 'SECRETB', 'date_passage' => '2026-06-01', 'enregistre_le' => now(), 'enregistre_par_nom' => 'SECRETB', 'resultat' => 'A_VERIFIER', 'explication' => 'SECRETB', 'chemin' => 'livrables/SECRETB.pdf', 'nom_original' => 'SECRETB.pdf', 'mime' => 'application/pdf']),
-            'depense' => Depense::create(['mission_id' => $mission->id, 'ordre_mission_id' => $ordre->id, 'nature' => 'AUTRE', 'libelle' => 'SECRETB', 'date_depense' => '2026-06-01', 'montant' => 100, 'saisie_par_nom' => 'SECRETB', 'chemin' => 'livrables/SECRETB.pdf', 'nom_original' => 'SECRETB.pdf', 'mime' => 'application/pdf']),
+            'depense' => Depense::create(['mission_id' => $mission->id, 'ordre_mission_id' => $ordre->id, 'nature' => 'AUTRE', 'libelle' => 'SECRETB', 'date_depense' => '2020-06-01', 'montant' => 100, 'saisie_par_nom' => 'SECRETB', 'chemin' => 'livrables/SECRETB.pdf', 'nom_original' => 'SECRETB.pdf', 'mime' => 'application/pdf']),
             'liquidation' => Liquidation::create(['mission_id' => $mission->id, 'ordre_mission_id' => $ordre->id, 'jours_prevus' => 3, 'jours_retenus' => 3, 'indemnites' => 1, 'frais' => 0, 'total' => 1, 'avance' => 1, 'solde' => 0, 'preparee_par_nom' => 'SECRETB', 'preparee_le' => now()]),
             'releve' => RelevePaiement::create(['lot_id' => $lot->id, 'nom_original' => 'SECRETB.csv', 'empreinte' => str_repeat('b', 64), 'lignes' => [], 'importe_par_nom' => 'SECRETB']),
             'preuve' => OmPreuve::factory()->create(['ordre_mission_id' => $ordre->id, 'nom_original' => 'SECRETB.pdf']),

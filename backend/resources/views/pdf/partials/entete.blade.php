@@ -17,7 +17,7 @@
             @endif
         </td>
         <td style="vertical-align:middle; text-align:right; font-size:8.5px; color:#4b5563; line-height:1.55;">
-            @foreach(array_filter([$identite->adresse, $identite->telephone ? 'Tél : '.$identite->telephone : null, $identite->email]) as $ligne)
+            @foreach(array_filter([$identite->adresse, $identite->telephone ? \App\Support\Langue::dire('Tél :', $langue ?? 'fr').' '.$identite->telephone : null, $identite->email]) as $ligne)
                 <div>{{ $ligne }}</div>
             @endforeach
         </td>

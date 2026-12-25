@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AbonnementController;
 use App\Http\Controllers\Api\AccueilController;
 use App\Http\Controllers\Api\AgentController;
+use App\Http\Controllers\Api\AnalyseController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BackupController;
@@ -245,6 +246,7 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
         });
         Route::middleware('permission:depenses.verifier')->group(function () {
             Route::post('ordres/{ordre}/depenses', [LiquidationController::class, 'saisir']);
+            Route::post('analyses/signalements/examiner', [AnalyseController::class, 'examiner']);
             Route::get('taux-change', [ChangeController::class, 'index']);
             Route::post('taux-change', [ChangeController::class, 'store']);
             Route::delete('taux-change/{taux}', [ChangeController::class, 'destroy']);
@@ -420,6 +422,8 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
             Route::get('rapports/operateurs', [RapportController::class, 'operateurs']);
             Route::get('rapports/zones', [RapportController::class, 'zones']);
             Route::get('rapports/imputations', [RapportController::class, 'imputations']);
+            Route::get('analyses', [AnalyseController::class, 'index']);
+            Route::get('analyses/signalements', [AnalyseController::class, 'signalements']);
             Route::get('rapports/bailleurs', [BailleurController::class, 'index']);
             Route::get('rapports/bailleurs/{bailleur}', [BailleurController::class, 'show']);
             Route::get('rapports/bailleurs/{bailleur}/export', [BailleurController::class, 'exporter'])->middleware('throttle:export');

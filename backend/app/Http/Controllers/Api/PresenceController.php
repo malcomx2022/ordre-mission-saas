@@ -13,6 +13,8 @@ use App\Services\CarnetService;
 use App\Services\PresenceService;
 use App\Services\TerrainPdf;
 use App\Support\CodeQr;
+use App\Support\HorsConnexion;
+use App\Support\Langue;
 use App\Support\Organisations\Contexte;
 use App\Support\Permissions;
 use App\Support\PieceJointe;
@@ -31,10 +33,11 @@ class PresenceController extends Controller
     {
         [$m, $ordre] = $this->mienne($request, $mission);
         $data = $request->validate([
-            'sens' => 'required|in:ARRIVEE,DEPART', 'etape_id' => 'nullable|integer', 'date' => 'nullable|date_format:Y-m-d',
+            'sens' => 'required|in:ARRIVEE,DEPART', 'etape_id' => 'nullable|integer', 'date' => 'nullable|required_if:hors_connexion,true|date_format:Y-m-d',
             'latitude' => 'nullable|required_with:longitude|numeric|between:-90,90', 'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
             'precision' => 'nullable|numeric|between:0,1000000', 'code' => 'nullable|string|max:40', 'note' => 'nullable|string|max:1000',
-        ]);
+        ] + HorsConnexion::regles());
+        $data['hors_connexion'] = $request->boolean('hors_connexion');
         $passage = $this->service->signaler($m, $ordre, $data, $request->user());
 
         return $this->success(self::presenter($passage), $passage->resultat === 'CORROBORE' ? 'Passage constaté.' : 'Passage enregistré : '.lcfirst($passage->explication), 201);
@@ -69,8 +72,9 @@ class PresenceController extends Controller
     public function attestationVierge(Request $request, TerrainPdf $pdf, int $mission)
     {
         [$m, $ordre] = $this->mienne($request, $mission);
+        $langue = $request->validate(['langue' => 'sometimes|'.Langue::regle()])['langue'] ?? 'fr';
 
-        return self::pdf($pdf->vierge($m, $ordre), 'attestation-a-signer.pdf');
+        return self::pdf($pdf->vierge($m, $ordre, $langue), 'attestation-a-signer.pdf');
     }
 
     /** Pièce d'un passage : la personne concernée, ou qui constate les présences. */
@@ -216,6 +220,7 @@ class PresenceController extends Controller
             'id' => $p->id, 'etape_id' => $p->etape_id, 'sens' => $p->sens, 'methode' => $p->methode, 'lieu' => $p->lieu, 'date' => $p->date_passage->toDateString(),
             'enregistre_le' => $p->enregistre_le->toISOString(), 'enregistre_par' => $p->enregistre_par_nom, 'resultat' => $p->resultat, 'explication' => $p->explication,
             'note' => $p->note, 'piece' => $p->nom_original, 'motif' => $p->motif, 'decide_par' => $p->decide_par_nom, 'decide_le' => $p->decide_le?->toISOString(), 'contestation' => $p->contestation,
+            'hors_connexion' => (bool) $p->hors_connexion, 'declare_le' => $p->declare_le?->toISOString(),
         ];
     }
 

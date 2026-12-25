@@ -130,6 +130,7 @@ class ModeleOmService
     private static function depart(): array
     {
         return [
+            'langue' => 'fr',
             'titre' => 'Ordre de mission',
             'numerotation' => 'OM/{SIGLE}/{ANNEE}/{NUMERO}',
             'blocs' => ['beneficiaire', 'mission', 'itineraire', 'activites', 'logistique'],

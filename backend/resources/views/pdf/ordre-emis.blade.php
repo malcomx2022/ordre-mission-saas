@@ -1,10 +1,12 @@
 @php
+    $langue = $modele['langue'] ?? 'fr';
+    $t = fn (string $s, array $v = []) => \App\Support\Langue::dire($s, $langue, $v);
     $couleur = \App\Support\PdfAssets::couleur();
     $fcfa = fn (int $n) => \App\Support\Devise::montant($n, $indemnites['devise'] ?? 'XOF');
     $champs = fn (array $liste) => array_chunk(array_filter($liste, fn ($v) => filled($v)), 3, true);
 @endphp
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ $langue }}">
 <head>
     <meta charset="UTF-8">
     <title>{{ $modele['titre'] }} {{ $reference }}</title>
@@ -30,66 +32,66 @@
     @include('pdf.partials.entete')
 
     @if(! $qr)
-        <div class="avis" style="text-align:center"><strong>APERÇU DU MODÈLE — données fictives, sans valeur</strong></div>
+        <div class="avis" style="text-align:center"><strong>{{ $t('APERÇU DU MODÈLE — données fictives, sans valeur') }}</strong></div>
     @endif
 
     <h1>{{ $modele['titre'] }}</h1>
-    <div class="ref">N° {{ $reference }}@if($version > 1) — version {{ $version }}@endif</div>
+    <div class="ref">{{ $t('N°') }} {{ $reference }}@if($version > 1) — {{ $t('version') }} {{ $version }}@endif</div>
 
     @if($motif)
-        <div class="avis"><strong>Avenant.</strong> Cette version remplace la précédente. Motif : {{ $motif }}</div>
+        <div class="avis"><strong>{{ $t('Avenant.') }}</strong> {{ $t('Cette version remplace la précédente. Motif : :motif', ['motif' => $motif]) }}</div>
     @endif
 
     @foreach($modele['blocs'] as $bloc)
         @if($bloc === 'beneficiaire')
-            <h2>Bénéficiaire</h2>
+            <h2>{{ $t('Bénéficiaire') }}</h2>
             <table class="grille">
-                @foreach($champs(['Nom et prénoms' => $beneficiaire['nom'], 'Matricule' => $beneficiaire['matricule'], 'Grade ou fonction' => $beneficiaire['grade'], 'Catégorie' => $beneficiaire['categorie'], 'Rôle dans la mission' => $beneficiaire['role']]) as $rangee)
-                    <tr>@foreach($rangee as $l => $v)<td><div class="label">{{ $l }}</div><div class="value">{{ $v }}</div></td>@endforeach</tr>
+                @foreach($champs(['Nom et prénoms' => $beneficiaire['nom'], 'Matricule' => $beneficiaire['matricule'], 'Grade ou fonction' => $beneficiaire['grade'], 'Catégorie' => $beneficiaire['categorie'], 'Rôle dans la mission' => $t($beneficiaire['role'])]) as $rangee)
+                    <tr>@foreach($rangee as $l => $v)<td><div class="label">{{ $t($l) }}</div><div class="value">{{ $v }}</div></td>@endforeach</tr>
                 @endforeach
             </table>
         @elseif($bloc === 'mission')
-            <h2>Mission</h2>
-            <div class="label">Objet</div><div class="value">{{ $mission['objet'] }}</div>
-            @if(filled($mission['contexte']))<div class="label" style="margin-top:4px">Contexte</div><div>{!! nl2br(e($mission['contexte'])) !!}</div>@endif
+            <h2>{{ $t('Mission') }}</h2>
+            <div class="label">{{ $t('Objet') }}</div><div class="value">{{ $mission['objet'] }}</div>
+            @if(filled($mission['contexte']))<div class="label" style="margin-top:4px">{{ $t('Contexte') }}</div><div>{!! nl2br(e($mission['contexte'])) !!}</div>@endif
             <table class="grille" style="margin-top:4px">
-                @foreach($champs(['Destination' => $mission['destination'], 'Zone' => $mission['zone'], 'Départ' => $mission['du'], 'Retour' => $mission['au'], 'Durée' => $mission['nb_jours'].' jour(s)', 'Également en mission' => implode(', ', $mission['autres'])]) as $rangee)
-                    <tr>@foreach($rangee as $l => $v)<td><div class="label">{{ $l }}</div><div class="value">{{ $v }}</div></td>@endforeach</tr>
+                @foreach($champs(['Destination' => $mission['destination'], 'Zone' => $mission['zone'], 'Départ' => $mission['du'], 'Retour' => $mission['au'], 'Durée' => $t(':n jour(s)', ['n' => $mission['nb_jours']]), 'Également en mission' => implode(', ', $mission['autres'])]) as $rangee)
+                    <tr>@foreach($rangee as $l => $v)<td><div class="label">{{ $t($l) }}</div><div class="value">{{ $v }}</div></td>@endforeach</tr>
                 @endforeach
             </table>
         @elseif($bloc === 'itineraire' && $etapes !== [])
-            <h2>Itinéraire</h2>
+            <h2>{{ $t('Itinéraire') }}</h2>
             <table class="liste">
-                <tr><th style="width:22%">Dates</th><th style="width:30%">Lieu</th><th>Contact sur place</th></tr>
+                <tr><th style="width:22%">{{ $t('Dates') }}</th><th style="width:30%">{{ $t('Lieu') }}</th><th>{{ $t('Contact sur place') }}</th></tr>
                 @foreach($etapes as $e)
-                    <tr><td>{{ $e['du'] }}@if($e['au'] !== $e['du']) au {{ $e['au'] }}@endif</td><td><strong>{{ $e['lieu'] }}</strong></td><td>{{ $e['contact'] ?: '—' }}</td></tr>
+                    <tr><td>{{ $e['au'] === $e['du'] ? $e['du'] : $t(':du au :au', ['du' => $e['du'], 'au' => $e['au']]) }}</td><td><strong>{{ $e['lieu'] }}</strong></td><td>{{ $e['contact'] ?: '—' }}</td></tr>
                 @endforeach
             </table>
         @elseif($bloc === 'activites' && ($livrables !== [] || collect($etapes)->contains(fn ($e) => filled($e['activites']))))
-            <h2>Activités et livrables attendus</h2>
+            <h2>{{ $t('Activités et livrables attendus') }}</h2>
             @foreach($etapes as $e)
                 @if(filled($e['activites']))<div style="margin-bottom:3px"><strong>{{ $e['lieu'] }} :</strong> {{ $e['activites'] }}</div>@endif
             @endforeach
             @foreach($livrables as $l)
-                <div>Livrable : <strong>{{ $l['intitule'] }}</strong>@if($l['echeance']), pour le {{ $l['echeance'] }}@endif</div>
+                <div>{{ $t('Livrable :') }} <strong>{{ $l['intitule'] }}</strong>@if($l['echeance']){{ $t(', pour le :date', ['date' => $l['echeance']]) }}@endif</div>
             @endforeach
         @elseif($bloc === 'logistique')
-            @php $rangees = $champs(['Moyen de transport' => $logistique['moyen_transport'], 'Véhicule' => $logistique['vehicule'], 'Projet' => $logistique['projet'], 'Bailleur' => $logistique['bailleur'], 'Centre de coûts' => $logistique['centre_cout'], 'Frais' => $logistique['tiers'] ? 'Pris en charge par un organisme tiers' : null]); @endphp
+            @php $rangees = $champs(['Moyen de transport' => $logistique['moyen_transport'], 'Véhicule' => $logistique['vehicule'], 'Projet' => $logistique['projet'], 'Bailleur' => $logistique['bailleur'], 'Centre de coûts' => $logistique['centre_cout'], 'Frais' => $logistique['tiers'] ? $t('Pris en charge par un organisme tiers') : null]); @endphp
             @if($rangees !== [])
-                <h2>Transport et imputation</h2>
+                <h2>{{ $t('Transport et imputation') }}</h2>
                 <table class="grille">
                     @foreach($rangees as $rangee)
-                        <tr>@foreach($rangee as $l => $v)<td><div class="label">{{ $l }}</div><div class="value">{{ $v }}</div></td>@endforeach</tr>
+                        <tr>@foreach($rangee as $l => $v)<td><div class="label">{{ $t($l) }}</div><div class="value">{{ $v }}</div></td>@endforeach</tr>
                     @endforeach
                 </table>
             @endif
         @elseif($bloc === 'indemnites')
-            <h2>Indemnités</h2>
+            <h2>{{ $t('Indemnités') }}</h2>
             @if($logistique['tiers'])
-                <div>Aucune indemnité : frais pris en charge par un organisme tiers.</div>
+                <div>{{ $t('Aucune indemnité : frais pris en charge par un organisme tiers.') }}</div>
             @else
                 <table class="grille">
-                    <tr><td><div class="label">Prise en charge</div><div class="value">{{ $indemnites['type'] }}, {{ $indemnites['nb_jours'] }} jour(s)</div></td><td><div class="label">Montant total (transport compris)</div><div class="value">{{ $fcfa($indemnites['total']) }}</div></td></tr>
+                    <tr><td><div class="label">{{ $t('Prise en charge') }}</div><div class="value">{{ $indemnites['type'] }}, {{ $t(':n jour(s)', ['n' => $indemnites['nb_jours']]) }}</div></td><td><div class="label">{{ $t('Montant total (transport compris)') }}</div><div class="value">{{ $fcfa($indemnites['total']) }}</div></td></tr>
                 </table>
             @endif
         @endif
@@ -100,7 +102,7 @@
     @endif
 
     <div class="pied">
-        <h2>Autorisations</h2>
+        <h2>{{ $t('Autorisations') }}</h2>
         <table class="visas">
             @foreach(array_chunk($visas, 3) as $rangee)
                 <tr>
@@ -108,9 +110,9 @@
                         <td>
                             <div class="petit">{{ $v['libelle'] }}</div>
                             <div class="value">{{ $v['nom'] }}</div>
-                            <div class="petit">{{ $v['fonction'] }}@if($v['pour']), par délégation de {{ $v['pour'] }}@endif</div>
-                            <div class="petit">Approuvé le {{ $v['le'] }}</div>
-                            <div class="petit">Contrôle {{ $v['code'] }}</div>
+                            <div class="petit">{{ $v['fonction'] }}@if($v['pour']), {{ $t('par délégation de :nom', ['nom' => $v['pour']]) }}@endif</div>
+                            <div class="petit">{{ $t('Approuvé le :le', ['le' => $v['le']]) }}</div>
+                            <div class="petit">{{ $t('Contrôle :code', ['code' => $v['code']]) }}</div>
                         </td>
                     @endforeach
                     @for($i = count($rangee); $i < 3; $i++)<td style="border:none"></td>@endfor
@@ -122,9 +124,9 @@
                 <tr>
                     <td style="width:96px"><img src="{{ $qr }}" style="width:86px;height:86px" alt=""></td>
                     <td style="vertical-align:middle" class="petit">
-                        <strong>Vérifier ce document</strong><br>
-                        Scannez le code ou ouvrez {{ $adresse }}<br>
-                        Émis le {{ $emis_le }}. Contrôle {{ $controle }}. Ce document autorise le déplacement ; il n’ordonne aucun paiement.
+                        <strong>{{ $t('Vérifier ce document') }}</strong><br>
+                        {{ $t('Scannez le code ou ouvrez :adresse', ['adresse' => $adresse]) }}<br>
+                        {{ $t('Émis le :le.', ['le' => $emis_le]) }} {{ $t('Contrôle :code', ['code' => $controle]) }}. {{ $t('Ce document autorise le déplacement ; il n’ordonne aucun paiement.') }}
                     </td>
                 </tr>
             </table>

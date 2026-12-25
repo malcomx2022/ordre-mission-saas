@@ -11,6 +11,7 @@ use App\Models\QrCode;
 use App\Models\Site;
 use App\Models\User;
 use App\Models\VisaAccueil;
+use App\Support\HorsConnexion;
 use App\Support\Parametres;
 use App\Support\PieceJointe;
 use Carbon\Carbon;
@@ -39,10 +40,17 @@ class PresenceService
 
     // ── La personne en mission ──
 
-    /** @param  array{sens:string, etape_id?:?int, date?:?string, latitude?:?float, longitude?:?float, precision?:?float, code?:?string, note?:?string}  $data */
+    /** @param  array{sens:string, etape_id?:?int, date?:?string, latitude?:?float, longitude?:?float, precision?:?float, code?:?string, note?:?string, cle_saisie?:?string, hors_connexion?:bool, saisi_le?:?string}  $data */
     public function signaler(Mission $mission, OrdreMission $ordre, array $data, User $user): Pointage
     {
-        $passage = DB::transaction(function () use ($mission, $ordre, $data, $user) {
+        $transmission = HorsConnexion::champs($data);
+        [$passage, $nouveau] = DB::transaction(function () use ($mission, $ordre, $data, $user, $transmission) {
+            // La mission verrouillée sérialise deux envois de la même saisie.
+            $cle = $data['cle_saisie'] ?? null;
+            Mission::lockForUpdate()->findOrFail($mission->id);
+            if ($cle !== null && ($deja = Pointage::where('ordre_mission_id', $ordre->id)->firstWhere('cle_saisie', $cle)) !== null) {
+                return [$deja, false];
+            }
             $mission = $this->ouverte($mission);
             $this->exigerOrdreEnVigueur($ordre);
             $etape = isset($data['etape_id']) ? $mission->etapes()->with('site')->findOrFail($data['etape_id']) : $this->etapeDuJour($mission, $data['date'] ?? null);
@@ -52,6 +60,7 @@ class PresenceService
             $this->exigerSansDoublon($ordre, $etape, $data['sens'], $date);
 
             [$methode, $resultat, $explication, $champs] = match (true) {
+                $transmission['hors_connexion'] => $this->declareHorsConnexion($mission, $etape?->site, $data),
                 filled($data['code'] ?? null) => $this->parCode($mission, (string) $data['code'], $differe),
                 isset($data['latitude'], $data['longitude']) && ! $differe && Parametres::presence()['position'] => $this->parPosition($etape?->site, $data),
                 default => ['DECLARATION', 'JUSTIFICATIF_REQUIS', $differe
@@ -59,12 +68,14 @@ class PresenceService
                     : 'Signalé sans position ni code : une attestation, un visa ou une validation est attendu.', []],
             };
 
-            return $this->enregistrer($mission, $ordre, $etape, [
-                'sens' => $data['sens'], 'methode' => $methode, 'resultat' => $resultat, 'explication' => $explication,
+            return [$this->enregistrer($mission, $ordre, $etape, $transmission + [
+                'cle_saisie' => $cle, 'sens' => $data['sens'], 'methode' => $methode, 'resultat' => $resultat, 'explication' => $explication,
                 'date_passage' => $date, 'note' => $data['note'] ?? null,
-            ] + $champs, $user->name, $user);
+            ] + $champs, $user->name, $user), true];
         });
-        $this->notifications->passageSignale($passage);
+        if ($nouveau) {
+            $this->notifications->passageSignale($passage);
+        }
 
         return $passage;
     }
@@ -219,7 +230,7 @@ class PresenceService
         $visa = is_string($jeton) && $jeton !== '' ? VisaAccueil::with(['mission.ordresActifs.agent', 'etape'])->firstWhere('jeton_hash', hash('sha256', $jeton)) : null;
         // Signé, il reste lisible jusqu'à son terme : l'attestation se télécharge encore.
         if ($visa === null || $visa->revoque_le !== null || $visa->expire_le->isPast() || $visa->mission->annulee_le !== null) {
-            abort(404, 'Ce lien d’accueil n’existe pas, a expiré ou a été retiré.');
+            abort(404, __('Ce lien d’accueil n’existe pas, a expiré ou a été retiré.'));
         }
 
         return $visa;
@@ -238,7 +249,7 @@ class PresenceService
             $visa = VisaAccueil::lockForUpdate()->findOrFail($visa->id);
             $premiere = $visa->signe_le === null;
             if (! $premiere && ($visa->depart !== null || blank($data['depart'] ?? null))) {
-                throw ValidationException::withMessages(['visa' => ['Cette attestation est déjà signée.']]);
+                throw ValidationException::withMessages(['visa' => [__('Cette attestation est déjà signée.')]]);
             }
             $arrivee = $premiere ? Carbon::parse($data['arrivee'])->startOfDay() : $visa->arrivee;
             $depart = filled($data['depart'] ?? null) ? Carbon::parse($data['depart'])->startOfDay() : null;
@@ -246,14 +257,14 @@ class PresenceService
             if ($depart !== null) {
                 $this->exigerDatePlausible($mission, $depart, 'depart');
                 if ($depart->lt($arrivee)) {
-                    throw ValidationException::withMessages(['depart' => ['Le départ précède l’arrivée.']]);
+                    throw ValidationException::withMessages(['depart' => [__('Le départ précède l’arrivée.')]]);
                 }
             }
 
             $connus = $mission->ordresActifs()->get();
             $presents = $connus->whereIn('id', $premiere ? $data['ordres'] : $visa->ordres)->values();
             if ($presents->isEmpty()) {
-                throw ValidationException::withMessages(['ordres' => ['Indiquez au moins une personne reçue.']]);
+                throw ValidationException::withMessages(['ordres' => [__('Indiquez au moins une personne reçue.')]]);
             }
 
             $visa->fill($premiere ? [
@@ -334,13 +345,47 @@ class PresenceService
 
     // ── Règles ──
 
+    /**
+     * Saisie transmise après coup : un code ou une position aident le responsable, mais rien n'a été
+     * vérifié en temps réel. Au mieux « à vérifier ».
+     *
+     * @return array{0:string,1:string,2:string,3:array<string,mixed>}
+     */
+    private function declareHorsConnexion(Mission $mission, ?Site $site, array $data): array
+    {
+        $aVerifier = fn (array $c, string $suite) => [$c[0], 'A_VERIFIER', 'Déclaré hors connexion. '.$suite, $c[3]];
+        if (filled($data['code'] ?? null)) {
+            $qr = $this->code($mission, (string) $data['code']);
+            $saisi = Carbon::parse($data['saisi_le']);
+            if ($qr !== null && $saisi->between($qr->created_at ?? $saisi, $qr->revoque_le ?? $qr->expire_le)) {
+                return $aVerifier(['QR', '', '', ['qr_code_id' => $qr->id, 'lieu' => $qr->lieu]], "Code du lieu relevé : {$qr->lieu}, valable à l’heure déclarée.");
+            }
+
+            return ['DECLARATION', 'JUSTIFICATIF_REQUIS', 'Déclaré hors connexion, avec un code qui n’était pas valable : une attestation, un visa ou une validation est attendu.', []];
+        }
+        if (isset($data['latitude'], $data['longitude']) && Parametres::presence()['position']) {
+            $p = $this->parPosition($site, $data);
+
+            return $aVerifier($p, $p[2]);
+        }
+
+        return ['DECLARATION', 'JUSTIFICATIF_REQUIS', 'Déclaré hors connexion, sans position ni code : une attestation, un visa ou une validation est attendu.', []];
+    }
+
+    /** Code d'un lieu de cette mission, quel que soit son état. */
+    private function code(Mission $mission, string $code): ?QrCode
+    {
+        $qr = QrCode::firstWhere('code', Str::upper(preg_replace('/[^A-Za-z0-9]/', '', $code)));
+
+        return $qr !== null && ($qr->mission_id === $mission->id || ($qr->site_id !== null && $mission->etapes()->where('site_id', $qr->site_id)->exists())) ? $qr : null;
+    }
+
     /** @return array{0:string,1:string,2:string,3:array<string,mixed>} */
     private function parCode(Mission $mission, string $code, bool $differe): array
     {
-        $qr = QrCode::firstWhere('code', Str::upper(preg_replace('/[^A-Za-z0-9]/', '', $code)));
-        $concerne = $qr !== null && ($qr->mission_id === $mission->id || ($qr->site_id !== null && $mission->etapes()->where('site_id', $qr->site_id)->exists()));
+        $qr = $this->code($mission, $code);
         $motif = match (true) {
-            ! $concerne => 'Ce code n’est pas celui d’un lieu de cette mission.',
+            $qr === null => 'Ce code n’est pas celui d’un lieu de cette mission.',
             $qr->revoque_le !== null || $qr->expire_le->isPast() => 'Ce code a expiré : demandez-en un nouveau sur place.',
             $differe => 'Un code affiché sur place s’emploie le jour même.',
             default => null,
@@ -417,8 +462,8 @@ class PresenceService
     private function exigerDatePlausible(Mission $mission, Carbon $date, string $champ = 'date'): void
     {
         $motif = match (true) {
-            $date->isAfter(today()) => 'Un passage se signale une fois fait : la date ne peut pas être à venir.',
-            $date->lt($mission->date_depart->copy()->subDays(7)), $date->gt($mission->date_retour->copy()->addDays(30)) => 'Cette date est trop éloignée de celles de la mission.',
+            $date->isAfter(today()) => __('Un passage se signale une fois fait : la date ne peut pas être à venir.'),
+            $date->lt($mission->date_depart->copy()->subDays(7)), $date->gt($mission->date_retour->copy()->addDays(30)) => __('Cette date est trop éloignée de celles de la mission.'),
             default => null,
         };
         if ($motif !== null) {

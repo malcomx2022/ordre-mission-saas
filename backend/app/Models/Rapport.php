@@ -18,6 +18,7 @@ class Rapport extends Model
     protected function casts(): array
     {
         return [
+            'version' => 'integer', 'hors_connexion' => 'boolean', 'declare_le' => 'datetime',
             'depart_reel' => 'date',
             'retour_reel' => 'date',
             'soumis_le' => 'datetime',

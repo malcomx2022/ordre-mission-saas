@@ -467,6 +467,7 @@ components:
         numerotation: { type: string, example: 'OM/{SIGLE}/{ANNEE}/{NUMERO}' }
         blocs: { type: array, items: { type: string } }
         champs_obligatoires: { type: array, items: { type: string } }
+        langue: { type: string, enum: [fr, en, pt] }
         mentions: { type: string, nullable: true }
     ModeleOm:
       type: object
@@ -533,6 +534,8 @@ components:
         decide_par: { type: string, nullable: true }
         decide_le: { type: string, format: date-time, nullable: true }
         contestation: { type: string, nullable: true }
+        hors_connexion: { type: boolean, description: "Saisi sans réseau, transmis ensuite : déclaré, jamais vérifié en temps réel" }
+        declare_le: { type: string, format: date-time, nullable: true, description: "Heure déclarée par le téléphone, distincte de l'heure de réception" }
     Depense:
       type: object
       properties:
@@ -596,6 +599,9 @@ components:
         auteur: { type: string, nullable: true }
         depart_reel: { type: string, format: date, nullable: true }
         retour_reel: { type: string, format: date, nullable: true }
+        version: { type: integer, description: "À renvoyer à l'enregistrement : 409 si le rapport a changé entre-temps" }
+        hors_connexion: { type: boolean, description: "Saisi sans réseau, transmis ensuite : déclaré, jamais vérifié en temps réel" }
+        declare_le: { type: string, format: date-time, nullable: true, description: "Heure déclarée par le téléphone, distincte de l'heure de réception" }
         activites: { type: string, nullable: true }
         resultats: { type: string, nullable: true }
         difficultes: { type: string, nullable: true }
@@ -5961,3 +5967,52 @@ paths:
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /analyses:
+    get:
+      tags: [Rapports]
+      summary: "Prévu contre réalisé, délais et natures de dépense"
+      x-permission: rapports.consulter
+      parameters:
+        - { name: du, in: query, schema: { type: string, format: date } }
+        - { name: au, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: "Prévu contre réalisé, délais et natures de dépense"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /analyses/signalements:
+    get:
+      tags: [Rapports]
+      summary: "Points à regarder"
+      description: "Doublons, montants inhabituels, dates incohérentes. Un signalement ne bloque aucune décision."
+      x-permission: rapports.consulter
+      parameters:
+        - { name: du, in: query, schema: { type: string, format: date } }
+        - { name: au, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: "Points à regarder"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /analyses/signalements/examiner:
+    post:
+      tags: [Rapports]
+      summary: "Consigner l'examen d'un signalement"
+      x-permission: depenses.verifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [cle, motif], properties: { cle: { type: string }, motif: { type: string }, du: { type: string, format: date }, au: { type: string, format: date } } }
+      responses:
+        '200':
+          description: "Consigner l'examen d'un signalement"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
