@@ -29,7 +29,7 @@ final class SessionApi
 
         $jeton = $user->createToken('auth-token')->plainTextToken;
         $donnees = [
-            'user' => new UserResource($user),
+            'user' => new UserResource($user->loadMissing('agent')),
             'permissions' => $user->permissions(),
             'mfa_a_activer' => ! $user->mfaActive() && Mfa::exigeePour($user),
         ];

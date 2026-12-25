@@ -439,3 +439,23 @@ it('annule une mission et révoque ses ordres, sauf si l’argent est engagé', 
     $this->actingAs($this->moi)->getJson("/api/carnet/{$mission->id}")->assertOk()->assertJsonPath('data.annulee', true)->assertJsonPath('data.ordre', null);
     $this->postJson("/api/missions/{$mission->id}/avenant")->assertStatus(422);
 });
+
+it('répond 404, et non 500, à un identifiant qui n’est pas un nombre', function () {
+    $this->actingAs($this->moi);
+    foreach (['demandes/NaN', 'carnet/abc', 'documents/1x/pdf', 'comptes-rendus/99999999999999999999999'] as $chemin) {
+        $this->getJson("/api/{$chemin}")->assertNotFound();
+    }
+});
+
+it('fait tenir un ordre simple sur une page', function () {
+    $s = saisie($this);
+    $s['participants'] = [$s['participants'][0]];
+    $id = $this->actingAs($this->moi)->postJson('/api/demandes', $s)->assertCreated()->json('data.id');
+    $this->postJson("/api/demandes/{$id}/soumettre")->assertOk();
+    foreach ([$this->chef, $this->daf, $this->dg] as $qui) {
+        $this->actingAs($qui)->postJson("/api/demandes/{$id}/decider", ['decision' => 'APPROUVEE'])->assertOk();
+    }
+    $doc = $this->actingAs($this->moi)->getJson("/api/demandes/{$id}")->json('data.mission.ordres.0.documents.0.id');
+    $pdf = $this->get("/api/documents/{$doc}/pdf")->assertOk()->getContent();
+    expect(preg_match_all('#/Type\s*/Page\b(?!s)#', $pdf))->toBe(1);
+});

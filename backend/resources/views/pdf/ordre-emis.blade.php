@@ -1,7 +1,7 @@
 @php
     $couleur = \App\Support\PdfAssets::couleur();
     $fcfa = fn (int $n) => number_format($n, 0, ',', ' ').' FCFA';
-    $champs = fn (array $liste) => array_chunk(array_filter($liste, fn ($v) => filled($v)), 2, true);
+    $champs = fn (array $liste) => array_chunk(array_filter($liste, fn ($v) => filled($v)), 3, true);
 @endphp
 <!DOCTYPE html>
 <html lang="fr">
@@ -16,7 +16,7 @@
         .avis { border: 1px solid #EBCF8A; background: #FBF3E0; color: #6B5010; padding: 7px 10px; margin-bottom: 12px; }
         h2 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: {{ $couleur }}; border-bottom: 1px solid #D5DBE1; padding-bottom: 3px; margin: 14px 0 6px; }
         table { width: 100%; border-collapse: collapse; }
-        .grille td { width: 50%; vertical-align: top; padding: 3px 8px 3px 0; }
+        .grille td { width: 33%; vertical-align: top; padding: 3px 8px 3px 0; }
         .label { font-size: 8.5px; color: #6b7280; }
         .value { font-weight: bold; }
         .liste th { font-size: 8.5px; color: #6b7280; text-align: left; padding: 4px 6px; background: #F3F5F7; }

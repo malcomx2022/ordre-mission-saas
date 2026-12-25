@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Agent;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -255,4 +256,14 @@ it('génère un lien de réinitialisation pointant vers la SPA avec l’email', 
         return str_contains($url, '/reinitialiser/')
             && str_contains($url, 'email='.urlencode($user->email));
     });
+});
+
+it('rend la fiche agent à la connexion et au rechargement, pour préremplir une demande', function () {
+    $agent = Agent::factory()->create();
+    $user = User::factory()->missionnaire()->create(['agent_id' => $agent->id]);
+    $attendu = ['id' => $agent->id, 'nom_complet' => $agent->nom_complet, 'matricule' => $agent->matricule];
+
+    $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'])
+        ->assertOk()->assertJsonPath('data.user.agent', $attendu);
+    $this->actingAs($user)->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.agent', $attendu);
 });

@@ -97,6 +97,7 @@ jobs:
           php artisan migrate --seed --force
           php artisan plateforme:verifier
           nohup php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/serve.log" 2>&1 &
+      - run: node scripts/recette/pilotes.cjs
       - run: node scripts/recette/rejeu-scenario.cjs
       - run: node scripts/recette/recette-api.cjs
       - name: Journaux du serveur

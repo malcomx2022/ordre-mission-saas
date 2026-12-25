@@ -1,15 +1,18 @@
 # Ordres de mission
 
-Application en ligne, partagée par plusieurs organisations, pour suivre les ordres de mission : retranscription,
-calcul des frais, circuit de validation, fichiers de paiement Mobile Money (MTN, Moov), preuves de mission et reliquats.
+Application en ligne, partagée par plusieurs organisations, pour mener une mission de bout en bout : demande,
+circuit d'approbation, ordre avec QR code, carnet sur téléphone, rapport validé ; et pour en payer les frais : calcul, états,
+fichiers Mobile Money (MTN, Moov), preuves et reliquats. Elle reprend aussi les ordres établis hors de la plateforme.
 
 - **Serveur** : Laravel 12, PHP 8.4, PostgreSQL — `backend/`
-- **Interface** : Vue 3, TypeScript, Tailwind, responsive — `frontend/`
+- **Interface** : Vue 3, TypeScript, Tailwind, responsive, installable — `frontend/`
 
 ## Principes
 
 - **Une organisation ne voit jamais les données d'une autre.** Chaque ligne porte son organisation et PostgreSQL
   refuse le reste, même si un écran ou une requête oublie de filtrer. Un test tente le croisement sur chaque route.
+- **Chaque organisation a ses règles** : catégories, zones, circuit et modèles d'ordre se règlent à l'écran, d'après l'un des
+  quatre modèles de départ.
 - **L'exploitant n'est pas un client.** Il crée et suspend les organisations et gère les sauvegardes, sans accès
   aux missions ni aux paiements.
 - **L'application prépare les paiements, elle ne les exécute pas** : elle produit les fichiers à déposer chez l'opérateur.
@@ -44,6 +47,7 @@ L'interface répond sur <http://localhost:5173>. Comptes de démonstration (mot 
 | `exploitant@demo.test` | plateforme |
 | `superadmin@demo.test`, `gestion@`, `controle@`, `daf@`, `dg@`, `finance@`, `lecteur@` | Agence de Démonstration Nord |
 | les mêmes en `@sud.demo.test` | seconde organisation de démonstration |
+| `agent@`, `responsable@`, `daf@`, `direction@`, `finance@`, `superadmin@` + `mairie.demo.test`, `pme.demo.test` ou `ong.demo.test` | trois organisations pilotes, une par modèle, prêtes pour une première demande |
 
 ## Tests
 
@@ -64,6 +68,7 @@ Recette sur l'API réelle et sauvegarde : [`scripts/recette`](scripts/recette/RE
 ## Documentation
 
 - [Installation et exploitation](docs/installation.md)
+- [Le parcours d'une mission](docs/parcours-mission.md)
 - [Circuits de validation](docs/circuits-validation.md) · [Preuves de mission](docs/preuves-mission.md) · [Avenants](docs/amendement-om.md)
 - [Rôles et permissions](docs/rbac-flexible.md) · [Part d'avance](docs/parametrage-part-avance.md) · [Exercice](docs/annee-fiscale.md) · [Catégories](docs/categories-indice.md)
 - API : `backend/docs/openapi.yaml`

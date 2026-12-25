@@ -186,7 +186,8 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        $user = $request->user();
+        // La fiche agent préremplit la demande de mission, le plus souvent faite pour soi.
+        $user = $request->user()->loadMissing('agent');
 
         // Une session reprise au rechargement doit savoir si l'enrôlement reste à faire.
         return $this->success((new UserResource($user))->resolve($request) + [

@@ -122,13 +122,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'personnel.gerer' },
   },
   {
-    path: '/agents/:id',
+    path: '/agents/:id(\\d+)',
     name: 'agent-detail',
     component: () => import('@/views/agents/AgentDetailView.vue'),
     meta: { auth: true, permission: 'personnel.consulter' },
   },
   {
-    path: '/agents/:id/modifier',
+    path: '/agents/:id(\\d+)/modifier',
     name: 'agent-edit',
     component: () => import('@/views/agents/AgentEditView.vue'),
     meta: { auth: true, permission: 'personnel.gerer' },
@@ -169,13 +169,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'demandes.creer' },
   },
   {
-    path: '/demandes/:id',
+    path: '/demandes/:id(\\d+)',
     name: 'demande',
     component: () => import('@/views/demandes/DemandeDetailView.vue'),
     meta: { auth: true, permission: ['demandes.creer', 'demandes.consulter', 'demandes.approuver'] },
   },
   {
-    path: '/demandes/:id/modifier',
+    path: '/demandes/:id(\\d+)/modifier',
     name: 'demande-modifier',
     component: () => import('@/views/demandes/DemandeFormView.vue'),
     meta: { auth: true, permission: 'demandes.creer' },
@@ -195,7 +195,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'carnet.consulter' },
   },
   {
-    path: '/carnet/:id',
+    path: '/carnet/:id(\\d+)',
     name: 'carnet-mission',
     component: () => import('@/views/carnet/CarnetDetailView.vue'),
     meta: { auth: true, permission: 'carnet.consulter' },
@@ -207,7 +207,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'comptes_rendus.valider' },
   },
   {
-    path: '/comptes-rendus/:id',
+    path: '/comptes-rendus/:id(\\d+)',
     name: 'compte-rendu',
     component: () => import('@/views/carnet/CompteRenduDetailView.vue'),
     meta: { auth: true, permission: 'comptes_rendus.valider' },
@@ -229,13 +229,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'om.retranscrire' },
   },
   {
-    path: '/ordres/:id',
+    path: '/ordres/:id(\\d+)',
     name: 'mission-detail',
     component: () => import('@/views/missions/MissionDetailView.vue'),
     meta: { auth: true, permission: 'om.consulter' },
   },
   {
-    path: '/ordres/:id/modifier',
+    path: '/ordres/:id(\\d+)/modifier',
     name: 'mission-edit',
     component: () => import('@/views/missions/MissionEditView.vue'),
     meta: { auth: true, permission: 'om.consulter' },
@@ -243,25 +243,25 @@ export const routes: RouteRecordRaw[] = [
   // Écrans de redirection vers la fiche : om.consulter suffit. Les guarder par
   // om.valider renverrait un 403 au DAF et au DG, qui n'ont pas cette clé.
   {
-    path: '/ordres/:id/valider-n1',
+    path: '/ordres/:id(\\d+)/valider-n1',
     name: 'mission-validate-n1',
     component: () => import('@/views/missions/MissionValidation1View.vue'),
     meta: { auth: true, permission: 'om.consulter' },
   },
   {
-    path: '/ordres/:id/valider-dg',
+    path: '/ordres/:id(\\d+)/valider-dg',
     name: 'mission-validate-dg',
     component: () => import('@/views/missions/MissionValidation2View.vue'),
     meta: { auth: true, permission: 'om.consulter' },
   },
   {
-    path: '/ordres/:id/pdf',
+    path: '/ordres/:id(\\d+)/pdf',
     name: 'mission-pdf',
     component: () => import('@/views/missions/MissionPdfView.vue'),
     meta: { auth: true, permission: 'om.consulter' },
   },
   {
-    path: '/ordres/:id/historique',
+    path: '/ordres/:id(\\d+)/historique',
     name: 'mission-history',
     component: () => import('@/views/missions/MissionHistoryView.vue'),
     meta: { auth: true, permission: 'om.consulter' },
@@ -342,7 +342,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'paiements.preuves' },
   },
   {
-    path: '/preuves/:id',
+    path: '/preuves/:id(\\d+)',
     name: 'preuve-verification',
     component: () => import('@/views/preuves/PreuveVerificationView.vue'),
     meta: { auth: true, permission: 'paiements.preuves' },
@@ -408,7 +408,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'audit.consulter' },
   },
   {
-    path: '/audit/:id',
+    path: '/audit/:id(\\d+)',
     name: 'audit-detail',
     component: () => import('@/views/audit/AuditDetailView.vue'),
     meta: { auth: true, permission: 'audit.consulter' },
@@ -430,7 +430,7 @@ export const routes: RouteRecordRaw[] = [
   {
     // Overrides de permissions par utilisateur (RBAC niveau 2). Atteinte depuis
     // la liste des utilisateurs ; l'édition exige roles.gerer (gardée en interne).
-    path: '/admin/utilisateurs/:id/permissions',
+    path: '/admin/utilisateurs/:id(\\d+)/permissions',
     name: 'admin-user-permissions',
     component: () => import('@/views/admin/UserPermissionsView.vue'),
     meta: { auth: true, permission: 'utilisateurs.gerer' },

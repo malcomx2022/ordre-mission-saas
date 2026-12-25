@@ -41,6 +41,7 @@ php artisan key:generate
 | `MFA_OBLIGATOIRE` | `true` |
 | `WORKFLOW_SEPARATION_TACHES`, `WORKFLOW_VALIDATION_PAR_OM` | `true`, `false` |
 | `MTN_COMPTE` | vide : chaque organisation règle le sien |
+| `INSCRIPTION_OUVERTE` | `false` si vous seul créez les organisations ; `true` exige un envoi d'e-mails qui fonctionne |
 | `EXPLOITANT_EMAIL`, `EXPLOITANT_NAME` | votre compte d'exploitant |
 
 L'interface et l'API doivent partager le même domaine principal (`app.exemple.tld` et
@@ -78,12 +79,18 @@ npm run build
 Déposez `dist/` sur le serveur web, renvoyez toute adresse inconnue vers `index.html`, et indiquez
 l'adresse de l'API dans `dist/runtime-config.js` (modifiable sans reconstruire).
 
+`index.html`, `sw.js` et `runtime-config.js` se servent avec `Cache-Control: no-cache` ; les fichiers de `assets/`, dont le
+nom change à chaque version, peuvent rester en cache un an. Un `sw.js` gardé en cache retarderait les mises à jour sur les
+téléphones. L'installation et le carnet hors connexion exigent **HTTPS**.
+
 ## 4. Première organisation
 
 1. L'exploitant se connecte, change son mot de passe et active la double authentification.
-2. *Plateforme › Organisations › Nouvelle organisation* : le mot de passe de l'administrateur client n'est affiché qu'une fois.
+2. *Plateforme › Organisations › Nouvelle organisation*, avec son modèle de départ : le mot de passe de l'administrateur client n'est affiché qu'une fois.
 3. Cet administrateur règle *Paramètres › Organisation* (nom, coordonnées, couleur) et *Paramètres › Paiements*
-   (compte émetteur MTN), vérifie son barème, puis crée ses comptes.
+   (compte émetteur MTN), saisit son barème, relit ses *Référentiels*, son *Circuit d'approbation* et ses *Modèles
+   d'ordre*, puis invite ses utilisateurs : chacun choisit son mot de passe depuis l'e-mail reçu.
+4. Il rattache chaque compte à sa fiche agent et donne à chaque agent son responsable : sans eux, ni carnet ni première étape du circuit.
 
 L'exploitant voit l'identité et le nombre de comptes de chaque organisation, jamais ses missions ni ses paiements.
 En revanche, une **sauvegarde contient toutes les organisations** : la protéger comme la base elle-même.

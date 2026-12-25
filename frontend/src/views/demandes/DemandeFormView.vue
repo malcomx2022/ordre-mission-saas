@@ -301,9 +301,9 @@ const LIEN_RETRAIT = 'shrink-0 w-10 h-10 rounded-lg flex items-center justify-ce
         <h2 class="font-display font-bold text-gray-800">Livrables attendus{{ requis('livrables') }}</h2>
         <p class="text-xs text-gray-500 font-body mb-4">Ce que la mission doit rapporter : compte rendu, relevé, liste de présence…</p>
         <ul class="space-y-3">
-          <li v-for="(l, i) in form.livrables" :key="i" class="flex items-end gap-2 sm:gap-3">
-            <label class="flex-1 min-w-0 block"><span :class="ETIQUETTE">Intitulé</span><input v-model="l.intitule" maxlength="200" :class="CHAMP"></label>
-            <label class="w-36 shrink-0 block"><span :class="ETIQUETTE">Échéance</span><input v-model="l.echeance" type="date" :class="CHAMP" class="!px-2"></label>
+          <li v-for="(l, i) in form.livrables" :key="i" class="flex flex-wrap items-end gap-2 sm:gap-3">
+            <label class="w-full sm:w-auto sm:flex-1 min-w-0 block"><span :class="ETIQUETTE">Intitulé</span><input v-model="l.intitule" maxlength="200" :class="CHAMP"></label>
+            <label class="flex-1 sm:flex-none sm:w-40 block"><span :class="ETIQUETTE">Échéance</span><input v-model="l.echeance" type="date" :class="CHAMP" class="!px-2"></label>
             <button type="button" :class="LIEN_RETRAIT" :aria-label="`Retirer le livrable ${i + 1}`" @click="form.livrables.splice(i, 1)">✕</button>
           </li>
         </ul>

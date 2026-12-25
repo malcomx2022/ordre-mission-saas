@@ -94,8 +94,8 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
     Route::prefix('plateforme')->middleware('permission:plateforme.gerer')->group(function () {
         Route::get('organisations', [OrganisationController::class, 'index']);
         Route::post('organisations', [OrganisationController::class, 'store']);
-        Route::post('organisations/{organisation}/suspendre', [OrganisationController::class, 'suspendre']);
-        Route::post('organisations/{organisation}/reactiver', [OrganisationController::class, 'reactiver']);
+        Route::post('organisations/{organisation}/suspendre', [OrganisationController::class, 'suspendre'])->whereNumber('organisation');
+        Route::post('organisations/{organisation}/reactiver', [OrganisationController::class, 'reactiver'])->whereNumber('organisation');
         Route::get('journal', [OrganisationController::class, 'journal']);
 
         // Sauvegardes : elles contiennent TOUTES les organisations.
