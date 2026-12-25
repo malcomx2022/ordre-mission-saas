@@ -5,15 +5,19 @@ namespace App\Services;
 use App\Jobs\SendNotification;
 use App\Models\Approbation;
 use App\Models\Demande;
+use App\Models\Depense;
 use App\Models\EtatPaiement;
+use App\Models\Liquidation;
 use App\Models\LotPaiement;
 use App\Models\Mission;
 use App\Models\Notification;
 use App\Models\OrdreMission;
+use App\Models\Pointage;
 use App\Models\Rapport;
 use App\Models\User;
 use App\Support\NotificationContenu;
 use App\Support\Parametres;
+use App\Support\Permissions;
 
 /**
  * Notifications e-mail des handoffs internes du workflow.
@@ -173,6 +177,75 @@ class NotificationService
         $this->prevenir([User::find($rapport->auteur_id)], $rapport->statut === 'VALIDE' ? 'rapport_valide' : 'rapport_a_completer', [
             'mission' => $rapport->mission->objet, 'motif' => $rapport->commentaire ?: '—',
         ]);
+    }
+
+    // ── Terrain, dépenses et liquidation (aucun montant : la cloche se lit aussi sur le téléphone) ──
+
+    /** Le responsable hiérarchique s'il peut constater ; à défaut, toute personne habilitée. */
+    public function passageSignale(Pointage $p): void
+    {
+        $type = $p->resultat === 'CORROBORE' ? 'arrivee_signalee' : 'passage_a_verifier';
+        $responsable = $p->ordreMission->agent->responsable;
+        $compte = $responsable ? User::where('agent_id', $responsable->id)->where('actif', true)->first() : null;
+        $compte !== null && $compte->hasPermission(Permissions::PRESENCES_VALIDER) && ! $p->mission->comprend($compte)
+            ? $this->prevenir([$compte], $type, $this->resumePassage($p))
+            : $this->notifier([Permissions::PRESENCES_VALIDER], $type, $this->resumePassage($p));
+    }
+
+    public function passageDecide(Pointage $p): void
+    {
+        $this->prevenirAgent($p->ordreMission, 'passage_decide', $this->resumePassage($p) + ['motif' => $p->motif ?: '—']);
+    }
+
+    public function depenseDeclaree(Depense $d): void
+    {
+        $this->notifier([Permissions::DEPENSES_VERIFIER], 'depense_a_verifier', $this->resumeOrdre($d->ordreMission));
+    }
+
+    public function depassementAAutoriser(Depense $d): void
+    {
+        $this->notifier([Permissions::LIQUIDATIONS_VALIDER], 'depassement_a_autoriser', $this->resumeOrdre($d->ordreMission) + ['libelle' => $d->libelle]);
+    }
+
+    public function depenseDecidee(Depense $d): void
+    {
+        $this->prevenirAgent($d->ordreMission, 'depense_decidee', $this->resumeOrdre($d->ordreMission) + [
+            'libelle' => $d->libelle, 'issue' => $d->statut === 'ACCEPTEE' ? 'acceptée' : 'refusée', 'motif' => (string) ($d->motif_autorisation ?? $d->motif),
+        ]);
+    }
+
+    public function liquidationAValider(Liquidation $l): void
+    {
+        $this->notifier([Permissions::LIQUIDATIONS_VALIDER], 'liquidation_a_valider', $this->resumeOrdre($l->ordreMission));
+    }
+
+    /** La personne qui l'a préparée ; validée, la personne en mission aussi. */
+    public function liquidationDecidee(Liquidation $l): void
+    {
+        $donnees = $this->resumeOrdre($l->ordreMission) + ['issue' => $l->statut === 'VALIDEE' ? 'validée' : 'renvoyée', 'motif' => (string) $l->commentaire];
+        $this->prevenir([User::find($l->preparee_par)], 'liquidation_decidee', $donnees);
+        if ($l->statut === 'VALIDEE') {
+            $this->prevenirAgent($l->ordreMission, 'liquidation_decidee', $donnees);
+        }
+    }
+
+    private function prevenirAgent(OrdreMission $ordre, string $type, array $donnees): void
+    {
+        $this->prevenir(User::where('agent_id', $ordre->agent_id)->get(), $type, $donnees);
+    }
+
+    /** @return array<string,mixed> */
+    private function resumePassage(Pointage $p): array
+    {
+        return $this->resumeOrdre($p->ordreMission) + [
+            'passage' => ($p->sens === 'ARRIVEE' ? 'arrivée' : 'départ').($p->lieu ? " à {$p->lieu}" : '').' le '.$p->date_passage->format('d/m/Y'), 'explication' => $p->explication,
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function resumeOrdre(OrdreMission $o): array
+    {
+        return ['reference_om' => $o->reference_om, 'agent' => $o->agent->nom_complet, 'mission' => $o->mission->objet];
     }
 
     /** @return array<string,mixed> */

@@ -50,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
         Route::patterns(array_fill_keys([
             'agent', 'audit', 'bareme', 'delegation', 'demande', 'document', 'entree', 'etat', 'invitation', 'livrable',
             'lot', 'mission', 'modele', 'notification', 'ordre', 'preuve', 'rapport', 'user', 'versement',
+            'depense', 'liquidation', 'pointage', 'qr', 'visa',
         ], '[0-9]{1,18}'));
 
         // Politique de mot de passe par défaut (application financière) :

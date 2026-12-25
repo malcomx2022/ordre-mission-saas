@@ -17,6 +17,8 @@ final class NotificationContenu
         'om_valide', 'om_rejete', 'lot_confirme', 'trop_percu_cree',
         'demande_a_approuver', 'demande_approuvee', 'demande_a_corriger', 'demande_refusee', 'ordre_emis',
         'rapport_soumis', 'rapport_a_completer', 'rapport_valide',
+        'arrivee_signalee', 'passage_a_verifier', 'passage_decide',
+        'depense_a_verifier', 'depense_decidee', 'depassement_a_autoriser', 'liquidation_a_valider', 'liquidation_decidee',
     ];
 
     /** @param  array<string,mixed>  $data */
@@ -38,6 +40,14 @@ final class NotificationContenu
             'rapport_soumis' => "Rapport de mission à valider — {$data['mission']}",
             'rapport_a_completer' => "Rapport de mission à compléter — {$data['mission']}",
             'rapport_valide' => "Rapport de mission validé — {$data['mission']}",
+            'arrivee_signalee' => "Passage constaté — {$data['agent']}",
+            'passage_a_verifier' => "Passage à vérifier — {$data['agent']}",
+            'passage_decide' => "Passage examiné — {$data['mission']}",
+            'depense_a_verifier' => "Dépense à vérifier — {$data['agent']}",
+            'depense_decidee' => "Dépense examinée — {$data['mission']}",
+            'depassement_a_autoriser' => "Dépassement de budget à autoriser — {$data['mission']}",
+            'liquidation_a_valider' => "Liquidation à valider — {$data['reference_om']}",
+            'liquidation_decidee' => "Liquidation {$data['issue']} — {$data['reference_om']}",
             default => 'Notification',
         };
     }
@@ -61,6 +71,14 @@ final class NotificationContenu
             'rapport_soumis' => "{$data['auteur']} a rendu le rapport de la mission « {$data['mission']} ». Il attend une validation.",
             'rapport_a_completer' => "Le rapport de la mission « {$data['mission']} » vous est renvoyé. À compléter : {$data['motif']}",
             'rapport_valide' => "Le rapport de la mission « {$data['mission']} » est validé.",
+            'arrivee_signalee' => "{$data['agent']}, mission « {$data['mission']} » : {$data['passage']}. {$data['explication']}",
+            'passage_a_verifier' => "{$data['agent']}, mission « {$data['mission']} » : {$data['passage']}. {$data['explication']} Ouvrez l’écran Présences pour décider.",
+            'passage_decide' => "Mission « {$data['mission']} » : {$data['passage']}. {$data['explication']} Motif : {$data['motif']}",
+            'depense_a_verifier' => "{$data['agent']} a déclaré une dépense pour la mission « {$data['mission']} ».",
+            'depense_decidee' => "Votre dépense « {$data['libelle']} » (mission « {$data['mission']} ») est {$data['issue']}. {$data['motif']}",
+            'depassement_a_autoriser' => "La dépense « {$data['libelle']} » de {$data['agent']} dépasse le budget approuvé de la mission « {$data['mission']} ». Elle attend votre autorisation.",
+            'liquidation_a_valider' => "La liquidation de l’ordre {$data['reference_om']} ({$data['agent']}, mission « {$data['mission']} ») attend votre validation.",
+            'liquidation_decidee' => "La liquidation de l’ordre {$data['reference_om']} ({$data['agent']}, mission « {$data['mission']} ») est {$data['issue']}. {$data['motif']}",
             default => 'Notification du système Ordres de mission.',
         };
     }

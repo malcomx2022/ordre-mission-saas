@@ -160,6 +160,34 @@ class Parametres
         return true;
     }
 
+    /** Réglages numériques de la présence : clé => [défaut, minimum, maximum, libellé]. */
+    public const PRESENCE = [
+        'presenceRayon' => [500, 50, 50000, 'Le périmètre autour du lieu prévu (mètres)'],
+        'presencePrecision' => [200, 10, 5000, 'L’imprécision admise (mètres)'],
+        'presenceConservation' => [90, 1, 3650, 'La conservation des positions (jours)'],
+        'presenceValiditeVisa' => [15, 1, 90, 'La validité d’un lien d’accueil (jours)'],
+    ];
+
+    /**
+     * Présence sur le terrain. La collecte de la POSITION est coupée par défaut : l'organisation
+     * qui l'active en a informé ses agents. Sans elle, codes, visas et attestations suffisent.
+     *
+     * @return array{active:bool, position:bool, depart:bool, rayon:int, precision_max:int, conservation:int, validite_visa:int}
+     */
+    public static function presence(): array
+    {
+        $r = self::reglages();
+        $n = fn (string $cle) => self::versEntier($r[$cle] ?? null) ?? self::PRESENCE[$cle][0];
+
+        return [
+            'active' => ($r['presenceActive'] ?? true) !== false,
+            'position' => ($r['presencePosition'] ?? false) === true,
+            'depart' => ($r['presenceDepart'] ?? false) === true,
+            'rayon' => $n('presenceRayon'), 'precision_max' => $n('presencePrecision'),
+            'conservation' => $n('presenceConservation'), 'validite_visa' => $n('presenceValiditeVisa'),
+        ];
+    }
+
     /** Chiffrements proposés par l'écran Messagerie. */
     public const CHIFFREMENTS_SMTP = ['TLS', 'SSL', 'Aucun'];
 

@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\EtatPaiement;
 use App\Models\LotPaiement;
 use App\Models\Mission;
-use App\Models\OmPreuve;
 use App\Models\OrdreMission;
 use App\Models\User;
 use App\Models\Versement;
@@ -86,7 +85,7 @@ class LotPaiementService
             ->whereHas('ordreMission', fn ($q) => $q->where('mission_id', $missionId)
                 ->whereNotIn('statut', ['REJETE', 'ANNULE'])
                 ->where(fn ($qq) => $qq
-                    ->whereDoesntHave('preuves', fn ($p) => $p->where('statut', OmPreuve::ACCEPTEE))
+                    ->whereNot(fn ($j) => $j->justifies())
                     ->when($references !== null, fn ($w) => $w->orWhereNotIn('reference_om', $references))))
             ->count();
     }
@@ -180,10 +179,17 @@ class LotPaiementService
     /**
      * Confirmation manuelle après dépôt réussi sur la plateforme opérateur.
      * Lot + versements -> CONFIRME, date_paiement renseignée.
+     *
+     * Rapprochement d'un relevé (RapprochementService) : les versements en échec sortent du lot
+     * et redeviennent payables dans un lot complémentaire ; les autres portent la référence de
+     * l'opérateur.
+     *
+     * @param  list<int>  $echecs  versements que l'opérateur n'a pas payés
+     * @param  array<int,string>  $references  versement => transaction de l'opérateur
      */
-    public function confirmer(LotPaiement $lot, User $user): LotPaiement
+    public function confirmer(LotPaiement $lot, User $user, array $echecs = [], array $references = []): LotPaiement
     {
-        $lot = DB::transaction(function () use ($lot, $user) {
+        $lot = DB::transaction(function () use ($lot, $user, $echecs, $references) {
             $lot = LotPaiement::lockForUpdate()->findOrFail($lot->id);
 
             // Seul un lot GÉNÉRÉ se confirme : un lot déjà confirmé (anti-double-
@@ -201,6 +207,12 @@ class LotPaiementService
             );
 
             $now = now();
+
+            Versement::with('ordreMission.agent')->where('lot_id', $lot->id)->where('statut', 'GENERE')->whereIn('id', $echecs)->get()
+                ->each(fn (Versement $v) => $this->remettreAPayer($v, ['lot_id' => null]));
+            foreach ($references as $id => $reference) {
+                Versement::where('lot_id', $lot->id)->where('statut', 'GENERE')->whereKey($id)->update(['reference_operateur' => $reference]);
+            }
 
             // OM concernés par ce lot, avant la mise à jour des statuts.
             $omIds = Versement::where('lot_id', $lot->id)->pluck('ordre_mission_id')->unique();
@@ -227,7 +239,7 @@ class LotPaiementService
                 'operateur' => $lot->operateur,
                 'montant_total' => $lot->montant_total,
                 'date_paiement' => $now->toISOString(),
-            ]);
+            ] + ($echecs === [] ? [] : ['nb_echecs' => count($echecs)]));
 
             return $lot->fresh();
         });
@@ -236,6 +248,17 @@ class LotPaiementService
         $this->notifications->lotConfirme($lot->load('mission'));
 
         return $lot;
+    }
+
+    /** Non payé : le versement attend de nouveau, avec les coordonnées COURANTES de l'agent. */
+    private function remettreAPayer(Versement $v, array $champs = []): void
+    {
+        $agent = $v->ordreMission?->agent;
+        $v->update($champs + [
+            'statut' => 'EN_ATTENTE',
+            'telephone' => $agent->telephone ?? $v->telephone,
+            'operateur' => $agent->operateur ?? $v->operateur,
+        ]);
     }
 
     /** Marque un lot en ERREUR (autorise une régénération ultérieure). */
@@ -263,14 +286,7 @@ class LotPaiementService
                 ->where('lot_id', $lot->id)
                 ->where('statut', 'GENERE')
                 ->get()
-                ->each(function (Versement $v) {
-                    $agent = $v->ordreMission?->agent;
-                    $v->update([
-                        'statut' => 'EN_ATTENTE',
-                        'telephone' => $agent->telephone ?? $v->telephone,
-                        'operateur' => $agent->operateur ?? $v->operateur,
-                    ]);
-                });
+                ->each(fn (Versement $v) => $this->remettreAPayer($v));
 
             return $lot;
         });

@@ -29,4 +29,12 @@ export const NOTIFICATIONS_CIRCUIT: NotificationCircuit[] = [
   { id: 13, name: 'Rapport à valider', subject: 'Rapport de mission à valider — {mission}', type: 'rapport_soumis', destinataires: 'comptes_rendus.valider, hors participants' },
   { id: 14, name: 'Rapport à compléter', subject: 'Rapport de mission à compléter — {mission}', type: 'rapport_a_completer', destinataires: 'participants' },
   { id: 15, name: 'Rapport validé', subject: 'Rapport de mission validé — {mission}', type: 'rapport_valide', destinataires: 'participants' },
+  { id: 16, name: 'Passage constaté', subject: 'Passage constaté — {agent}', type: 'arrivee_signalee', destinataires: 'responsable hiérarchique, à défaut presences.valider' },
+  { id: 17, name: 'Passage à vérifier', subject: 'Passage à vérifier — {agent}', type: 'passage_a_verifier', destinataires: 'responsable hiérarchique, à défaut presences.valider' },
+  { id: 18, name: 'Passage examiné', subject: 'Passage examiné — {mission}', type: 'passage_decide', destinataires: 'personne en mission' },
+  { id: 19, name: 'Dépense à vérifier', subject: 'Dépense à vérifier — {agent}', type: 'depense_a_verifier', destinataires: 'depenses.verifier' },
+  { id: 20, name: 'Dépense examinée', subject: 'Dépense examinée — {mission}', type: 'depense_decidee', destinataires: 'personne en mission' },
+  { id: 21, name: 'Dépassement à autoriser', subject: 'Dépassement de budget à autoriser — {mission}', type: 'depassement_a_autoriser', destinataires: 'liquidations.valider' },
+  { id: 22, name: 'Liquidation à valider', subject: 'Liquidation à valider — {reference_om}', type: 'liquidation_a_valider', destinataires: 'liquidations.valider' },
+  { id: 23, name: 'Liquidation décidée', subject: 'Liquidation {issue} — {reference_om}', type: 'liquidation_decidee', destinataires: 'préparateur ; personne en mission si elle est validée' },
 ]

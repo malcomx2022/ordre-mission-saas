@@ -49,6 +49,11 @@ const ROUTES_LIBRES = [
     'api/demandes/{demande}',         // même règle, contrôlée par DemandeController::visible
     'api/documents/{document}/pdf',   // bénéficiaire, demandeur ou droit de consultation
     'api/livrables/{livrable}/fichier', // participant ou validateur
+    'api/passages/{pointage}/piece',  // personne concernée ou presences.valider
+    'api/depenses/{depense}/piece',   // personne concernée ou liquidations.consulter
+    'api/accueil/lire',               // public : visa d'accueil, jeton du lien reçu
+    'api/accueil/signer',             // public : même jeton
+    'api/accueil/attestation',        // public : même jeton, une fois signé
 ];
 
 /** URI => clés de permission exigées, pour toutes les routes de l'API. */

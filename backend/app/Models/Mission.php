@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Une mission (événement) regroupe N ordres de mission individuels
@@ -35,6 +36,10 @@ class Mission extends Model
         'vehicule_id',
         'annulee_le',
         'motif_annulation',
+        'close_le',
+        'close_par_nom',
+        'cloture_synthese',
+        'cloture_sceau',
     ];
 
     protected function casts(): array
@@ -44,6 +49,8 @@ class Mission extends Model
             'date_retour' => 'date',
             'prise_en_charge_tiers' => 'boolean',
             'annulee_le' => 'datetime',
+            'close_le' => 'datetime',
+            'cloture_synthese' => 'array',
         ];
     }
 
@@ -56,6 +63,35 @@ class Mission extends Model
     public function estInterne(): bool
     {
         return $this->origine === 'INTERNE';
+    }
+
+    public function passages(): HasMany
+    {
+        return $this->hasMany(Pointage::class)->orderBy('date_passage')->orderBy('id');
+    }
+
+    /** Ordres en vigueur. */
+    public function ordresActifs(): HasMany
+    {
+        return $this->ordresMission()->whereNotIn('statut', ['REJETE', 'ANNULE'])->orderBy('id');
+    }
+
+    /** Cette personne part-elle dans la mission ? Alors elle n'y constate, ne vérifie ni ne valide rien. */
+    public function comprend(User $user): bool
+    {
+        return $user->agent_id !== null && $this->ordresMission()->where('agent_id', $user->agent_id)->exists();
+    }
+
+    public function exigerEnVigueur(): void
+    {
+        $motif = match (true) {
+            $this->annulee_le !== null => 'Cette mission est annulée.',
+            $this->close_le !== null => 'Le dossier de cette mission est clos : il ne reçoit plus aucune écriture.',
+            default => null,
+        };
+        if ($motif !== null) {
+            throw ValidationException::withMessages(['mission' => [$motif]]);
+        }
     }
 
     /** Demande d'origine et avenants. */

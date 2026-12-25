@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\EtatPaiement;
 use App\Models\Mission;
-use App\Models\OmPreuve;
 use App\Models\OrdreMission;
 use App\Models\User;
 use App\Support\Workflow;
@@ -97,6 +96,17 @@ class EtatPaiementService
                 ]);
             }
 
+            // Mission née ici : un seul état pour tous. Un ordre laissé de côté ne trouverait plus
+            // d'état où figurer, et son dossier ne se clôturerait jamais.
+            if ($tranche === EtatPaiement::TRANCHE_RELIQUAT && $mission->estInterne()) {
+                $restants = $ordres->reject(fn (OrdreMission $om) => $om->retenuAuxReliquats())->pluck('reference_om');
+                if ($restants->isNotEmpty()) {
+                    throw ValidationException::withMessages([
+                        'etat' => ['L’état des reliquats s’établit quand chaque ordre est liquidé et sa preuve de mission acceptée. Restent : '.$restants->implode(', ').'.'],
+                    ]);
+                }
+            }
+
             $champs = $this->instantane($ordres, $tranche);
 
             if ($champs['nb_beneficiaires'] === 0) {
@@ -185,12 +195,9 @@ class EtatPaiementService
             ], $this->montantsTranche($ordres, $tranche));
         }
 
-        $ordres->loadMissing(['agent', 'preuves']);
+        $ordres->loadMissing(['agent', 'preuves', 'mission', 'liquidation']);
 
-        [$retenus, $exclus] = $ordres->partition(
-            fn (OrdreMission $om) => (int) $om->reliquat <= 0
-                || $om->preuves->contains('statut', OmPreuve::ACCEPTEE),
-        );
+        [$retenus, $exclus] = $ordres->partition(fn (OrdreMission $om) => $om->retenuAuxReliquats());
 
         return array_merge([
             'nb_beneficiaires' => $retenus->count(),

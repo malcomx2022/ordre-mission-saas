@@ -66,6 +66,8 @@ class SettingsController extends Controller
             'controleurNom', 'controleurPrenoms', 'controleurFonction',
             'dafNom', 'dafPrenoms', 'dafFonction',
             'dgNom', 'dgPrenoms', 'dgFonction',
+            // Présence sur le terrain.
+            'presenceActive', 'presencePosition', 'presenceDepart', ...array_keys(Parametres::PRESENCE),
         ];
 
         $entrant = array_intersect_key($request->all(), array_flip($clesAutorisees));
@@ -136,7 +138,7 @@ class SettingsController extends Controller
             throw ValidationException::withMessages(['mtnCompte' => 'Le compte émetteur ne contient que des lettres, chiffres, espaces et tirets (40 caractères au plus).']);
         }
 
-        foreach (['mtnEnabled', 'moovEnabled', 'logConnections', 'maintenanceMode'] as $cle) {
+        foreach (['mtnEnabled', 'moovEnabled', 'logConnections', 'maintenanceMode', 'presenceActive', 'presencePosition', 'presenceDepart'] as $cle) {
             if (array_key_exists($cle, $entrant) && ! is_bool($entrant[$cle])) {
                 throw ValidationException::withMessages([$cle => 'Valeur attendue : vrai ou faux.']);
             }
@@ -145,6 +147,9 @@ class SettingsController extends Controller
         $bornes = [
             'sessionDuration' => [Parametres::SESSION_MIN, Parametres::SESSION_MAX, 'La durée de session (minutes)'],
         ];
+        foreach (Parametres::PRESENCE as $cle => [, $min, $max, $libelle]) {
+            $bornes[$cle] = [$min, $max, $libelle];
+        }
         foreach ($bornes as $cle => [$min, $max, $libelle]) {
             if (array_key_exists($cle, $entrant)) {
                 $n = $this->versEntier($entrant[$cle]);

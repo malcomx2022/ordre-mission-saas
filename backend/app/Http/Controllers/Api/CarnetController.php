@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\CarnetService;
 use App\Services\DocumentService;
 use App\Support\CodeQr;
+use App\Support\Parametres;
 use App\Support\Permissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class CarnetController extends Controller
 {
-    private const RELATIONS = ['ordresMission.agent', 'ordresMission.documentValide', 'etapes', 'livrables', 'rapport', 'vehicule', 'projet'];
+    private const RELATIONS = ['ordresMission.agent', 'ordresMission.documentValide', 'ordresMission.passages', 'etapes', 'livrables', 'rapport', 'vehicule', 'projet'];
 
     public function __construct(private readonly CarnetService $service, private readonly DocumentService $documents) {}
 
@@ -147,9 +148,14 @@ class CarnetController extends Controller
                 'verification' => $this->documents->adresse($document), 'qr' => CodeQr::dataUri($this->documents->adresse($document)),
             ] : null,
             'etapes' => $m->etapes->map(fn ($e) => [
-                'lieu' => $e->lieu, 'date_arrivee' => $e->date_arrivee->toDateString(), 'date_depart' => $e->date_depart->toDateString(),
+                'id' => $e->id, 'lieu' => $e->lieu, 'date_arrivee' => $e->date_arrivee->toDateString(), 'date_depart' => $e->date_depart->toDateString(),
                 'activites' => $e->activites, 'contact_nom' => $e->contact_nom, 'contact_telephone' => $e->contact_telephone,
             ]),
+            // Passages sans coordonnées ; les réglages disent ce que le téléphone peut proposer.
+            'passages' => $ordre->passages->map(PresenceController::presenter(...)),
+            'presence' => array_intersect_key(Parametres::presence(), array_flip(['active', 'position', 'depart', 'conservation'])) + [
+                'ouverte' => $m->close_le === null && ! $this->annulee($m, $user->agent_id),
+            ],
             'livrables' => $this->livrables($m),
             'rapport' => $m->rapport ? $this->presenterRapport($m->rapport) : null,
             'rapport_ouvert' => ! $this->annulee($m, $user->agent_id) && in_array($m->rapport?->statut, [null, ...Rapport::MODIFIABLES], true),

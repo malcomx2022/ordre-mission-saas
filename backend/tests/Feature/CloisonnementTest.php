@@ -8,8 +8,10 @@ use App\Models\CentreCout;
 use App\Models\Circuit;
 use App\Models\Delegation;
 use App\Models\Demande;
+use App\Models\Depense;
 use App\Models\EtatPaiement;
 use App\Models\Invitation;
+use App\Models\Liquidation;
 use App\Models\LotPaiement;
 use App\Models\Mission;
 use App\Models\ModeleOm;
@@ -18,12 +20,16 @@ use App\Models\OmAmendement;
 use App\Models\OmPreuve;
 use App\Models\OrdreMission;
 use App\Models\Organisation;
+use App\Models\Pointage;
 use App\Models\Projet;
+use App\Models\QrCode;
 use App\Models\Rapport;
+use App\Models\RelevePaiement;
 use App\Models\Site;
 use App\Models\User;
 use App\Models\Vehicule;
 use App\Models\Versement;
+use App\Models\VisaAccueil;
 use App\Services\DocumentService;
 use App\Services\ModeleOmService;
 use App\Support\Compteur;
@@ -52,6 +58,7 @@ const OBJETS = [
     'user' => 'user', 'versement' => 'versement',
     'demande' => 'demande', 'document' => 'document', 'livrable' => 'livrable', 'rapport' => 'rapport',
     'modele' => 'modele', 'delegation' => 'delegation', 'invitation' => 'invitation',
+    'pointage' => 'pointage', 'depense' => 'depense', 'liquidation' => 'liquidation', 'qr' => 'qr', 'visa' => 'visa',
 ];
 
 /** Lectures sans identifiant : la réponse ne contient rien de B. Valeur : requête. */
@@ -67,12 +74,14 @@ const LECTURES = [
     'rapports/trop-percus' => '', 'rapports/zones' => '',
     'referentiels' => '', 'demandes' => '?vue=toutes', 'demandes/agents' => '', 'circuit' => '', 'delegations' => '',
     'modeles-om' => '', 'carnet' => '', 'comptes-rendus' => '', 'admin/invitations' => '',
+    'presences' => '?resultat=A_VERIFIER', 'presences/qr' => '', 'depenses' => '', 'liquidations' => '?vue=A_VALIDER', 'dossiers' => '',
 ];
 
 /** Lectures où B voit bien ses propres données : prouve que l'absence chez A n'est pas un vide général. */
 const TEMOINS = [
     'admin/users', 'agents', 'agents/recherche', 'audit', 'missions', 'ordres', 'paiements/historique',
     'referentiels', 'demandes', 'demandes/agents', 'circuit', 'modeles-om', 'carnet', 'comptes-rendus', 'admin/invitations',
+    'presences', 'presences/qr', 'depenses', 'liquidations', 'dossiers',
     'preuves', 'rapports/agents', 'rapports/imputations', 'admin/settings', 'admin/parametres/application',
 ];
 
@@ -96,6 +105,8 @@ const TRAITEES_AILLEURS = [
     // Liens publics (InscriptionTest) et vérification d'un QR code (« limite la vérification »).
     'GET inscription/modeles', 'POST inscription', 'POST inscription/lire', 'POST inscription/confirmer', 'POST invitation/lire', 'POST invitation/accepter',
     'GET verifier/{organisation}/{code}',
+    // Visa d'accueil et code affiché sur place (« limite le visa d'accueil »).
+    'POST accueil/lire', 'POST accueil/signer', 'POST accueil/attestation', 'POST presences/qr',
     // Portail public (« portail »).
     'POST portail/acces', 'GET portail/ordre', 'POST portail/preuves',
     // Session du seul compte connecté (AuthTest, DoubleAuthentificationTest).
@@ -110,6 +121,7 @@ const TABLES = [
     'categories', 'types_prise_en_charge', 'centres_couts', 'projets', 'sites', 'vehicules', 'invitations', 'circuits', 'circuit_etapes',
     'delegations', 'modeles_om', 'modele_om_versions', 'demandes', 'demande_participants', 'etapes', 'approbations', 'documents_emis',
     'rapports', 'livrables', 'compteurs',
+    'qr_codes', 'visas_accueil', 'pointages', 'depenses', 'liquidations', 'releves_paiement',
 ];
 
 /** @return array<int,array{0:string,1:string}> [méthode, uri sans api/] */
@@ -156,7 +168,7 @@ beforeEach(function () {
         Circuit::sole()->etapes()->update(['libelle' => 'SECRETB étape']);
         Compteur::suivant('SECRETB');
 
-        $mission = Mission::factory()->create(['objet' => 'SECRETB mission', 'imputation_budgetaire' => 'SECRETB-IMP']);
+        $mission = Mission::factory()->create(['origine' => 'INTERNE', 'objet' => 'SECRETB mission', 'imputation_budgetaire' => 'SECRETB-IMP']);
         $ordre = OrdreMission::factory()->create([
             'mission_id' => $mission->id, 'agent_id' => $agent->id, 'reference_om' => 'SECRETB-OM', 'statut' => 'VALIDE',
         ]);
@@ -186,6 +198,12 @@ beforeEach(function () {
             'user' => $user, 'agent' => $agent, 'mission' => $mission, 'ordre' => $ordre, 'lot' => $lot,
             'versement' => Versement::factory()->confirme()->create(['ordre_mission_id' => $ordre->id, 'lot_id' => $lot->id, 'date_paiement' => '2026-06-10']),
             'etat' => EtatPaiement::create(['mission_id' => $mission->id, 'tranche' => 'AVANCE', 'numero' => 'SECRETB-ET', 'statut' => 'BROUILLON', 'nb_beneficiaires' => 1, 'montant_total' => 135000, 'montant_avance' => 94500, 'montant_reliquat' => 40500, 'lignes' => []]),
+            'qr' => QrCode::create(['code' => 'SECRETBQR', 'site_id' => Site::sole()->id, 'lieu' => 'SECRETB', 'expire_le' => now()->addDay(), 'cree_par_nom' => 'SECRETB']),
+            'visa' => VisaAccueil::create(['mission_id' => $mission->id, 'lieu' => 'SECRETB', 'contact_nom' => 'SECRETB', 'emis_par_responsable' => true, 'jeton_hash' => hash('sha256', 'jeton-b'), 'expire_le' => now()->addDay(), 'emis_par_nom' => 'SECRETB']),
+            'pointage' => Pointage::create(['mission_id' => $mission->id, 'ordre_mission_id' => $ordre->id, 'sens' => 'ARRIVEE', 'methode' => 'DECLARATION', 'lieu' => 'SECRETB', 'date_passage' => '2026-06-01', 'enregistre_le' => now(), 'enregistre_par_nom' => 'SECRETB', 'resultat' => 'A_VERIFIER', 'explication' => 'SECRETB', 'chemin' => 'livrables/SECRETB.pdf', 'nom_original' => 'SECRETB.pdf', 'mime' => 'application/pdf']),
+            'depense' => Depense::create(['mission_id' => $mission->id, 'ordre_mission_id' => $ordre->id, 'nature' => 'AUTRE', 'libelle' => 'SECRETB', 'date_depense' => '2026-06-01', 'montant' => 100, 'saisie_par_nom' => 'SECRETB', 'chemin' => 'livrables/SECRETB.pdf', 'nom_original' => 'SECRETB.pdf', 'mime' => 'application/pdf']),
+            'liquidation' => Liquidation::create(['mission_id' => $mission->id, 'ordre_mission_id' => $ordre->id, 'jours_prevus' => 3, 'jours_retenus' => 3, 'indemnites' => 1, 'frais' => 0, 'total' => 1, 'avance' => 1, 'solde' => 0, 'preparee_par_nom' => 'SECRETB', 'preparee_le' => now()]),
+            'releve' => RelevePaiement::create(['lot_id' => $lot->id, 'nom_original' => 'SECRETB.csv', 'empreinte' => str_repeat('b', 64), 'lignes' => [], 'importe_par_nom' => 'SECRETB']),
             'preuve' => OmPreuve::factory()->create(['ordre_mission_id' => $ordre->id, 'nom_original' => 'SECRETB.pdf']),
             'notification' => Notification::factory()->create(['user_id' => $user->id, 'titre' => 'SECRETB']),
             'bareme' => Bareme::factory()->create(['categorie' => 'INDICE_SUP_800', 'zone_code' => 'INTERIEUR', 'type_prise_en_charge' => 'JOURNEE_COMPLETE', 'taux_journalier' => 45001]),
@@ -228,6 +246,8 @@ it('répond 404 pour tout objet d’une autre organisation, sans rien modifier',
         }
         $testees++;
         $url = '/api/'.str_replace('{'.$parametre.'}', (string) $this->b[OBJETS[$parametre]]->id, $uri);
+        // Second identifiant éventuel : un nombre, pour que la route corresponde bien.
+        $url = preg_replace('/\{\w+\}/', '1', $url);
         // Limiteurs de débit : hors sujet ici.
         Cache::flush();
         $reponse = $this->actingAs($this->a)->json($methode, $url, ['actif' => false, 'motif' => 'tentative de croisement', 'numero' => 'X', 'tranche' => 'AVANCE']);
@@ -313,6 +333,19 @@ it('refuse les identifiants d’une autre organisation dans une demande, un circ
     $this->postJson('/api/demandes/chevauchements', ['agents' => [$this->b['agent']->id], 'date_depart' => '2026-01-01', 'date_retour' => '2026-12-31'])->assertOk()->assertJsonPath('data', []);
 
     expect(empreinteDeB($this->orgB))->toEqual($avant);
+});
+
+it('limite le visa d’accueil et le code affiché sur place à leur organisation', function () {
+    $lire = fn (string $org) => $this->postJson('/api/accueil/lire', ['organisation' => $org, 'jeton' => 'jeton-b']);
+    $lire('org-test')->assertNotFound();
+    $lire('inconnue')->assertNotFound();
+    $lire('org-b')->assertOk()->assertJsonPath('data.lieu', 'SECRETB');
+    foreach (['signer', 'attestation'] as $r) {
+        $this->postJson("/api/accueil/{$r}", ['organisation' => 'org-test', 'jeton' => 'jeton-b'])->assertNotFound();
+    }
+    $this->actingAs($this->a)->postJson('/api/presences/qr', ['mission_id' => $this->b['mission']->id, 'heures' => 1])->assertNotFound();
+    $this->postJson('/api/presences/qr', ['site_id' => $this->b['qr']->site_id, 'heures' => 1])->assertNotFound();
+    expect(QrCode::where('code', 'SECRETBQR')->exists())->toBeFalse();
 });
 
 it('limite la vérification d’un QR code à l’organisation de son adresse', function () {

@@ -79,6 +79,10 @@ tags:
     description: Modèles d'ordre versionnés, documents émis, vérification publique
   - name: Carnet
     description: Missions du compte connecté, rapport et livrables — sans aucun montant
+  - name: Présences
+    description: Passages, codes temporaires, visas d'accueil et attestations — un constat, jamais un paiement
+  - name: Dépenses et liquidation
+    description: Frais réels, compte final de chaque ordre, dossier et clôture (missions nées dans la plateforme)
   - name: Agents
     description: Référentiel des bénéficiaires (téléphone et opérateur font foi)
   - name: Missions
@@ -304,6 +308,10 @@ components:
         - referentiels.gerer
         - circuits.gerer
         - modeles.gerer
+        - presences.valider
+        - liquidations.consulter
+        - depenses.verifier
+        - liquidations.valider
 
     # ── Demandes, circuit et carnet ──
     Option:
@@ -494,6 +502,67 @@ components:
         livrables: { type: array, items: { $ref: '#/components/schemas/Livrable' } }
         rapport: { allOf: [{ $ref: '#/components/schemas/Rapport' }], nullable: true }
         rapport_ouvert: { type: boolean }
+        passages: { type: array, items: { $ref: '#/components/schemas/Passage' } }
+        presence: { type: object, description: 'Ce que le téléphone peut proposer : active, position, depart, conservation (jours), ouverte.' }
+    Passage:
+      type: object
+      description: Passage signalé ou constaté. Aucune coordonnée ici ; `GET /presences` les donne à qui constate, jusqu'à leur effacement.
+      properties:
+        id: { type: integer }
+        etape_id: { type: integer, nullable: true }
+        sens: { type: string, enum: [ARRIVEE, DEPART] }
+        methode: { type: string, enum: [POSITION, QR, VISA, DECLARATION, EXCEPTION] }
+        lieu: { type: string, nullable: true }
+        date: { type: string, format: date }
+        enregistre_le: { type: string, format: date-time }
+        enregistre_par: { type: string }
+        resultat: { type: string, enum: [CORROBORE, A_VERIFIER, JUSTIFICATIF_REQUIS, ECARTE] }
+        explication: { type: string }
+        note: { type: string, nullable: true }
+        piece: { type: string, nullable: true }
+        motif: { type: string, nullable: true }
+        decide_par: { type: string, nullable: true }
+        decide_le: { type: string, format: date-time, nullable: true }
+        contestation: { type: string, nullable: true }
+    Depense:
+      type: object
+      properties:
+        id: { type: integer }
+        nature: { type: string }
+        nature_libelle: { type: string }
+        libelle: { type: string }
+        date_depense: { type: string, format: date }
+        montant: { type: integer }
+        montant_retenu: { type: integer, nullable: true }
+        statut: { type: string, enum: [SOUMISE, A_AUTORISER, ACCEPTEE, REFUSEE] }
+        motif: { type: string, nullable: true }
+        motif_autorisation: { type: string, nullable: true }
+        sans_justificatif: { type: string, nullable: true }
+        piece: { type: string, nullable: true }
+        saisie_par: { type: string }
+        verifiee_par: { type: string, nullable: true }
+        autorisee_par: { type: string, nullable: true }
+    Liquidation:
+      type: object
+      description: Solde = indemnités + frais retenus − avance versée ; négatif, c'est un trop-perçu.
+      properties:
+        id: { type: integer }
+        statut: { type: string, enum: [A_VALIDER, RENVOYEE, VALIDEE, ANNULEE] }
+        jours_prevus: { type: integer }
+        jours_realises: { type: integer, nullable: true }
+        jours_retenus: { type: integer }
+        indemnites: { type: integer }
+        frais: { type: integer }
+        total: { type: integer }
+        avance: { type: integer }
+        solde: { type: integer }
+        observation: { type: string, nullable: true }
+        commentaire: { type: string, nullable: true }
+        preparee_par: { type: string }
+        preparee_le: { type: string, format: date-time }
+        decidee_par: { type: string, nullable: true }
+        decidee_le: { type: string, format: date-time, nullable: true }
+        intacte: { type: boolean, nullable: true }
     Livrable:
       type: object
       properties:
@@ -4582,6 +4651,663 @@ paths:
       responses:
         '200':
           description: "Valider ou renvoyer un rapport"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /accueil/lire:
+    post:
+      tags: [Présences]
+      summary: "Lire un visa d'accueil (public, jeton du lien reçu ; aucun montant)"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [organisation, jeton], properties: { organisation: { type: string }, jeton: { type: string } } }
+      responses:
+        '200':
+          description: "Lire un visa d'accueil (public, jeton du lien reçu ; aucun montant)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /accueil/signer:
+    post:
+      tags: [Présences]
+      summary: "Attester une arrivée, puis un départ (public)"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [organisation, jeton, certification], properties: { organisation: { type: string }, jeton: { type: string }, nom: { type: string }, fonction: { type: string }, ordres: { type: array, items: { type: integer } }, arrivee: { type: string, format: date }, depart: { type: string, format: date }, observation: { type: string }, certification: { type: boolean } } }
+      responses:
+        '200':
+          description: "Attester une arrivée, puis un départ (public)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /accueil/attestation:
+    post:
+      tags: [Présences]
+      summary: "Télécharger l'attestation signée (public)"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [organisation, jeton], properties: { organisation: { type: string }, jeton: { type: string } } }
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /carnet/{mission}/passages:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Carnet]
+      summary: "Signaler son arrivée ou son départ (position facultative, code affiché sur place, ou après coup)"
+      x-permission: carnet.consulter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [sens], properties: { sens: { type: string, enum: [ARRIVEE, DEPART] }, etape_id: { type: integer }, date: { type: string, format: date }, latitude: { type: number }, longitude: { type: number }, precision: { type: number }, code: { type: string }, note: { type: string } } }
+      responses:
+        '201':
+          description: "Signaler son arrivée ou son départ (position facultative, code affiché sur place, ou après coup)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Passage' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /carnet/{mission}/passages/{pointage}/piece:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+      - { name: pointage, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Carnet]
+      summary: "Joindre un justificatif à un passage"
+      x-permission: carnet.consulter
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [fichier], properties: { fichier: { type: string, format: binary } } }
+      responses:
+        '200':
+          description: "Joindre un justificatif à un passage"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Passage' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /carnet/{mission}/passages/{pointage}/contester:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+      - { name: pointage, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Carnet]
+      summary: "Contester le constat d'un passage"
+      x-permission: carnet.consulter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [motif], properties: { motif: { type: string } } }
+      responses:
+        '200':
+          description: "Contester le constat d'un passage"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Passage' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /carnet/{mission}/visas:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Carnet]
+      summary: "Lien d'accueil pour le contact approuvé de l'étape (signature à vérifier)"
+      x-permission: carnet.consulter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { etape_id: { type: integer } } }
+      responses:
+        '201':
+          description: "Lien d'accueil pour le contact approuvé de l'étape (signature à vérifier)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /carnet/{mission}/attestation-vierge:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Carnet]
+      summary: "Attestation à faire signer sur papier"
+      x-permission: carnet.consulter
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /carnet/{mission}/depenses:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Carnet]
+      summary: "Ses dépenses et sa liquidation (montants : jamais conservés par le téléphone)"
+      x-permission: carnet.consulter
+      responses:
+        '200':
+          description: "Ses dépenses et sa liquidation (montants : jamais conservés par le téléphone)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Carnet]
+      summary: "Déclarer une dépense, avec sa pièce ou le motif de son absence"
+      x-permission: carnet.consulter
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [nature, libelle, date_depense, montant], properties: { nature: { type: string }, libelle: { type: string }, date_depense: { type: string, format: date }, montant: { type: integer }, fichier: { type: string, format: binary }, sans_justificatif: { type: string } } }
+      responses:
+        '201':
+          description: "Déclarer une dépense, avec sa pièce ou le motif de son absence"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Depense' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /carnet/{mission}/depenses/{depense}:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+      - { name: depense, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Carnet]
+      summary: "Retirer une dépense pas encore examinée"
+      x-permission: carnet.consulter
+      responses:
+        '200':
+          description: "Retirer une dépense pas encore examinée"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, nullable: true }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /passages/{pointage}/piece:
+    parameters:
+      - { name: pointage, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Présences]
+      summary: "Justificatif d'un passage (personne concernée ou presences.valider)"
+      responses:
+        '200': { $ref: '#/components/responses/Fichier' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /depenses/{depense}/piece:
+    parameters:
+      - { name: depense, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Dépenses et liquidation]
+      summary: "Pièce d'une dépense (personne concernée ou liquidations.consulter)"
+      responses:
+        '200': { $ref: '#/components/responses/Fichier' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /presences:
+    get:
+      tags: [Présences]
+      summary: "Passages (à traiter par défaut), positions comprises"
+      x-permission: presences.valider
+      parameters:
+        - { name: resultat, in: query, schema: { type: string, enum: [A_TRAITER, CORROBORE, A_VERIFIER, JUSTIFICATIF_REQUIS, ECARTE] } }
+        - { name: mission, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: "Passages (à traiter par défaut), positions comprises"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Passage' } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /presences/missions/{mission}:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Présences]
+      summary: "Passages, codes et liens d'une mission"
+      x-permission: presences.valider
+      responses:
+        '200':
+          description: "Passages, codes et liens d'une mission"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /presences/missions/{mission}/visas:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Présences]
+      summary: "Émettre un lien d'accueil (affiché une seule fois)"
+      x-permission: presences.valider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { etape_id: { type: integer }, contact_nom: { type: string }, contact_fonction: { type: string } } }
+      responses:
+        '201':
+          description: "Émettre un lien d'accueil (affiché une seule fois)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /presences/visas/{visa}:
+    parameters:
+      - { name: visa, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Présences]
+      summary: "Retirer un lien d'accueil"
+      x-permission: presences.valider
+      responses:
+        '200':
+          description: "Retirer un lien d'accueil"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, nullable: true }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /presences/ordres/{ordre}/valider:
+    parameters:
+      - { name: ordre, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Présences]
+      summary: "Validation exceptionnelle et motivée d'un passage (jamais le sien)"
+      x-permission: presences.valider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [sens, date, motif], properties: { sens: { type: string, enum: [ARRIVEE, DEPART] }, date: { type: string, format: date }, motif: { type: string }, etape_id: { type: integer } } }
+      responses:
+        '201':
+          description: "Validation exceptionnelle et motivée d'un passage (jamais le sien)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Passage' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /presences/ordres/{ordre}/attestation:
+    parameters:
+      - { name: ordre, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Présences]
+      summary: "Verser l'attestation de passage aux preuves de mission (à accepter par la comptabilité)"
+      x-permission: presences.valider
+      responses:
+        '201':
+          description: "Verser l'attestation de passage aux preuves de mission (à accepter par la comptabilité)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /presences/qr:
+    get:
+      tags: [Présences]
+      summary: "Codes en cours et sites"
+      x-permission: presences.valider
+      responses:
+        '200':
+          description: "Codes en cours et sites"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Présences]
+      summary: "Créer un code temporaire pour un site ou une mission"
+      x-permission: presences.valider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [heures], properties: { mission_id: { type: integer }, site_id: { type: integer }, heures: { type: integer, minimum: 1, maximum: 72 } } }
+      responses:
+        '201':
+          description: "Créer un code temporaire pour un site ou une mission"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /presences/qr/{qr}:
+    parameters:
+      - { name: qr, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Présences]
+      summary: "Retirer un code"
+      x-permission: presences.valider
+      responses:
+        '200':
+          description: "Retirer un code"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, nullable: true }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /presences/{pointage}/decider:
+    parameters:
+      - { name: pointage, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Présences]
+      summary: "Confirmer ou écarter un passage (jamais le sien)"
+      x-permission: presences.valider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [confirme, motif], properties: { confirme: { type: boolean }, motif: { type: string } } }
+      responses:
+        '200':
+          description: "Confirmer ou écarter un passage (jamais le sien)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Passage' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /depenses:
+    get:
+      tags: [Dépenses et liquidation]
+      summary: "Dépenses par statut (à vérifier par défaut)"
+      x-permission: liquidations.consulter
+      parameters:
+        - { name: statut, in: query, schema: { type: string, enum: [SOUMISE, A_AUTORISER, ACCEPTEE, REFUSEE] } }
+      responses:
+        '200':
+          description: "Dépenses par statut (à vérifier par défaut)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Depense' } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /liquidations:
+    get:
+      tags: [Dépenses et liquidation]
+      summary: "Ordres à préparer, à valider ou liquidés"
+      x-permission: liquidations.consulter
+      parameters:
+        - { name: vue, in: query, schema: { type: string, enum: [A_PREPARER, A_VALIDER, VALIDEE] } }
+      responses:
+        '200':
+          description: "Ordres à préparer, à valider ou liquidés"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /liquidations/ordres/{ordre}:
+    parameters:
+      - { name: ordre, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Dépenses et liquidation]
+      summary: "Compte, dépenses et liquidations d'un ordre"
+      x-permission: liquidations.consulter
+      responses:
+        '200':
+          description: "Compte, dépenses et liquidations d'un ordre"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Dépenses et liquidation]
+      summary: "Préparer la liquidation"
+      x-permission: depenses.verifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { jours_retenus: { type: integer }, observation: { type: string } } }
+      responses:
+        '201':
+          description: "Préparer la liquidation"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Liquidation' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ordres/{ordre}/depenses:
+    parameters:
+      - { name: ordre, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Dépenses et liquidation]
+      summary: "Saisir au guichet la dépense d'une personne sans compte"
+      x-permission: depenses.verifier
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [nature, libelle, date_depense, montant], properties: { nature: { type: string }, libelle: { type: string }, date_depense: { type: string, format: date }, montant: { type: integer }, fichier: { type: string, format: binary }, sans_justificatif: { type: string } } }
+      responses:
+        '201':
+          description: "Saisir au guichet la dépense d'une personne sans compte"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Depense' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /depenses/{depense}/verifier:
+    parameters:
+      - { name: depense, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Dépenses et liquidation]
+      summary: "Retenir tout ou partie d'une dépense, ou la refuser (jamais la sienne)"
+      x-permission: depenses.verifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [accepte], properties: { accepte: { type: boolean }, montant_retenu: { type: integer }, motif: { type: string } } }
+      responses:
+        '200':
+          description: "Retenir tout ou partie d'une dépense, ou la refuser (jamais la sienne)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Depense' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /depenses/{depense}/autoriser:
+    parameters:
+      - { name: depense, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Dépenses et liquidation]
+      summary: "Autoriser un dépassement du budget approuvé (jamais ce que l'on a vérifié)"
+      x-permission: liquidations.valider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [accorde, motif], properties: { accorde: { type: boolean }, motif: { type: string } } }
+      responses:
+        '200':
+          description: "Autoriser un dépassement du budget approuvé (jamais ce que l'on a vérifié)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Depense' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /liquidations/{liquidation}/decider:
+    parameters:
+      - { name: liquidation, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Dépenses et liquidation]
+      summary: "Valider ou renvoyer (jamais ce que l'on a préparé)"
+      x-permission: liquidations.valider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [valide], properties: { valide: { type: boolean }, commentaire: { type: string } } }
+      responses:
+        '200':
+          description: "Valider ou renvoyer (jamais ce que l'on a préparé)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Liquidation' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /liquidations/{liquidation}/annuler:
+    parameters:
+      - { name: liquidation, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Dépenses et liquidation]
+      summary: "Annuler une liquidation validée, avant l'état des reliquats"
+      x-permission: liquidations.valider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [motif], properties: { motif: { type: string } } }
+      responses:
+        '200':
+          description: "Annuler une liquidation validée, avant l'état des reliquats"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Liquidation' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dossiers:
+    get:
+      tags: [Dépenses et liquidation]
+      summary: "Dossiers ouverts ou clos"
+      x-permission: liquidations.consulter
+      parameters:
+        - { name: etat, in: query, schema: { type: string, enum: [OUVERT, CLOS] } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: "Dossiers ouverts ou clos"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dossiers/{mission}:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Dépenses et liquidation]
+      summary: "Dossier complet, prévu et réalisé, et ce qui empêche de clore"
+      x-permission: liquidations.consulter
+      responses:
+        '200':
+          description: "Dossier complet, prévu et réalisé, et ce qui empêche de clore"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /dossiers/{mission}/pdf:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Dépenses et liquidation]
+      summary: "Synthèse du dossier en PDF"
+      x-permission: liquidations.consulter
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /dossiers/{mission}/clore:
+    parameters:
+      - { name: mission, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Dépenses et liquidation]
+      summary: "Clore le dossier : plus aucune écriture ensuite"
+      x-permission: liquidations.valider
+      responses:
+        '200':
+          description: "Clore le dossier : plus aucune écriture ensuite"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /paiements/lots/{lot}/releve:
+    parameters:
+      - { name: lot, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Paiements]
+      summary: "Relevé en cours et proposition pour chaque versement"
+      x-permission: paiements.confirmer
+      responses:
+        '200':
+          description: "Relevé en cours et proposition pour chaque versement"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Paiements]
+      summary: "Importer le relevé de l'opérateur (CSV, texte ou .xlsx)"
+      x-permission: paiements.confirmer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [fichier], properties: { fichier: { type: string, format: binary }, colonnes: { type: object, description: 'Rangs désignés à la main : telephone, montant, statut, reference.' } } }
+      responses:
+        '200':
+          description: "Importer le relevé de l'opérateur (CSV, texte ou .xlsx)"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /paiements/lots/{lot}/rapprocher:
+    parameters:
+      - { name: lot, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Paiements]
+      summary: "Appliquer les décisions, versement par versement"
+      x-permission: paiements.confirmer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [releve_id, decisions], properties: { releve_id: { type: integer }, decisions: { type: array, items: { type: object, properties: { versement_id: { type: integer }, paye: { type: boolean } } } }, motif: { type: string } } }
+      responses:
+        '200':
+          description: "Appliquer les décisions, versement par versement"
           content:
             application/json:
               schema: { type: object, properties: { data: { type: object }, message: { type: string } } }

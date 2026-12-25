@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccueilController;
 use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\AuthController;
@@ -9,16 +10,20 @@ use App\Http\Controllers\Api\CarnetController;
 use App\Http\Controllers\Api\CircuitController;
 use App\Http\Controllers\Api\DemandeController;
 use App\Http\Controllers\Api\DocumentController;
+use App\Http\Controllers\Api\DossierController;
 use App\Http\Controllers\Api\EtatPaiementController;
 use App\Http\Controllers\Api\InscriptionController;
+use App\Http\Controllers\Api\LiquidationController;
 use App\Http\Controllers\Api\MissionController;
 use App\Http\Controllers\Api\ModeleOmController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrganisationController;
 use App\Http\Controllers\Api\PaiementController;
 use App\Http\Controllers\Api\PortailPreuveController;
+use App\Http\Controllers\Api\PresenceController;
 use App\Http\Controllers\Api\PreuveController;
 use App\Http\Controllers\Api\RapportController;
+use App\Http\Controllers\Api\RapprochementController;
 use App\Http\Controllers\Api\ReferentielController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SettingsController;
@@ -71,6 +76,13 @@ Route::middleware('throttle:login')->group(function () {
 
 // ── Vérification PUBLIQUE d'un ordre de mission par son QR code (validité seulement) ──
 Route::get('verifier/{organisation}/{code}', [DocumentController::class, 'verifier'])->middleware(['throttle:portail', OrganisationPortail::class]);
+
+// ── Visa d'accueil PUBLIC : la personne qui reçoit la mission atteste un passage (lien reçu, sans compte) ──
+Route::prefix('accueil')->middleware(['throttle:portail', OrganisationPortail::class])->group(function () {
+    Route::post('lire', [AccueilController::class, 'lire']);
+    Route::post('signer', [AccueilController::class, 'signer']);
+    Route::post('attestation', [AccueilController::class, 'attestation']);
+});
 
 // ── Routes protégées par Sanctum + rate limiting global ──
 // ForcePasswordChange bloque l'API tant qu'un changement de mot de passe est requis
@@ -169,6 +181,54 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
             Route::put('carnet/{mission}/rapport', [CarnetController::class, 'enregistrerRapport'])->whereNumber('mission');
             Route::post('carnet/{mission}/rapport/soumettre', [CarnetController::class, 'soumettreRapport'])->whereNumber('mission');
             Route::post('carnet/{mission}/livrables', [CarnetController::class, 'remettreLivrable'])->whereNumber('mission');
+            // Passages (arrivée, départ) et visa d'accueil.
+            Route::post('carnet/{mission}/passages', [PresenceController::class, 'signaler'])->whereNumber('mission');
+            Route::post('carnet/{mission}/passages/{pointage}/piece', [PresenceController::class, 'joindre'])->whereNumber('mission');
+            Route::post('carnet/{mission}/passages/{pointage}/contester', [PresenceController::class, 'contester'])->whereNumber('mission');
+            Route::post('carnet/{mission}/visas', [PresenceController::class, 'demanderVisa'])->whereNumber('mission');
+            Route::get('carnet/{mission}/attestation-vierge', [PresenceController::class, 'attestationVierge'])->whereNumber('mission');
+            // Frais réels : ces réponses portent des montants, le téléphone ne les conserve pas.
+            Route::get('carnet/{mission}/depenses', [LiquidationController::class, 'mesDepenses'])->whereNumber('mission');
+            Route::post('carnet/{mission}/depenses', [LiquidationController::class, 'declarer'])->whereNumber('mission');
+            Route::delete('carnet/{mission}/depenses/{depense}', [LiquidationController::class, 'retirer'])->whereNumber('mission');
+        });
+        // Pièces : personne concernée ou service habilité (contrôlé par le contrôleur).
+        Route::get('passages/{pointage}/piece', [PresenceController::class, 'piece']);
+        Route::get('depenses/{depense}/piece', [LiquidationController::class, 'piece']);
+
+        // ── Présences : constater un passage n'ouvre aucun paiement ──
+        Route::middleware('permission:presences.valider')->group(function () {
+            Route::get('presences', [PresenceController::class, 'index']);
+            Route::get('presences/missions/{mission}', [PresenceController::class, 'mission']);
+            Route::post('presences/missions/{mission}/visas', [PresenceController::class, 'creerVisa']);
+            Route::delete('presences/visas/{visa}', [PresenceController::class, 'revoquerVisa']);
+            Route::post('presences/ordres/{ordre}/valider', [PresenceController::class, 'valider']);
+            Route::post('presences/ordres/{ordre}/attestation', [PresenceController::class, 'verserAttestation']);
+            Route::get('presences/qr', [PresenceController::class, 'qr']);
+            Route::post('presences/qr', [PresenceController::class, 'creerQr']);
+            Route::delete('presences/qr/{qr}', [PresenceController::class, 'revoquerQr']);
+            Route::post('presences/{pointage}/decider', [PresenceController::class, 'decider']);
+        });
+
+        // ── Dépenses, liquidation et dossier : préparer, valider et payer restent séparés ──
+        Route::middleware('permission:liquidations.consulter')->group(function () {
+            Route::get('depenses', [LiquidationController::class, 'depenses']);
+            Route::get('liquidations', [LiquidationController::class, 'index']);
+            Route::get('liquidations/ordres/{ordre}', [LiquidationController::class, 'show']);
+            Route::get('dossiers', [DossierController::class, 'index']);
+            Route::get('dossiers/{mission}', [DossierController::class, 'show']);
+            Route::get('dossiers/{mission}/pdf', [DossierController::class, 'pdf'])->middleware('throttle:export');
+        });
+        Route::middleware('permission:depenses.verifier')->group(function () {
+            Route::post('ordres/{ordre}/depenses', [LiquidationController::class, 'saisir']);
+            Route::post('depenses/{depense}/verifier', [LiquidationController::class, 'verifier']);
+            Route::post('liquidations/ordres/{ordre}', [LiquidationController::class, 'preparer']);
+        });
+        Route::middleware('permission:liquidations.valider')->group(function () {
+            Route::post('depenses/{depense}/autoriser', [LiquidationController::class, 'autoriser']);
+            Route::post('liquidations/{liquidation}/decider', [LiquidationController::class, 'decider']);
+            Route::post('liquidations/{liquidation}/annuler', [LiquidationController::class, 'annuler']);
+            Route::post('dossiers/{mission}/clore', [DossierController::class, 'clore']);
         });
         // Livrable : participant ou validateur (contrôlé par le contrôleur).
         Route::get('livrables/{livrable}/fichier', [CarnetController::class, 'livrable']);
@@ -278,6 +338,12 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
             Route::get('paiements/regularisations', [PaiementController::class, 'regularisations']);
             // Document de retenue sur salaire (PDF) à remettre à la RH.
             Route::get('paiements/regularisations/{versement}/document', [PaiementController::class, 'documentRetenue']);
+        });
+        // Relevé de l'opérateur : l'application propose, chaque versement se confirme.
+        Route::middleware('permission:paiements.confirmer')->group(function () {
+            Route::get('paiements/lots/{lot}/releve', [RapprochementController::class, 'show']);
+            Route::post('paiements/lots/{lot}/releve', [RapprochementController::class, 'importer']);
+            Route::post('paiements/lots/{lot}/rapprocher', [RapprochementController::class, 'appliquer'])->middleware('throttle:paiement');
         });
         Route::middleware('throttle:paiement')->group(function () {
             Route::post('paiements/lots/generer', [PaiementController::class, 'generer'])->middleware('permission:paiements.generer');

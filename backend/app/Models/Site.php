@@ -16,6 +16,6 @@ class Site extends Model
 
     protected function casts(): array
     {
-        return ['actif' => 'boolean'];
+        return ['actif' => 'boolean', 'latitude' => 'float', 'longitude' => 'float'];
     }
 }

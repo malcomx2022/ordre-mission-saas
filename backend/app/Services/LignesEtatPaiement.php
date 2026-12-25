@@ -135,6 +135,11 @@ class LignesEtatPaiement
             'partiel' => self::fmt((int) $l['montant']),
         ])->values()->all();
 
+        $frais = (int) $om->frais_retenus;
+        if ($frais > 0) {
+            $detail[] = ['motif' => 'Frais justifiés', 'taux' => '-', 'nb_jours' => '-', 'partiel' => self::fmt($frais)];
+        }
+
         if ($detail !== []) {
             return $detail;
         }

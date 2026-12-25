@@ -24,6 +24,9 @@ class OmPreuve extends Model
 
     public const SOURCE_GUICHET = 'GUICHET';
 
+    /** Attestation de passage établie par l'application, d'après les passages constatés. */
+    public const SOURCE_TERRAIN = 'TERRAIN';
+
     public const SOUMISE = 'SOUMISE';
 
     public const ACCEPTEE = 'ACCEPTEE';

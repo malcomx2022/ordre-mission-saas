@@ -252,22 +252,7 @@ class MissionService
             }
             $this->exigerAmendementPossible($ordre);
 
-            // Circuit par OM (mission sans état) : l'avance n'est jamais figée par
-            // la validation d'un état. Dès qu'elle est payée (CONFIRME — un lot
-            // GENERE est refusé par la garde ci-dessus), on l'engage ici pour que
-            // seul le reliquat absorbe l'écart — sinon un recalcul 70/30 ignorerait
-            // l'avance déjà décaissée (sur-paiement sans trop-perçu détecté).
-            if ($ordre->avance_engagee === null) {
-                $avanceSortie = $ordre->versements()
-                    ->where('type', 'AVANCE')
-                    ->where('statut', 'CONFIRME')
-                    ->value('montant');
-
-                if ($avanceSortie !== null) {
-                    $ordre->avance_engagee = (int) $avanceSortie;
-                    $ordre->save();
-                }
-            }
+            $this->engagerAvancePayee($ordre);
 
             $exonere = (bool) ($ordre->mission?->prise_en_charge_tiers);
 
@@ -307,15 +292,7 @@ class MissionService
 
             $this->reventilerVersements($ordre, $avance, $reliquat);
 
-            // Le statut suit ce qui reste à régler. Un OM soldé sans reliquat payé ni
-            // trop-perçu recouvré (gardes ci-dessus) — avance à 100 % payée, reliquat
-            // ramené à 0 — redevient VALIDE si l'amendement recrée un montant à régler :
-            // seul un OM VALIDE entre dans les fichiers. Plus rien à régler : SOLDE.
-            if (in_array($ordre->statut, [Workflow::STATUT_VALIDE, 'SOLDE'], true)) {
-                OrdreMission::where('id', $ordre->id)->where('statut', 'SOLDE')
-                    ->update(['statut' => Workflow::STATUT_VALIDE]);
-                OrdreMission::solderSiRegle($ordre->id);
-            }
+            $this->suivreReglement($ordre);
 
             $lieuEtDates = [];
             foreach (['avant', 'apres'] as $etat) {
@@ -358,6 +335,64 @@ class MissionService
         }
 
         return $ordre;
+    }
+
+    /**
+     * Reporte une liquidation validée (ou annulée : lignes d'origine, aucun frais) sur l'ordre.
+     * Même règle qu'un amendement : l'avance engagée ne bouge plus, le reliquat absorbe l'écart.
+     * Les taux restent ceux de l'ordre signé, même si le barème a changé depuis.
+     * À appeler dans la transaction de LiquidationService, ordre verrouillé.
+     */
+    public function liquider(OrdreMission $ordre, array $lignes, int $jours, int $indemnites, int $frais): void
+    {
+        Versement::where('ordre_mission_id', $ordre->id)->lockForUpdate()->get();
+        $this->exigerReglementModifiable($ordre);
+        $this->engagerAvancePayee($ordre);
+
+        $total = $indemnites + $frais;
+        // Aucune avance versée ni engagée : tout le dû passe au reliquat.
+        [$avance, $reliquat] = $this->calcul->repartir($total, $ordre->avance_engagee ?? 0);
+        $ordre->update([
+            'lignes_per_diem' => $lignes, 'nb_jours' => $jours, 'frais_retenus' => $frais, 'montant_total' => $total,
+            'avance' => $avance, 'reliquat' => $reliquat, 'avance_engagee' => $avance,
+        ]);
+        $this->reventilerVersements($ordre, $avance, $reliquat);
+        $this->suivreReglement($ordre);
+
+        if ($reliquat < 0) {
+            DB::afterCommit(fn () => $this->notifications->tropPercuCree($ordre, abs($reliquat)));
+        }
+    }
+
+    /**
+     * Circuit par OM (mission sans état) : l'avance n'est jamais figée par la validation d'un
+     * état. Dès qu'elle est payée (CONFIRME), on l'engage pour que seul le reliquat absorbe
+     * l'écart — sinon un recalcul 70/30 ignorerait l'avance déjà décaissée (sur-paiement sans
+     * trop-perçu détecté).
+     */
+    private function engagerAvancePayee(OrdreMission $ordre): void
+    {
+        if ($ordre->avance_engagee !== null) {
+            return;
+        }
+        $sortie = $ordre->versements()->where('type', 'AVANCE')->where('statut', 'CONFIRME')->value('montant');
+        if ($sortie !== null) {
+            $ordre->avance_engagee = (int) $sortie;
+            $ordre->save();
+        }
+    }
+
+    /**
+     * Le statut suit ce qui reste à régler. Un OM soldé sans reliquat payé ni trop-perçu
+     * recouvré — avance à 100 % payée, reliquat ramené à 0 — redevient VALIDE si un montant
+     * à régler réapparaît : seul un OM VALIDE entre dans les fichiers. Plus rien à régler : SOLDE.
+     */
+    private function suivreReglement(OrdreMission $ordre): void
+    {
+        if (in_array($ordre->statut, [Workflow::STATUT_VALIDE, 'SOLDE'], true)) {
+            OrdreMission::where('id', $ordre->id)->where('statut', 'SOLDE')->update(['statut' => Workflow::STATUT_VALIDE]);
+            OrdreMission::solderSiRegle($ordre->id);
+        }
     }
 
     /**
@@ -406,6 +441,21 @@ class MissionService
      * document en cours de signature ni un reliquat déjà établi/validé.
      */
     public function exigerAmendementPossible(OrdreMission $ordre): void
+    {
+        $ordre->mission?->exigerEnVigueur();
+
+        // Le compte de l'ordre est arrêté : il se rouvre d'abord, puis l'ordre s'amende.
+        if ($ordre->liquidation()->where('statut', 'VALIDEE')->exists()) {
+            throw ValidationException::withMessages([
+                'liquidation' => ['La liquidation de cet ordre est validée : annulez-la avant d’amender l’ordre.'],
+            ]);
+        }
+
+        $this->exigerReglementModifiable($ordre);
+    }
+
+    /** Ni reliquat déjà réglé, ni fichier en attente de dépôt, ni état en cours de signature. */
+    private function exigerReglementModifiable(OrdreMission $ordre): void
     {
         // Trop-perçu déjà RECOUVRÉ (retenue sur salaire appliquée par la RH) :
         // la situation est soldée hors application. Ré-amender rouvrirait un

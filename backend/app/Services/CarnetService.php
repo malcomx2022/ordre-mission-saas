@@ -158,8 +158,9 @@ class CarnetService
         $statut = Rapport::where('mission_id', $mission->id)->lockForUpdate()->value('statut');
         $motif = match (true) {
             $mission->annulee_le !== null => 'Cette mission est annulée.',
+            $mission->close_le !== null => 'Le dossier de cette mission est clos.',
             $statut === 'SOUMIS' => 'Le rapport est en cours d’examen : il se modifie si le validateur vous le renvoie.',
-            $statut === 'VALIDE' => 'Le rapport est validé : la mission est close.',
+            $statut === 'VALIDE' => 'Le rapport est validé : il ne se modifie plus.',
             default => null,
         };
         if ($motif !== null) {

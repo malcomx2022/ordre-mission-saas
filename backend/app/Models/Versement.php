@@ -24,6 +24,7 @@ class Versement extends Model
         'telephone',
         'statut',        // EN_ATTENTE | GENERE | CONFIRME | ANNULE | A_RECOUVRER | RECOUVRE
         'date_paiement',
+        'reference_operateur',   // transaction relevée au rapprochement
     ];
 
     protected function casts(): array

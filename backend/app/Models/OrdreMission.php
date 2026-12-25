@@ -43,6 +43,7 @@ class OrdreMission extends Model
         'avance',
         'reliquat',
         'avance_engagee',
+        'frais_retenus',        // frais réels acceptés, compris dans montant_total après liquidation
         'statut',               // IMPORTE|VALIDE|REJETE|SOLDE|ANNULE (VERIFIE/VISA_DAF : valeurs héritées, plus produites — circuit OM en une étape)
         'conducteur_a_bord',    // mention logistique uniquement
         'reference_autorisation',
@@ -67,6 +68,7 @@ class OrdreMission extends Model
             'avance' => 'integer',
             'reliquat' => 'integer',
             'avance_engagee' => 'integer',
+            'frais_retenus' => 'integer',
             'verifie_le' => 'datetime',
             'visa_daf_le' => 'datetime',
             'valide_dg_le' => 'datetime',
@@ -156,13 +158,49 @@ class OrdreMission extends Model
         return $this->hasMany(OmPreuve::class);
     }
 
+    public function passages(): HasMany
+    {
+        return $this->hasMany(Pointage::class)->orderBy('date_passage')->orderBy('id');
+    }
+
+    public function depenses(): HasMany
+    {
+        return $this->hasMany(Depense::class)->orderBy('date_depense')->orderBy('id');
+    }
+
+    public function liquidations(): HasMany
+    {
+        return $this->hasMany(Liquidation::class)->orderByDesc('id');
+    }
+
+    /** Liquidation à valider ou validée (une seule à la fois). */
+    public function liquidation(): HasOne
+    {
+        return $this->hasOne(Liquidation::class)->whereIn('statut', ['A_VALIDER', 'VALIDEE']);
+    }
+
     /**
-     * OM dont le reliquat est justifié : au moins une preuve ACCEPTEE.
-     * Cf. docs/preuves-mission.md.
+     * OM dont le reliquat est justifié : au moins une preuve ACCEPTEE, et la liquidation
+     * validée si la mission est née dans la plateforme. Une mission reprise d'un système
+     * externe garde sa seule règle de preuve. Cf. docs/preuves-mission.md, docs/terrain-finance.md.
      */
     public function scopeJustifies(Builder $query): Builder
     {
-        return $query->whereHas('preuves', fn (Builder $p) => $p->where('statut', OmPreuve::ACCEPTEE));
+        return $query->whereHas('preuves', fn (Builder $p) => $p->where('statut', OmPreuve::ACCEPTEE))->liquides();
+    }
+
+    public function scopeLiquides(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->whereHas('mission', fn (Builder $m) => $m->where('origine', '!=', 'INTERNE'))
+            ->orWhereHas('liquidations', fn (Builder $l) => $l->where('statut', 'VALIDEE')));
+    }
+
+    /** Pendant de scopeJustifies pour l'état : un reliquat nul ou négatif n'attend aucune preuve. */
+    public function retenuAuxReliquats(): bool
+    {
+        return ((int) $this->reliquat <= 0 || $this->preuves->contains('statut', OmPreuve::ACCEPTEE))
+            && (! $this->mission->estInterne() || $this->liquidation?->statut === 'VALIDEE');
     }
 
     /** Versions émises de l'ordre (une seule est valide). */

@@ -142,6 +142,20 @@ class Permissions
     /** Valider le TRAVAIL rendu : rapports de mission et livrables. */
     public const COMPTES_RENDUS_VALIDER = 'comptes_rendus.valider';
 
+    // ── Terrain et finance ──
+
+    /** Constater la PRÉSENCE : passages, QR codes, visas d'accueil. N'ouvre aucun paiement. */
+    public const PRESENCES_VALIDER = 'presences.valider';
+
+    /** Voir les dépenses, les liquidations et le dossier de chaque mission. */
+    public const LIQUIDATIONS_CONSULTER = 'liquidations.consulter';
+
+    /** Vérifier les dépenses et préparer la liquidation. */
+    public const DEPENSES_VERIFIER = 'depenses.verifier';
+
+    /** Autoriser un dépassement, valider la liquidation, clore le dossier : jamais ce que l'on a préparé. */
+    public const LIQUIDATIONS_VALIDER = 'liquidations.valider';
+
     public const REFERENTIELS_GERER = 'referentiels.gerer';
 
     public const CIRCUITS_GERER = 'circuits.gerer';
@@ -169,6 +183,7 @@ class Permissions
         self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER,
         self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
         self::REFERENTIELS_GERER, self::CIRCUITS_GERER, self::MODELES_GERER,
+        self::PRESENCES_VALIDER, self::LIQUIDATIONS_CONSULTER, self::DEPENSES_VERIFIER, self::LIQUIDATIONS_VALIDER,
     ];
 
     /**
@@ -200,6 +215,7 @@ class Permissions
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
             self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::CARNET_CONSULTER, self::REFERENTIELS_GERER,
+            self::PRESENCES_VALIDER, self::LIQUIDATIONS_CONSULTER,
         ],
         self::AGENT_FINANCIER => [
             self::DASHBOARD_CONSULTER,
@@ -210,6 +226,7 @@ class Permissions
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
             self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::CARNET_CONSULTER,
+            self::LIQUIDATIONS_CONSULTER, self::DEPENSES_VERIFIER,
         ],
         self::DAF => [
             self::DASHBOARD_CONSULTER,
@@ -220,6 +237,7 @@ class Permissions
             self::RAPPORTS_CONSULTER,
             self::AUDIT_CONSULTER,
             self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER, self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
+            self::PRESENCES_VALIDER, self::LIQUIDATIONS_CONSULTER, self::LIQUIDATIONS_VALIDER,
         ],
         self::DG => [
             self::DASHBOARD_CONSULTER,
@@ -230,6 +248,7 @@ class Permissions
             self::RAPPORTS_CONSULTER,
             self::AUDIT_CONSULTER,
             self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER, self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
+            self::PRESENCES_VALIDER, self::LIQUIDATIONS_CONSULTER, self::LIQUIDATIONS_VALIDER,
         ],
         self::CONTROLEUR => [
             self::DASHBOARD_CONSULTER,
@@ -240,6 +259,7 @@ class Permissions
             self::RAPPORTS_CONSULTER,
             self::AUDIT_CONSULTER,
             self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER, self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
+            self::PRESENCES_VALIDER, self::LIQUIDATIONS_CONSULTER,
         ],
         self::LECTEUR => [
             self::DASHBOARD_CONSULTER,
@@ -251,6 +271,7 @@ class Permissions
             self::PERSONNEL_CONSULTER,
             self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::DEMANDES_APPROUVER,
             self::CARNET_CONSULTER, self::COMPTES_RENDUS_VALIDER,
+            self::PRESENCES_VALIDER,
         ],
         self::MISSIONNAIRE => [
             self::DEMANDES_CREER, self::CARNET_CONSULTER,

@@ -51,6 +51,8 @@ class ReferentielService
         ]],
         'sites' => [Site::class, [
             'adresse' => 'nullable|string|max:250', 'contact_nom' => 'nullable|string|max:150', 'contact_telephone' => 'nullable|string|max:60',
+            'latitude' => 'nullable|required_with:longitude|numeric|between:-90,90', 'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
+            'rayon' => 'nullable|integer|min:20|max:50000',
         ]],
         'vehicules' => [Vehicule::class, ['places' => 'nullable|integer|min:1|max:200']],
     ];

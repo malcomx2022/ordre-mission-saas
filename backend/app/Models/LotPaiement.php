@@ -53,4 +53,9 @@ class LotPaiement extends Model
     {
         return $this->hasMany(Versement::class, 'lot_id');
     }
+
+    public function releves(): HasMany
+    {
+        return $this->hasMany(RelevePaiement::class, 'lot_id');
+    }
 }
