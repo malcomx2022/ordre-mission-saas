@@ -31,6 +31,15 @@ prerequis() {
     docker compose version >/dev/null 2>&1 || arreter 'Docker et son module « compose » sont requis : https://docs.docker.com/engine/install/'
 }
 
+ports_libres() {
+    local p
+    for p in 80 443; do
+        if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
+            arreter "Le port $p est déjà occupé sur ce serveur (nginx, apache ?) : libérez-le. Qui l’occupe : sudo ss -ltnp 'sport = :$p'"
+        fi
+    done
+}
+
 attendre_app() {
     for _ in $(seq 60); do
         if artisan --version >/dev/null 2>&1; then return; fi
@@ -47,6 +56,7 @@ construire() {
 installer() {
     prerequis
     [ ! -f base.env ] || arreter 'Déjà installé. Pour changer de version : ./om mettre-a-jour'
+    ports_libres
     demander DOMAINE 'Nom de domaine, déjà dirigé vers ce serveur (om.exemple.tld)'
     demander EXPLOITANT_NAME 'Votre nom'
     demander EXPLOITANT_EMAIL 'Votre adresse e-mail (compte d’exploitant)'
@@ -213,6 +223,7 @@ restaurer() {
             || arreter 'Cette archive vient d’une autre installation (APP_KEY différente).'
         confirmer 'Les données actuelles seront remplacées par celles de l’archive.'
     else
+        ports_libres
         neuf=1
         cp "$travail/base.env" "$travail/application.env" "$travail/.env" .
         [ -z "${DOMAINE:-}" ] || regler DOMAINE "$DOMAINE"
