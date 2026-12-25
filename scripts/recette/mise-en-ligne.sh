@@ -17,6 +17,7 @@ cd "$TRAVAIL/deploiement"
 finir() {
     local code=$?
     if [ $code != 0 ]; then ss -tanu | grep -E ':(80|443) ' || true; docker compose logs --tail 60 app file planificateur web base || true; fi
+    docker stop -t 1 om-repetition-occupant >/dev/null 2>&1 || true
     docker compose down -v --remove-orphans >/dev/null 2>&1 || true
     rm -rf "$TRAVAIL"
     exit $code
@@ -46,10 +47,10 @@ export NOUVELLE_VERSION=repetition-2 SANS_TELECHARGER=1 OUI=1
 
 echo '== Installation'
 # Un autre service sur le port 443 : refus immédiat, rien n'est laissé derrière.
-node -e "require('net').createServer().listen(443, '127.0.0.1')" & OCCUPANT=$!
+docker run -d --rm --name om-repetition-occupant -p 127.0.0.1:443:8025 axllent/mailpit:v1.27 >/dev/null
 sleep 1
 controle 'port déjà occupé : installation refusée' echoue ./om installer
-kill "$OCCUPANT"; wait "$OCCUPANT" 2>/dev/null || true
+docker stop -t 1 om-repetition-occupant >/dev/null
 controle 'rien n’a été installé' test ! -e base.env
 ./om installer | tee "$TRAVAIL/installation"
 MOT_DE_PASSE_PROVISOIRE=$(sed -n 's/^Mot de passe temporaire (affiché une seule fois) : //p' "$TRAVAIL/installation")
