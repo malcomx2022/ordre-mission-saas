@@ -28,6 +28,7 @@ demander() { # variable question [défaut] ; ne demande rien si la variable est 
 
 prerequis() {
     command -v openssl >/dev/null || arreter 'openssl est requis.'
+    command -v curl >/dev/null || arreter 'curl est requis.'
     docker compose version >/dev/null 2>&1 || arreter 'Docker et son module « compose » sont requis : https://docs.docker.com/engine/install/'
 }
 
@@ -49,14 +50,23 @@ attendre_app() {
     arreter 'L’application ne démarre pas (journal ci-dessus).'
 }
 
-tout_demarrer() { # un port met parfois quelques secondes à se libérer
-    local essai
-    for essai in 1 2 3; do
-        if dc up -d; then return; fi
-        echo "Démarrage incomplet (essai $essai sur 3)." >&2
-        sleep 5
+tout_demarrer() {
+    dc up -d && return
+    # Relancé tel quel, Docker démarrerait « web » sans publier ses ports : le retirer.
+    dc rm -sf web >/dev/null 2>&1 || true
+    arreter 'Un service ne démarre pas (message ci-dessus). Port occupé ? sudo ss -ltnp | grep -E ":(80|443) ". Ensuite : ./om appliquer'
+}
+
+joindre() { # le site répond, vu de ce serveur, par son vrai nom
+    for _ in $(seq "${1:-30}"); do
+        if curl -ksf -o /dev/null --max-time 5 "https://$(reglage DOMAINE)/"; then return 0; fi
+        sleep 2
     done
-    arreter 'Un service ne démarre pas (message ci-dessus). Ports occupés : sudo ss -tanup | grep -E ":(80|443) "'
+    return 1
+}
+verifier_adresse() {
+    joindre && return
+    arreter "Les services tournent, mais https://$(reglage DOMAINE) ne répond pas : vérifiez que le domaine mène à ce serveur et que les ports 80 et 443 sont ouverts, puis ./om journaux web"
 }
 
 construire() {
@@ -123,6 +133,7 @@ Phrase qui déchiffre vos archives, à garder HORS de ce serveur (coffre de mots
 Sans elle, une archive est illisible, et sans archive un serveur perdu l’est avec toutes ses données.
 Ensuite : ./om archiver, puis docs/pilote.md.
 F
+    verifier_adresse
 }
 
 appliquer() {
@@ -130,6 +141,7 @@ appliquer() {
     dc up -d --force-recreate app file planificateur web
     attendre_app
     artisan plateforme:verifier
+    verifier_adresse
 }
 
 mettre_a_jour() {
@@ -251,6 +263,7 @@ restaurer() {
     tout_demarrer
     artisan up
     dire "Restauré : https://$(reglage DOMAINE)"
+    verifier_adresse
 }
 
 etat() {

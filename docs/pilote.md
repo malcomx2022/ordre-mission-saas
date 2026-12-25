@@ -32,7 +32,7 @@ cd ordre-mission-saas/deploiement
 Le script pose ses questions, construit les images, crée la base et ses deux comptes, obtient le certificat HTTPS, envoie un
 message d'essai et affiche **une seule fois** votre mot de passe d'exploitant et la phrase des archives. Il s'arrête si un
 réglage n'est pas digne d'une production. Une fois un point corrigé dans `application.env` : `./om appliquer`, puis
-`./om artisan plateforme:installer` si le compte n'a pas encore été créé.
+`./om artisan plateforme:installer` si le compte n'a pas encore été créé (la phrase des archives est dans `archive.cle`).
 
 Ensuite :
 

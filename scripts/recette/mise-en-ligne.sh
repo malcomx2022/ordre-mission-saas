@@ -45,6 +45,12 @@ export MAIL_HOST=courriel MAIL_PORT=1025 MAIL_USERNAME='' MAIL_PASSWORD='' MAIL_
 export NOUVELLE_VERSION=repetition-2 SANS_TELECHARGER=1 OUI=1
 
 echo '== Installation'
+# Un autre service sur le port 443 : refus immédiat, rien n'est laissé derrière.
+node -e "require('net').createServer().listen(443, '127.0.0.1')" & OCCUPANT=$!
+sleep 1
+controle 'port déjà occupé : installation refusée' echoue ./om installer
+kill "$OCCUPANT"; wait "$OCCUPANT" 2>/dev/null || true
+controle 'rien n’a été installé' test ! -e base.env
 ./om installer | tee "$TRAVAIL/installation"
 MOT_DE_PASSE_PROVISOIRE=$(sed -n 's/^Mot de passe temporaire (affiché une seule fois) : //p' "$TRAVAIL/installation")
 export MOT_DE_PASSE_PROVISOIRE
