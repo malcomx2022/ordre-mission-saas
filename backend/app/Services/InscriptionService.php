@@ -9,6 +9,7 @@ use App\Support\JetonChiffre;
 use App\Support\Messagerie;
 use App\Support\Organisations\Contexte;
 use App\Support\Parametres;
+use App\Support\Pays;
 use App\Support\PermissionRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -40,7 +41,7 @@ class InscriptionService
         $this->ecrire($email, 'Confirmez votre inscription', $connue
             ? "Vous avez demandé à inscrire « {$data['organisation']} », mais cette adresse a déjà un compte.\n\nConnectez-vous : ".$this->lien('/login')."\n\nPour ouvrir une autre organisation, utilisez une autre adresse."
             : "Bonjour {$data['nom']},\n\nConfirmez l’inscription de « {$data['organisation']} » et choisissez votre mot de passe :\n\n"
-                .$this->lien('/inscription/confirmer#'.JetonChiffre::emettre('inscription', [...array_intersect_key($data, array_flip(['organisation', 'sigle', 'modele', 'nom'])), 'email' => $email], self::HEURES_INSCRIPTION * 60))
+                .$this->lien('/inscription/confirmer#'.JetonChiffre::emettre('inscription', [...array_intersect_key($data, array_flip(['organisation', 'sigle', 'pays', 'modele', 'nom'])), 'email' => $email], self::HEURES_INSCRIPTION * 60))
                 ."\n\nCe lien est valable ".self::HEURES_INSCRIPTION.' heures. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message : rien n’a été créé.');
     }
 
@@ -66,7 +67,7 @@ class InscriptionService
 
             return $this->organisations->creer([
                 'code' => $this->organisations->codeLibre(($d['sigle'] ?? null) ?: $d['organisation']),
-                'nom' => $d['organisation'], 'sigle' => $d['sigle'] ?? null, 'modele' => $d['modele'],
+                'nom' => $d['organisation'], 'sigle' => $d['sigle'] ?? null, 'modele' => $d['modele'], 'pays' => $d['pays'] ?? Pays::origine(),
                 'admin_name' => $d['nom'], 'admin_email' => $d['email'], 'admin_password' => $motDePasse,
             ]);
         });

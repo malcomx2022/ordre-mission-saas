@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Agent;
 use App\Support\CategorieIndice;
+use App\Support\Pays;
 use App\Support\Telephone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -53,9 +54,8 @@ class StoreAgentRequest extends FormRequest
             // requis… » (withValidator) : réclamer la catégorie le masquerait, la SPA
             // n'affichant que le premier motif.
             'categorie' => 'required_with:indice,salaire_brut|nullable|'.CategorieIndice::regleIn(),
-            // Téléphone national : 10 chiffres débutant par 01.
-            'telephone' => ['required', 'string', 'regex:'.config('benin.telephone.regex'), 'unique:agents,telephone'],
-            'operateur' => 'required|in:MTN,MOOV',
+            'telephone' => ['required', 'string', 'regex:'.Pays::profil()['telephone']['regex'], 'unique:agents,telephone'],
+            'operateur' => 'required|'.Pays::regleOperateur(),
             'actif' => 'sometimes|boolean',
             'responsable_id' => 'nullable|integer|exists:agents,id',
         ];
@@ -74,17 +74,11 @@ class StoreAgentRequest extends FormRequest
                 $validator->errors()->add('indice', "L'indice ou le salaire brut est requis pour déterminer la catégorie.");
             }
 
-            // Cohérence numéro ↔ opérateur (préfixes MTN vs Moov).
+            // Cohérence numéro ↔ opérateur (préfixes, là où ils désignent l'opérateur).
             $tel = $this->input('telephone');
             $operateur = $this->input('operateur');
-            if ($tel && $operateur && ! Telephone::estCoherent($tel, $operateur)) {
-                $deduit = Telephone::operateurPour($tel);
-                $validator->errors()->add(
-                    'telephone',
-                    $deduit
-                        ? "Le numéro correspond à l'opérateur {$deduit}, pas à {$operateur}."
-                        : 'Le préfixe du numéro ne correspond à aucun opérateur connu.'
-                );
+            if ($motif = Telephone::incoherence($tel, $operateur)) {
+                $validator->errors()->add('telephone', $motif);
             }
         });
     }
@@ -92,7 +86,7 @@ class StoreAgentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'telephone.regex' => 'Le téléphone doit comporter 10 chiffres et débuter par 01.',
+            'telephone.regex' => Pays::profil()['telephone']['regle'],
         ];
     }
 }

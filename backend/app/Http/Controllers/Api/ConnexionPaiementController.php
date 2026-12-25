@@ -33,7 +33,7 @@ class ConnexionPaiementController extends Controller
         abort_unless(in_array($prestataire, Prestataires::codes(), true), 404);
         $data = $request->validate([
             'environnement' => ['required', Rule::in(['TEST', 'REEL'])],
-            'operateurs' => 'present|array', 'operateurs.*' => ['distinct', Rule::in(array_keys(config("paiement.prestataires.{$prestataire}.operateurs")))],
+            'operateurs' => 'present|array', 'operateurs.*' => ['distinct', Rule::in(array_keys(Prestataires::operateurs($prestataire)))],
             'actif' => 'required|boolean', 'double_controle' => 'required|boolean',
             'cle_api' => 'nullable|string|max:500|regex:/^\S+$/', 'secret_webhook' => 'nullable|string|max:500|regex:/^\S+$/',
         ], ['cle_api.regex' => 'La clé ne contient pas d’espace.', 'secret_webhook.regex' => 'Le secret ne contient pas d’espace.']);
@@ -55,7 +55,7 @@ class ConnexionPaiementController extends Controller
     {
         return [
             'prestataire' => $code, 'libelle' => config("paiement.prestataires.{$code}.libelle"),
-            'operateurs_possibles' => array_keys(config("paiement.prestataires.{$code}.operateurs")),
+            'operateurs_possibles' => array_keys(Prestataires::operateurs($code)),
             'environnement' => $c->environnement ?? 'TEST', 'operateurs' => $c->operateurs ?? [],
             'actif' => (bool) $c?->actif, 'double_controle' => $c === null || $c->double_controle,
             'cle_api_definie' => filled($c?->getRawOriginal('cle_api')), 'secret_webhook_defini' => filled($c?->getRawOriginal('secret_webhook')),

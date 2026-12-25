@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exports\EtatExport;
 use App\Models\Versement;
+use App\Support\Pays;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
@@ -150,7 +151,7 @@ class RapportService
                 'entetes' => $entetes,
                 'lignes' => $lignes,
                 'periode' => $filtres,
-                'genere_le' => now()->format('d/m/Y H:i'),
+                'genere_le' => Pays::heure(now()),
             ])->setPaper('A4', 'landscape');
             Storage::disk('local')->put($fichier, $pdf->output());
         } else {

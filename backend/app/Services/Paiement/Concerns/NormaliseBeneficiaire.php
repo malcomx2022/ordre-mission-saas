@@ -2,14 +2,15 @@
 
 namespace App\Services\Paiement\Concerns;
 
+use App\Support\Pays;
 use Illuminate\Support\Str;
 
 trait NormaliseBeneficiaire
 {
-    /** MSISDN = indicatif (229) + téléphone national 10 chiffres (0 initial conservé). */
+    /** MSISDN = indicatif du pays + téléphone national (0 initial conservé). */
     protected function msisdn(string $telephone): string
     {
-        return config('paiement.indicatif').$telephone;
+        return Pays::indicatif().$telephone;
     }
 
     /**

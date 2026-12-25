@@ -2,41 +2,48 @@
 
 namespace App\Support;
 
-/**
- * Utilitaires de téléphonie mobile béninoise (format national 10 chiffres).
- * Les tranches d'opérateur proviennent de config/benin.php.
- */
+/** Numéros mobiles nationaux, d'après le profil du pays de l'organisation (config/pays.php). */
 class Telephone
 {
-    /** Le numéro respecte-t-il le format national (10 chiffres, débute par « 01 ») ? */
     public static function estValide(?string $tel): bool
     {
-        return is_string($tel) && preg_match(config('benin.telephone.regex'), $tel) === 1;
+        return is_string($tel) && preg_match(Pays::profil()['telephone']['regex'], $tel) === 1;
     }
 
-    /** Opérateur déduit du numéro, ou null si inconnu/invalide. */
+    /** Opérateur désigné par le début du numéro ; null s'il n'en désigne aucun. */
     public static function operateurPour(?string $tel): ?string
     {
         if (! self::estValide($tel)) {
             return null;
         }
-
-        $prefixe = substr($tel, 2, 2); // 2 chiffres après « 01 »
-
-        foreach (config('benin.operateurs') as $operateur => $prefixes) {
-            if (in_array($prefixe, $prefixes, true)) {
-                return $operateur;
+        foreach (Pays::operateurs() as $code => $o) {
+            foreach ($o['prefixes'] as $prefixe) {
+                if (str_starts_with($tel, (string) $prefixe)) {
+                    return $code;
+                }
             }
         }
 
         return null;
     }
 
-    /** Le couple numéro/opérateur est-il cohérent ? */
-    public static function estCoherent(?string $tel, ?string $operateur): bool
+    /** Motif de refus du couple numéro/opérateur, ou null s'il convient. */
+    public static function incoherence(?string $tel, ?string $operateur): ?string
     {
+        if (! $tel || ! $operateur || ! isset(Pays::operateurs()[$operateur]) || Pays::operateurs()[$operateur]['prefixes'] === []) {
+            return null;   // rien à comparer : le début du numéro ne désigne pas cet opérateur
+        }
         $deduit = self::operateurPour($tel);
 
-        return $deduit !== null && $deduit === $operateur;
+        return match (true) {
+            $deduit === $operateur => null,
+            $deduit !== null => "Le numéro correspond à l'opérateur {$deduit}, pas à {$operateur}.",
+            default => 'Le préfixe du numéro ne correspond à aucun opérateur connu.',
+        };
+    }
+
+    public static function estCoherent(?string $tel, ?string $operateur): bool
+    {
+        return self::estValide($tel) && $operateur !== null && self::incoherence($tel, $operateur) === null;
     }
 }

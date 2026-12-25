@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Invitation;
 use App\Rules\EmailDisponible;
 use App\Services\InscriptionService;
+use App\Services\PaysService;
+use App\Support\Pays;
 use App\Support\PermissionRepository;
 use App\Support\Permissions;
 use Illuminate\Http\JsonResponse;
@@ -25,20 +27,25 @@ class InscriptionController extends Controller
     {
         return $this->success([
             'ouverte' => (bool) config('plateforme.inscription_ouverte'),
-            'modeles' => collect(config('modeles_organisation'))->map(fn (array $m, string $code) => ['code' => $code, 'libelle' => $m['libelle'], 'description' => $m['description']])->values(),
+            'modeles' => collect(config('modeles_organisation'))->map(fn (array $m, string $code) => ['code' => $code, 'libelle' => $m['libelle'], 'description' => $m['description'], 'pays' => $m['pays'] ?? null])->values(),
+            'pays' => array_map(fn (string $code) => ['code' => $code, 'nom' => config("pays.{$code}.nom"), 'devise' => config("pays.{$code}.devise")], app(PaysService::class)->ouverts()),
+            'pays_defaut' => Pays::origine(),
         ]);
     }
 
     public function demander(Request $request): JsonResponse
     {
         $this->exigerOuverte();
-        $this->service->demander($request->validate([
+        $data = $request->validate([
             'organisation' => ['required', 'string', 'min:2', 'max:150', self::TEXTE_SIMPLE],
             'sigle' => ['nullable', 'string', 'max:30', self::TEXTE_SIMPLE],
             'modele' => ['required', Rule::in(array_keys(config('modeles_organisation')))],
             'nom' => ['required', 'string', 'max:255', self::TEXTE_SIMPLE],
             'email' => ['required', 'email', 'max:255'],
-        ]));
+            'pays' => ['sometimes', 'string', 'size:2'],
+        ]);
+        app(PaysService::class)->exigerOuvert($data['pays'] ?? Pays::origine(), $data['modele']);
+        $this->service->demander($data);
 
         return $this->success(null, 'Consultez votre messagerie : un lien vous attend pour terminer l’inscription.');
     }

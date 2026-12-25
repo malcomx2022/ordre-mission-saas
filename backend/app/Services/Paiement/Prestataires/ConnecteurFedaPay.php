@@ -4,6 +4,7 @@ namespace App\Services\Paiement\Prestataires;
 
 use App\Models\ConnexionPaiement;
 use App\Models\InstructionPaiement;
+use App\Support\Pays;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * Dépôts FedaPay (« payouts ») vers MTN et Moov, d'après github.com/fedapay/docs et le SDK
+ * Dépôts FedaPay (« payouts »), d'après github.com/fedapay/docs et le SDK
  * officiel (relevés le 25/12/2026) :
  *   POST /v1/payouts                       crée le dépôt, en attente : aucun argent ne part ;
  *   PUT  /v1/payouts/start                 l'envoie ;
@@ -40,13 +41,13 @@ class ConnecteurFedaPay implements Connecteur
             $depot = $this->depot($this->appeler('post', '/v1/payouts', [
                 'amount' => $instruction->montant,
                 'currency' => ['iso' => $instruction->devise],
-                'mode' => config("paiement.prestataires.FEDAPAY.operateurs.{$instruction->operateur}"),
+                'mode' => Prestataires::operateurs('FEDAPAY')[$instruction->operateur],
                 'description' => "Mission {$instruction->versement->ordreMission->reference_om}",
                 'merchant_reference' => $instruction->reference,
                 // Ni e-mail ni matricule : le prestataire ne reçoit que ce qui sert à payer.
                 'customer' => [
                     'firstname' => $agent->prenoms, 'lastname' => $agent->nom,
-                    'phone_number' => ['number' => '+'.config('paiement.indicatif').$instruction->telephone, 'country' => config('paiement.pays')],
+                    'phone_number' => ['number' => '+'.Pays::indicatif().$instruction->telephone, 'country' => strtolower(Pays::code())],
                 ],
             ]));
         } catch (PrestataireRefus $e) {

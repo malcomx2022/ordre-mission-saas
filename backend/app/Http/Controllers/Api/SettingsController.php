@@ -10,6 +10,7 @@ use App\Support\Messagerie;
 use App\Support\NotificationContenu;
 use App\Support\Organisations\Contexte;
 use App\Support\Parametres;
+use App\Support\Pays;
 use App\Support\Workflow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,10 +52,11 @@ class SettingsController extends Controller
     {
         // Liste blanche stricte : on n'écrit QUE des clés connues (anti-pollution
         // d'écriture arbitraire). Les clés inconnues sont ignorées silencieusement.
+        $ouvertures = array_map(Parametres::cleOperateur(...), Pays::tousLesOperateurs());
         $clesAutorisees = [
             // Paramètres généraux (SettingsView)
             'appName', 'appVersion', 'fiscalYear', 'fiscalYearStartMonth', 'batchSize', 'reconciliationDays',
-            'sessionDuration', 'mtnEnabled', 'mtnCompte', 'moovEnabled',
+            'sessionDuration', 'mtnCompte', ...$ouvertures,
             'logConnections', 'maintenanceMode',
             'notifications',
             // Pourcentage de l'avance (le reliquat absorbe l'arrondi).
@@ -139,7 +141,7 @@ class SettingsController extends Controller
             throw ValidationException::withMessages(['mtnCompte' => 'Le compte émetteur ne contient que des lettres, chiffres, espaces et tirets (40 caractères au plus).']);
         }
 
-        foreach (['mtnEnabled', 'moovEnabled', 'logConnections', 'maintenanceMode', 'presenceActive', 'presencePosition', 'presenceDepart'] as $cle) {
+        foreach ([...array_map(Parametres::cleOperateur(...), Pays::tousLesOperateurs()), 'logConnections', 'maintenanceMode', 'presenceActive', 'presencePosition', 'presenceDepart'] as $cle) {
             if (array_key_exists($cle, $entrant) && ! is_bool($entrant[$cle])) {
                 throw ValidationException::withMessages([$cle => 'Valeur attendue : vrai ou faux.']);
             }
@@ -279,10 +281,8 @@ class SettingsController extends Controller
         return $this->success([
             'nom' => Parametres::nomApplication(),
             'organisation' => Organisation::findOrFail(Contexte::exiger())->only(['code', ...Organisation::IDENTITE]),
-            'operateurs' => [
-                'MTN' => Parametres::operateurActif('MTN'),
-                'MOOV' => Parametres::operateurActif('MOOV'),
-            ],
+            'operateurs' => collect(Pays::operateurs())->map(fn ($o, string $code) => Parametres::operateurActif($code)),
+            'pays' => Pays::presenter(),
             // Validation OM par OM ouverte (WORKFLOW_VALIDATION_PAR_OM) : la fiche OM
             // n'offre « Valider » que si elle l'est.
             'validation_par_om' => Workflow::validationParOm(),

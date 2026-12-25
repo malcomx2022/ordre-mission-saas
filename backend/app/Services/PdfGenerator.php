@@ -11,6 +11,7 @@ use App\Models\ZoneGeographique;
 use App\Support\CategorieIndice;
 use App\Support\MontantEnLettres;
 use App\Support\Parametres;
+use App\Support\Pays;
 use App\Support\PdfAssets;
 use App\Support\Workflow;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -135,7 +136,7 @@ class PdfGenerator
                 'motif' => $amendement->motif,
                 'nombre' => $ordre->amendements->count(),
             ] : null,
-            'date_generation' => now()->format('d/m/Y H:i'),
+            'date_generation' => Pays::heure(now()),
             // Portail de dépôt de la preuve de mission (reliquat soumis à preuve).
             'lien_preuve' => (int) $ordre->reliquat > 0
                 ? rtrim((string) config('app.frontend_url'), '/').'/preuve/'.PdfAssets::identite()->code.'?om='.rawurlencode((string) $ordre->reference_om) : null,
@@ -234,7 +235,7 @@ class PdfGenerator
             'recouvre' => $versement->statut === 'RECOUVRE',
             'date_recouvrement' => $versement->statut === 'RECOUVRE'
                 ? $versement->date_paiement?->format('d/m/Y') : null,
-            'date_generation' => now()->format('d/m/Y H:i'),
+            'date_generation' => Pays::heure(now()),
             // Bénéficiaire
             'beneficiaire' => trim("{$agent->nom} {$agent->prenoms}"),
             'matricule' => $agent->matricule,
@@ -376,7 +377,7 @@ class PdfGenerator
         return [
             'nom' => $nom,
             'fonction' => $etat->{"{$prefixe}_fonction"} ?: null,
-            'date' => Carbon::parse($date)->format('d/m/Y à H:i'),
+            'date' => Pays::heure(Carbon::parse($date), 'd/m/Y à H:i'),
             'code' => Workflow::codeVerification($etat->{$hash}),
             'image' => PdfAssets::signatureDataUri($etat->{$image}) ?? SignatureParametres::pour($poste)['image'],
         ];
@@ -435,7 +436,7 @@ class PdfGenerator
             // signataire, pas un libellé générique. Le gabarit retombe sur la
             // constante de rôle quand elle est absente (ou avant signature).
             'fonction' => $fonction ?: null,
-            'date' => $date->format('d/m/Y à H:i'),
+            'date' => Pays::heure($date, 'd/m/Y à H:i'),
             'code' => Workflow::codeVerification($hash),
             'image' => PdfAssets::signatureDataUri($signataire?->signature_path),
         ];

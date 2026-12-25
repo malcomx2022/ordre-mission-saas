@@ -109,12 +109,16 @@ class Parametres
         return $nom !== '' ? $nom : (string) config('app.name');
     }
 
-    /** L'opérateur (MTN / MOOV) est-il ouvert à la génération des fichiers de paiement ? */
+    /** L'opérateur est-il ouvert à la génération des fichiers de paiement ? */
     public static function operateurActif(string $operateur): bool
     {
-        $cle = ['MTN' => 'mtnEnabled', 'MOOV' => 'moovEnabled'][strtoupper($operateur)] ?? null;
+        return (self::reglages()[self::cleOperateur($operateur)] ?? true) !== false;
+    }
 
-        return $cle === null || (self::reglages()[$cle] ?? true) !== false;
+    /** Réglage d'ouverture d'un opérateur : mtnEnabled, moovEnabled, orangeEnabled… */
+    public static function cleOperateur(string $operateur): string
+    {
+        return strtolower($operateur).'Enabled';
     }
 
     /** Compte émetteur MTN de l'organisation ; null si aucun n'est réglé. */

@@ -22,7 +22,7 @@ class ComptabiliteController extends Controller
         $plan = $this->service->plan();
 
         return $this->success([
-            'plan' => $plan ?? config('comptabilite.propose') + ['depuis' => now()->startOfYear()->toDateString()],
+            'plan' => $plan ?? ComptabiliteService::propose() + ['depuis' => now()->startOfYear()->toDateString()],
             'plan_enregistre' => $plan !== null,
             'jusqu_au' => $au,
             'apercu' => $this->service->apercu($au),
@@ -33,7 +33,7 @@ class ComptabiliteController extends Controller
     public function plan(Request $request): JsonResponse
     {
         $code = 'required|string|max:20|regex:/^[A-Za-z0-9]+$/';
-        $data = $request->validate(array_fill_keys(array_keys(config('comptabilite.propose')), $code) + ['depuis' => 'required|date_format:Y-m-d'],
+        $data = $request->validate(array_fill_keys(array_keys(ComptabiliteService::propose()), $code) + ['depuis' => 'required|date_format:Y-m-d'],
             ['regex' => 'Lettres et chiffres seulement.']);
         $this->service->enregistrerPlan($data, $request->user());
 

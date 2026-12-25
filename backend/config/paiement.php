@@ -8,9 +8,6 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    // Indicatif pays préfixé au téléphone national (10 chiffres, 0 initial conservé).
-    'indicatif' => env('PAIEMENT_INDICATIF', '229'),
-
     // Au-delà de ce nombre de bénéficiaires, la génération bascule en file (job Redis).
     'async_seuil' => (int) env('PAIEMENT_ASYNC_SEUIL', 50),
 
@@ -38,8 +35,9 @@ return [
     // Jamais en production.
     'tests_autorises' => (bool) env('PAIEMENT_TESTS', env('APP_ENV') !== 'production'),
 
+    // Devise des abonnements facturés par l'exploitant. Celle d'une organisation vient de son pays.
     'devise' => env('PAIEMENT_DEVISE', 'XOF'),
-    // Pays des numéros payés (ISO 3166, deux lettres), cohérent avec l'indicatif.
+    // Pays d'origine de la plateforme (ISO 3166, deux lettres) : ouvert d'emblée. Cf. config/pays.php.
     'pays' => env('PAIEMENT_PAYS', 'bj'),
 
     // Délais du dialogue avec le prestataire, en secondes.
@@ -52,8 +50,13 @@ return [
     'prestataires' => [
         'FEDAPAY' => [
             'libelle' => 'FedaPay',
-            // Opérateur => mode de dépôt du prestataire.
-            'operateurs' => ['MTN' => 'mtn_open', 'MOOV' => 'moov'],
+            // Pays => opérateur => mode de dépôt. Seuls les dépôts que la documentation de FedaPay
+            // dit pris en charge figurent ici (relevé le 25/12/2026) : encaisser n'est pas verser.
+            'operateurs' => [
+                'BJ' => ['MTN' => 'mtn_open', 'MOOV' => 'moov'],
+                'CI' => ['MTN' => 'mtn_ci'],
+                'TG' => ['MOOV' => 'moov_tg', 'YAS' => 'togocel'],
+            ],
             'adresses' => [
                 'TEST' => env('FEDAPAY_URL_TEST', 'https://sandbox-api.fedapay.com'),
                 'REEL' => 'https://api.fedapay.com',
@@ -61,7 +64,7 @@ return [
         ],
         'SIMULATION' => [
             'libelle' => 'Simulation (aucun argent versé)',
-            'operateurs' => ['MTN' => 'MTN', 'MOOV' => 'MOOV'],
+            'operateurs' => '*',
         ],
     ],
 

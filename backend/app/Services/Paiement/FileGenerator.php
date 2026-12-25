@@ -29,7 +29,7 @@ abstract class FileGenerator
 {
     use NormaliseBeneficiaire;
 
-    /** Opérateur traité par le générateur ('MTN' | 'MOOV'). */
+    /** Opérateur traité par le générateur. */
     abstract protected function operateur(): string;
 
     /** Séquence du lot en cours de génération (1 = initial, 2.. = complémentaire). */

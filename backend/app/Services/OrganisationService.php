@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Support\Organisations\Contexte;
+use App\Support\Pays;
 use Database\Seeders\BaremeSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,20 +21,25 @@ class OrganisationService
      * l'organisation paieraient des missions au mauvais taux. Sans barème, la création
      * d'un ordre est refusée.
      *
-     * @param  array{code:string,nom:string,sigle?:?string,modele?:string,bareme_modele?:bool,admin_name:string,admin_email:string,admin_password?:string}  $data
-     *                                                                                                                                                             admin_password : choisi par la personne elle-même (inscription) ; absent, un mot de passe temporaire est produit
+     * @param  array{code:string,nom:string,sigle?:?string,pays?:string,modele?:string,bareme_modele?:bool,admin_name:string,admin_email:string,admin_password?:string}  $data
+     *                                                                                                                                                                          admin_password : choisi par la personne elle-même (inscription) ; absent, un mot de passe temporaire est produit
      * @return array{organisation:Organisation, admin:User, mot_de_passe:?string}
      */
     public function creer(array $data, ?User $auteur = null): array
     {
-        return DB::transaction(function () use ($data, $auteur) {
+        $modele = $data['modele'] ?? 'ADMINISTRATION_BJ';
+        $pays = $data['pays'] ?? Pays::origine();
+        app(PaysService::class)->exigerOuvert($pays, $modele);
+
+        return DB::transaction(function () use ($data, $auteur, $modele, $pays) {
             $organisation = Contexte::plateforme(fn () => Organisation::create([
+                'pays' => $pays,
+                'devise' => Pays::profil($pays)['devise'],
                 'code' => Str::lower($data['code']),
                 'nom' => $data['nom'],
                 'sigle' => $data['sigle'] ?? null,
             ]));
 
-            $modele = $data['modele'] ?? 'ADMINISTRATION_BJ';
             $choisi = $data['admin_password'] ?? null;
             $motDePasse = $choisi ?? Str::password(16);
             $admin = Contexte::pour($organisation->id, function () use ($data, $modele, $choisi, $motDePasse) {
@@ -50,7 +56,7 @@ class OrganisationService
                 return $admin;
             });
 
-            $this->tracer($auteur, 'CREATE_ORGANISATION', $organisation, ['admin' => $admin->email, 'modele' => $modele, 'inscription' => $choisi !== null]);
+            $this->tracer($auteur, 'CREATE_ORGANISATION', $organisation, ['admin' => $admin->email, 'modele' => $modele, 'pays' => $pays, 'inscription' => $choisi !== null]);
 
             return ['organisation' => Contexte::plateforme(fn () => $organisation->refresh()), 'admin' => $admin, 'mot_de_passe' => $choisi === null ? $motDePasse : null];
         });

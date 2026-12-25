@@ -41,7 +41,8 @@ php artisan key:generate
 | `MFA_OBLIGATOIRE` | `true` |
 | `WORKFLOW_SEPARATION_TACHES`, `WORKFLOW_VALIDATION_PAR_OM` | `true`, `false` |
 | `PAIEMENT_TESTS` | `false` : un paiement d'essai solde un ordre sans verser d'argent |
-| `PAIEMENT_DEVISE`, `PAIEMENT_PAYS`, `PAIEMENT_INDICATIF` | devise, pays et indicatif des numéros payés |
+| `PAIEMENT_PAYS` | pays d'origine de la plateforme, ouvert d'office (`bj`) ; les autres pays s'ouvrent dans l'application (`docs/pays-devises.md`) |
+| `PAIEMENT_DEVISE` | devise des abonnements facturés par la plateforme |
 | `ABONNEMENT_PREAVIS_JOURS`, `ABONNEMENT_GRACE_JOURS` | préavis de l'échéance et tolérance après la fin de la période réglée (15 et 15) |
 | `MTN_COMPTE` | vide : chaque organisation règle le sien |
 | `INSCRIPTION_OUVERTE` | `false` si vous seul créez les organisations ; `true` exige un envoi d'e-mails qui fonctionne |

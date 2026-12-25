@@ -6,6 +6,7 @@ use App\Models\Mission;
 use App\Models\OrdreMission;
 use App\Models\User;
 use App\Models\VisaAccueil;
+use App\Support\Pays;
 use App\Support\Workflow;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
@@ -23,7 +24,7 @@ class TerrainPdf
                 'sens' => $p->sens === 'ARRIVEE' ? 'Arrivée' : 'Départ', 'date' => $p->date_passage->format('d/m/Y'), 'lieu' => $p->lieu, 'moyen' => self::METHODES[$p->methode],
                 'par' => $p->decide_par_nom ?? $p->visa?->signataire_nom,
             ])->all(),
-            'pied' => 'Établie le '.now()->format('d/m/Y à H:i')." par {$auteur->name}, d’après les passages constatés dans l’application.", 'controle' => null,
+            'pied' => 'Établie le '.Pays::heure(now(), 'd/m/Y à H:i')." par {$auteur->name}, d’après les passages constatés dans l’application.", 'controle' => null,
         ]);
     }
 
@@ -35,7 +36,7 @@ class TerrainPdf
         return $this->rendre('pdf.attestation-passage', [
             'mission' => $visa->mission, 'reference' => $personnes->pluck('reference_om')->implode(', '), 'personnes' => $personnes->map(fn ($o) => $o->agent->nom_complet)->all(), 'vierge' => false,
             'passages' => [...$ligne('Arrivée', $visa->arrivee), ...$ligne('Départ', $visa->depart)], 'observation' => $visa->observation,
-            'pied' => 'Signée en ligne le '.$visa->signe_le->format('d/m/Y à H:i').'.', 'controle' => Workflow::codeVerification($visa->sceau),
+            'pied' => 'Signée en ligne le '.Pays::heure($visa->signe_le, 'd/m/Y à H:i').'.', 'controle' => Workflow::codeVerification($visa->sceau),
         ]);
     }
 

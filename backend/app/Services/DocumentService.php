@@ -11,6 +11,7 @@ use App\Models\ZoneGeographique;
 use App\Support\CategorieIndice;
 use App\Support\CodeQr;
 use App\Support\Compteur;
+use App\Support\Pays;
 use App\Support\PdfAssets;
 use App\Support\Workflow;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -166,7 +167,7 @@ class DocumentService
             ],
             'visas' => $demande->approbations()->where('tour', $demande->tour)->where('statut', 'APPROUVEE')->get()->map(fn ($a) => [
                 'libelle' => $a->libelle, 'nom' => $a->decidee_par_nom, 'fonction' => $a->decidee_par_fonction, 'pour' => $a->pour_nom,
-                'le' => $a->decidee_le->format('d/m/Y H:i'), 'code' => Workflow::codeVerification($a->sceau),
+                'le' => Pays::heure($a->decidee_le), 'code' => Workflow::codeVerification($a->sceau),
             ])->all(),
         ];
     }

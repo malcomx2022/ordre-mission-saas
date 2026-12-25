@@ -24,7 +24,7 @@ class Organisation extends Model
     /** Identité modifiable par l'organisation elle-même. */
     public const IDENTITE = ['nom', 'sigle', 'mention', 'adresse', 'telephone', 'email', 'couleur'];
 
-    protected $fillable = [...self::IDENTITE, 'code'];
+    protected $fillable = [...self::IDENTITE, 'code', 'pays', 'devise'];
 
     protected $hidden = ['reglages'];
 

@@ -17,6 +17,7 @@ use App\Services\Paiement\Prestataires\PrestataireInjoignable;
 use App\Services\Paiement\Prestataires\PrestataireRefus;
 use App\Services\Paiement\Prestataires\Prestataires;
 use App\Services\Paiement\Prestataires\Reponse;
+use App\Support\Pays;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -245,7 +246,7 @@ class TransmissionService
             'lot_id' => $lot->id, 'versement_id' => $v->id, 'connexion_id' => $c->id, 'prestataire' => $c->prestataire, 'environnement' => $c->environnement,
             'reference' => 'PAY-'.now()->format('Ymd').'-'.Str::upper(Str::random(12)), 'cle_idempotence' => (string) Str::uuid(),
             'beneficiaire' => $v->ordreMission->agent->nom_complet, 'operateur' => $v->operateur, 'telephone' => $v->telephone,
-            'montant' => $v->montant, 'devise' => config('paiement.devise'), 'transmis_par_nom' => $user->name,
+            'montant' => $v->montant, 'devise' => Pays::devise(), 'transmis_par_nom' => $user->name,
         ]);
         $this->consigner($i->refresh(), 'DECISION', 'transmission', null, null, $user->name);
 

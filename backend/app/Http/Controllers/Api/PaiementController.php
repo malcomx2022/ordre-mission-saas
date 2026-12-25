@@ -11,6 +11,7 @@ use App\Models\Versement;
 use App\Services\LotPaiementService;
 use App\Services\PdfGenerator;
 use App\Support\Organisations\Contexte;
+use App\Support\Pays;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ class PaiementController extends Controller
         $data = $request->validate([
             'mission_id' => 'required|integer|exists:missions,id',
             'tranche' => 'required|in:AVANCE,RELIQUAT',
-            'operateur' => 'required|in:MTN,MOOV',
+            'operateur' => 'required|'.Pays::regleOperateur(),
         ]);
 
         return $this->success(
@@ -64,7 +65,7 @@ class PaiementController extends Controller
         $data = $request->validate([
             'mission_id' => 'required|integer|exists:missions,id',
             'tranche' => 'required|in:AVANCE,RELIQUAT',
-            'operateur' => 'required|in:MTN,MOOV',
+            'operateur' => 'required|'.Pays::regleOperateur(),
         ]);
 
         // Opérateur désactivé : refusé avant toute mise en file (gros lot) comme en direct.

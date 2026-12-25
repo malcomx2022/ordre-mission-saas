@@ -7,6 +7,7 @@ use App\Models\Agent;
 use App\Models\User;
 use App\Models\Versement;
 use App\Support\CategorieIndice;
+use App\Support\Pays;
 use App\Support\Telephone;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
@@ -38,8 +39,8 @@ class AgentService
             'total' => (clone $base)->count(),
             'actifs' => (clone $base)->where('actif', true)->count(),
             'inactifs' => (clone $base)->where('actif', false)->count(),
-            'mtn' => (clone $base)->where('operateur', 'MTN')->count(),
-            'moov' => (clone $base)->where('operateur', 'MOOV')->count(),
+            // Une clé par opérateur du pays : mtn, moov, orange…
+            ...collect(Pays::operateurs())->mapWithKeys(fn ($o, string $code) => [strtolower($code) => (clone $base)->where('operateur', $code)->count()]),
         ];
     }
 
@@ -267,8 +268,8 @@ class AgentService
             // Comme à la création (StoreAgentRequest) : sans indice ni salaire brut, le seul motif utile
             // est « L'indice ou le salaire brut est requis… » ; réclamer aussi la catégorie ferait doublon.
             'categorie' => 'required_with:indice,salaire_brut|nullable|'.CategorieIndice::regleIn(),
-            'telephone' => ['required', 'string', 'regex:'.config('benin.telephone.regex'), 'unique:agents,telephone'],
-            'operateur' => 'required|in:MTN,MOOV',
+            'telephone' => ['required', 'string', 'regex:'.Pays::profil()['telephone']['regex'], 'unique:agents,telephone'],
+            'operateur' => 'required|'.Pays::regleOperateur(),
         ]);
 
         $erreurs = array_values($validator->errors()->all());
@@ -281,11 +282,8 @@ class AgentService
             $erreurs[] = "L'indice ou le salaire brut est requis pour déterminer la catégorie.";
         }
 
-        if ($data['telephone'] && $data['operateur'] && ! Telephone::estCoherent($data['telephone'], $data['operateur'])) {
-            $deduit = Telephone::operateurPour($data['telephone']);
-            $erreurs[] = $deduit
-                ? "Le numéro correspond à l'opérateur {$deduit}, pas à {$data['operateur']}."
-                : 'Le préfixe du numéro ne correspond à aucun opérateur connu.';
+        if ($motif = Telephone::incoherence($data['telephone'], $data['operateur'])) {
+            $erreurs[] = $motif;
         }
 
         // Doublons à l'intérieur du fichier lui-même.

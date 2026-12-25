@@ -13,6 +13,7 @@ use App\Models\Versement;
 use App\Support\Compteur;
 use App\Support\Organisations\Contexte;
 use App\Support\Parametres;
+use App\Support\Pays;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,14 @@ use Illuminate\Validation\ValidationException;
 class ComptabiliteService
 {
     public const ENTETES = ['Journal', 'Date', 'Pièce', 'Compte', 'Tiers', 'Libellé', 'Débit', 'Crédit', 'Centre de coût', 'Projet', 'Référence'];
+
+    /** @return array<string,string> comptes et journaux proposés, dont un compte par opérateur du pays */
+    public static function propose(): array
+    {
+        $operateurs = collect(Pays::operateurs())->mapWithKeys(fn ($o, string $code) => ['compte_'.strtolower($code) => config('comptabilite.compte_operateur')])->all();
+
+        return $operateurs + config('comptabilite.propose');
+    }
 
     /** @return array<string,string>|null plan enregistré par l'organisation */
     public function plan(): ?array
@@ -218,7 +227,7 @@ class ComptabiliteService
             $om = $v?->ordreMission ?? ($f['type'] === 'LIQUIDATION' ? $liquidations[$f['id']]->ordreMission : $ordres[$f['id']]);
             $total = array_sum($f['montants']);
             [$journal, $libelle, $debits, $credit] = match ($f['type']) {
-                'VERSEMENT' => [$plan['journal_paiement'], $v->type === 'AVANCE' ? 'Avance' : 'Solde', [$plan['compte_personnel'] => $total], $plan['compte_'.strtolower($v->operateur)]],
+                'VERSEMENT' => [$plan['journal_paiement'], $v->type === 'AVANCE' ? 'Avance' : 'Solde', [$plan['compte_personnel'] => $total], $plan['compte_'.strtolower($v->operateur)] ?? throw ValidationException::withMessages(['plan' => ["Indiquez le compte de trésorerie {$v->operateur}, puis enregistrez les comptes."]])],
                 'RECOUVREMENT' => [$plan['journal_operations'], 'Trop-perçu recouvré', [$plan['compte_retenue'] => $total], $plan['compte_personnel']],
                 'LIQUIDATION' => [$plan['journal_operations'], 'Liquidation', $this->charges($plan, $f['montants']), $plan['compte_personnel']],
                 default => [$plan['journal_operations'], 'Indemnités de mission', [$plan['compte_indemnites'] => $total], $plan['compte_personnel']],

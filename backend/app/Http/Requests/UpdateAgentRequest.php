@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Agent;
 use App\Support\CategorieIndice;
+use App\Support\Pays;
 use App\Support\Telephone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -54,8 +55,8 @@ class UpdateAgentRequest extends FormRequest
             'indice' => 'nullable|integer|min:0',
             'salaire_brut' => 'nullable|integer|min:0',
             'categorie' => 'sometimes|'.CategorieIndice::regleIn(),
-            'telephone' => ['sometimes', 'string', 'regex:'.config('benin.telephone.regex'), Rule::unique('agents', 'telephone')->ignore($agentId)],
-            'operateur' => 'sometimes|in:MTN,MOOV',
+            'telephone' => ['sometimes', 'string', 'regex:'.Pays::profil()['telephone']['regex'], Rule::unique('agents', 'telephone')->ignore($agentId)],
+            'operateur' => 'sometimes|'.Pays::regleOperateur(),
             'actif' => 'sometimes|boolean',
             'responsable_id' => ['nullable', 'integer', 'exists:agents,id', Rule::notIn([$agentId])],
         ];
@@ -68,14 +69,8 @@ class UpdateAgentRequest extends FormRequest
             $tel = $this->input('telephone', $agent->telephone);
             $operateur = $this->input('operateur', $agent->operateur);
 
-            if ($tel && $operateur && ! Telephone::estCoherent($tel, $operateur)) {
-                $deduit = Telephone::operateurPour($tel);
-                $validator->errors()->add(
-                    'telephone',
-                    $deduit
-                        ? "Le numéro correspond à l'opérateur {$deduit}, pas à {$operateur}."
-                        : 'Le préfixe du numéro ne correspond à aucun opérateur connu.'
-                );
+            if ($motif = Telephone::incoherence($tel, $operateur)) {
+                $validator->errors()->add('telephone', $motif);
             }
         });
     }
@@ -84,7 +79,7 @@ class UpdateAgentRequest extends FormRequest
     {
         return [
             'responsable_id.not_in' => 'Une personne ne peut pas être son propre responsable.',
-            'telephone.regex' => 'Le téléphone doit comporter 10 chiffres et débuter par 01.',
+            'telephone.regex' => Pays::profil()['telephone']['regle'],
         ];
     }
 }

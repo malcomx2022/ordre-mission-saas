@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\Vehicule;
 use App\Models\ZoneGeographique;
 use App\Support\CategorieIndice;
+use App\Support\Pays;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -67,6 +68,10 @@ class ReferentielService
 
         foreach ($definition as $liste => $entrees) {
             foreach ($entrees as $rang => $entree) {
+                if (($entree['mots_cles'] ?? null) === 'VILLES_DU_PAYS') {
+                    // Un modèle réservé à un pays décrit ce pays-là.
+                    $entree['mots_cles'] = Pays::profil(config("modeles_organisation.{$modele}.pays")[0] ?? null)['villes'];
+                }
                 self::LISTES[$liste][0]::updateOrCreate(['code' => $entree['code']], $entree + ['rang' => $rang + 1]);
             }
         }

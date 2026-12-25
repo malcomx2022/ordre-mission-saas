@@ -8,9 +8,11 @@ use App\Models\Mission;
 use App\Models\OrdreMission;
 use App\Models\User;
 use App\Models\Versement;
+use App\Services\Paiement\ListeFileGenerator;
 use App\Services\Paiement\MoovFileGenerator;
 use App\Services\Paiement\MtnFileGenerator;
 use App\Support\Parametres;
+use App\Support\Pays;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -19,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  * Un lot généré peut aussi être TRANSMIS à un prestataire de paiement (TransmissionService) :
  * il ne se régénère, ne se confirme et ne se marque alors plus à la main.
  *
- * Un lot = 1 mission × 1 tranche [AVANCE|RELIQUAT] × 1 opérateur [MTN|MOOV].
+ * Un lot = 1 mission × 1 tranche [AVANCE|RELIQUAT] × 1 opérateur du pays.
  * Idempotence : un versement CONFIRME n'est jamais réinclus dans un nouveau fichier.
  */
 class LotPaiementService
@@ -122,7 +124,12 @@ class LotPaiementService
             Versement::eligiblesLot($missionId, $tranche, $operateur)->get(), $user, 'sa génération',
         );
 
-        $generateur = $operateur === 'MTN' ? $this->mtnGenerator : $this->moovGenerator;
+        // Le format validé d'un opérateur ne vaut que dans le pays où il l'a été.
+        $generateur = match (Pays::operateurs()[$operateur]['format']) {
+            'MTN' => $this->mtnGenerator,
+            'MOOV' => $this->moovGenerator,
+            default => new ListeFileGenerator($operateur),
+        };
 
         return $generateur->generer($missionId, $tranche, $user);
     }

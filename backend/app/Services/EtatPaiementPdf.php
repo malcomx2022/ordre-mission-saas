@@ -9,6 +9,7 @@ use App\Models\OrdreMission;
 use App\Models\User;
 use App\Models\Versement;
 use App\Support\MontantEnLettres;
+use App\Support\Pays;
 use App\Support\PdfAssets;
 use App\Support\Workflow;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -239,12 +240,12 @@ class EtatPaiementPdf
         return $lots->map(fn (LotPaiement $lot) => [
             'id' => $lot->id,
             'tranche' => $lot->tranche === 'AVANCE' ? 'Avance' : 'Reliquat',
-            'operateur' => $lot->operateur === 'MOOV' ? 'Moov' : 'MTN',
+            'operateur' => Pays::libelleOperateur($lot->operateur),
             'sequence' => $lot->sequence > 1 ? 'Complémentaire '.$lot->sequence : 'Initial',
             'fichier' => $lot->nom_fichier !== null ? basename($lot->nom_fichier) : null,
             'nb_lignes' => $lot->nb_lignes,
             'montant' => number_format((int) $lot->montant_total, 0, ',', ' '),
-            'confirme_le' => $lot->confirme_le?->format('d/m/Y H:i'),
+            'confirme_le' => $lot->confirme_le ? Pays::heure($lot->confirme_le) : null,
             'confirme_par' => $noms[$lot->confirme_par] ?? null,
         ])->values()->all();
     }

@@ -256,7 +256,8 @@ components:
       example: JOURNEE_COMPLETE
     Operateur:
       type: string
-      enum: [MTN, MOOV]
+      description: "Selon le pays de l'organisation (`GET /admin/parametres/application`, `pays.operateurs`)."
+      enum: [MTN, MOOV, YAS, ORANGE, WAVE, AIRTEL, TELECEL]
     Tranche:
       type: string
       enum: [AVANCE, RELIQUAT]
@@ -1185,6 +1186,32 @@ components:
         email: { type: string, nullable: true }
         couleur: { type: string, nullable: true, example: "#1F5F8B" }
 
+    Pays:
+      type: object
+      description: "Profil du pays de l'organisation. Il ne change jamais."
+      required: [code, nom, devise, indicatif, fuseau, telephone, operateurs]
+      properties:
+        code: { type: string, example: "BJ" }
+        nom: { type: string }
+        devise: { type: string, example: "XOF" }
+        indicatif: { type: string, example: "229" }
+        fuseau: { type: string, example: "Africa/Porto-Novo" }
+        telephone:
+          type: object
+          properties:
+            motif: { type: string, description: "Expression régulière du numéro national." }
+            exemple: { type: string }
+            regle: { type: string }
+        operateurs:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { $ref: '#/components/schemas/Operateur' }
+              libelle: { type: string }
+              prefixes: { type: array, items: { type: string }, description: "Vide : le début du numéro ne désigne pas l'opérateur." }
+              extension: { type: string, enum: [txt, xlsx] }
+              actif: { type: boolean }
     Organisation:
       type: object
       properties:
@@ -1192,6 +1219,8 @@ components:
         code: { type: string }
         nom: { type: string }
         sigle: { type: string, nullable: true }
+        pays: { type: string, example: "BJ" }
+        devise: { type: string, example: "XOF" }
         actif: { type: boolean }
         suspendue_le: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -1634,7 +1663,7 @@ paths:
                       total: { type: integer }
                       actifs: { type: integer }
                       inactifs: { type: integer }
-                      mtn: { type: integer }
+                      mtn: { type: integer, description: "Une clé par opérateur du pays, en minuscules." }
                       moov: { type: integer }
 
   /agents/recherche:
@@ -3559,7 +3588,7 @@ paths:
     get:
       tags: [Paramètres]
       summary: Nom de l'application et opérateurs ouverts (lecture, tout authentifié)
-      description: "Réglages `appName`, `mtnEnabled`, `moovEnabled` de `PUT /admin/settings`. Le nom sert de titre à l'onglet du navigateur et préfixe l'objet des e-mails ; un opérateur fermé refuse la génération (422)."
+      description: "Réglages `appName`, `mtnEnabled`, `moovEnabled`, `orangeEnabled`… de `PUT /admin/settings`. Le nom sert de titre à l'onglet du navigateur et préfixe l'objet des e-mails ; un opérateur fermé refuse la génération (422)."
       responses:
         '200':
           description: Réglages publics
@@ -3570,16 +3599,15 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [nom, organisation, operateurs, validation_par_om]
+                    required: [nom, organisation, operateurs, pays, validation_par_om]
                     properties:
                       nom: { type: string, example: "Ordres de mission" }
                       organisation: { $ref: '#/components/schemas/IdentiteOrganisation' }
                       operateurs:
                         type: object
-                        required: [MTN, MOOV]
-                        properties:
-                          MTN: { type: boolean }
-                          MOOV: { type: boolean }
+                        description: "Opérateurs du pays : ouverts (true) ou fermés à la génération."
+                        additionalProperties: { type: boolean }
+                      pays: { $ref: '#/components/schemas/Pays' }
                       validation_par_om:
                         type: boolean
                         description: "Validation OM par OM ouverte (`WORKFLOW_VALIDATION_PAR_OM`). Fermée, `POST /ordres/{id}/valider` répond 422 : toute mission passe par l'état des avances."
@@ -3779,6 +3807,7 @@ paths:
                 code: { type: string, minLength: 2, maxLength: 40, example: "agence-nord" }
                 nom: { type: string, maxLength: 150 }
                 sigle: { type: string, nullable: true, maxLength: 30 }
+                pays: { type: string, minLength: 2, maxLength: 2, description: "Pays ouvert (`GET /inscription/modeles`). Définitif." }
                 bareme_modele: { type: boolean, description: "Installe le barème modèle, à relire par l'organisation." }
                 admin_name: { type: string }
                 admin_email: { type: string, format: email }
@@ -3960,7 +3989,7 @@ paths:
           description: "Modèles d'organisation proposés, et ouverture des inscriptions"
           content:
             application/json:
-              schema: { type: object, properties: { data: { type: object, properties: { ouverte: { type: boolean }, modeles: { type: array, items: { type: object } } } }, message: { type: string } } }
+              schema: { type: object, properties: { data: { type: object, properties: { ouverte: { type: boolean }, modeles: { type: array, items: { type: object } }, pays: { type: array, items: { type: object }, description: "Pays ouverts." }, pays_defaut: { type: string } } }, message: { type: string } } }
   /inscription:
     post:
       tags: [Inscription]
@@ -3970,7 +3999,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, properties: { organisation: { type: string }, sigle: { type: string }, modele: { type: string }, nom: { type: string }, email: { type: string } } }
+            schema: { type: object, properties: { organisation: { type: string }, sigle: { type: string }, modele: { type: string }, nom: { type: string }, email: { type: string }, pays: { type: string } } }
       responses:
         '200': { $ref: '#/components/responses/Ok' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -5435,7 +5464,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [environnement, operateurs, actif, double_controle], properties: { environnement: { type: string, enum: [TEST, REEL] }, operateurs: { type: array, items: { type: string, enum: [MTN, MOOV] } }, actif: { type: boolean }, double_controle: { type: boolean }, cle_api: { type: string, nullable: true, description: "Vide : la clé enregistrée reste." }, secret_webhook: { type: string, nullable: true } } }
+            schema: { type: object, required: [environnement, operateurs, actif, double_controle], properties: { environnement: { type: string, enum: [TEST, REEL] }, operateurs: { type: array, items: { $ref: '#/components/schemas/Operateur' } }, actif: { type: boolean }, double_controle: { type: boolean }, cle_api: { type: string, nullable: true, description: "Vide : la clé enregistrée reste." }, secret_webhook: { type: string, nullable: true } } }
       responses:
         '200':
           description: "Enregistrer un compte de prestataire"
@@ -5773,6 +5802,61 @@ paths:
           content:
             application/json:
               schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /plateforme/pays:
+    get:
+      tags: [Plateforme]
+      summary: "Pays connus, ouverts ou non, et historique de leurs ouvertures"
+      x-permission: plateforme.gerer
+      responses:
+        '200':
+          description: "Pays connus, ouverts ou non, et historique de leurs ouvertures"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /plateforme/pays/{pays}/ouvrir:
+    parameters:
+      - { name: pays, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Plateforme]
+      summary: "Ouvrir un pays aux inscriptions"
+      description: "Consigne l'analyse juridique et l'analyse de sécurité qui l'autorisent. Une ouverture ne se modifie pas."
+      x-permission: plateforme.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [juridique_par, juridique_le, juridique_reference, securite_par, securite_le, conclusions], properties: { juridique_par: { type: string }, juridique_le: { type: string, format: date }, juridique_reference: { type: string }, securite_par: { type: string }, securite_le: { type: string, format: date }, conclusions: { type: string, minLength: 20 } } }
+      responses:
+        '200':
+          description: "Ouvrir un pays aux inscriptions"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /plateforme/pays/{pays}/fermer:
+    parameters:
+      - { name: pays, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Plateforme]
+      summary: "Fermer un pays : plus de nouvelle organisation, celles qui y travaillent continuent"
+      x-permission: plateforme.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [motif], properties: { motif: { type: string } } }
+      responses:
+        '200':
+          description: "Fermer un pays : plus de nouvelle organisation, celles qui y travaillent continuent"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }

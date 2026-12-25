@@ -8,13 +8,8 @@
  * des missions au mauvais taux.
  */
 
-$villesBenin = [
-    'COTONOU', 'PORTO-NOVO', 'PORTO NOVO', 'PARAKOU', 'BOHICON', 'ABOMEY',
-    'ABOMEY-CALAVI', 'CALAVI', 'OUIDAH', 'LOKOSSA', 'NATITINGOU', 'DJOUGOU',
-    'KANDI', 'MALANVILLE', 'SAVALOU', 'SAVE', 'DASSA', 'DASSA-ZOUME', 'COME',
-    'APLAHOUE', 'POBE', 'SAKETE', 'ALLADA', 'GRAND-POPO', 'TANGUIETA', 'KEROU',
-    'NIKKI', 'BEMBEREKE', 'BASSILA', 'COVE',
-];
+// Villes du pays de l'organisation (config/pays.php), reprises à l'installation.
+$villes = 'VILLES_DU_PAYS';
 
 $categoriesSimples = [
     ['code' => 'DIRECTION', 'libelle' => 'Direction'],
@@ -29,13 +24,14 @@ $typesSimples = [
 ];
 
 $zonesSimples = [
-    ['code' => 'NATIONAL', 'libelle' => 'Territoire national', 'portee' => 'INTERIEUR', 'mots_cles' => $villesBenin],
+    ['code' => 'NATIONAL', 'libelle' => 'Territoire national', 'portee' => 'INTERIEUR', 'mots_cles' => $villes],
     ['code' => 'INTERNATIONAL', 'libelle' => 'International', 'portee' => 'EXTERIEUR', 'mots_cles' => []],
 ];
 
 return [
 
     'ADMINISTRATION_BJ' => [
+        'pays' => ['BJ'],
         'libelle' => 'Administration béninoise',
         'description' => 'Catégories par indice, quatre zones et grille des repas ou de l’hébergement.',
         'referentiels' => [
@@ -49,13 +45,7 @@ return [
                     'code' => 'INTERIEUR', 'libelle_court' => 'Intérieur (Bénin)',
                     'libelle' => 'Intérieur (Bénin)',
                     'portee' => 'INTERIEUR', 'jumelle' => null,
-                    'mots_cles' => [
-                        'COTONOU', 'PORTO-NOVO', 'PORTO NOVO', 'PARAKOU', 'BOHICON', 'ABOMEY',
-                        'ABOMEY-CALAVI', 'CALAVI', 'OUIDAH', 'LOKOSSA', 'NATITINGOU', 'DJOUGOU',
-                        'KANDI', 'MALANVILLE', 'SAVALOU', 'SAVE', 'DASSA', 'DASSA-ZOUME', 'COME',
-                        'APLAHOUE', 'POBE', 'SAKETE', 'ALLADA', 'GRAND-POPO', 'TANGUIETA', 'KEROU',
-                        'NIKKI', 'BEMBEREKE', 'BASSILA', 'COVE',
-                    ],
+                    'mots_cles' => $villes,
                 ],
                 [
                     'code' => 'EXT_ZONE_I', 'libelle_court' => 'Extérieur — Zone I',

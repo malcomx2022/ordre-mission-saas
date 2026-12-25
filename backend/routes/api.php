@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\ModeleOmController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrganisationController;
 use App\Http\Controllers\Api\PaiementController;
+use App\Http\Controllers\Api\PaysController;
 use App\Http\Controllers\Api\PortailPreuveController;
 use App\Http\Controllers\Api\PresenceController;
 use App\Http\Controllers\Api\PreuveController;
@@ -116,6 +117,11 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
         Route::post('organisations/{organisation}/suspendre', [OrganisationController::class, 'suspendre'])->whereNumber('organisation');
         Route::post('organisations/{organisation}/reactiver', [OrganisationController::class, 'reactiver'])->whereNumber('organisation');
         Route::get('journal', [OrganisationController::class, 'journal']);
+
+        // Pays ouverts aux inscriptions, et les analyses qui l'ont permis.
+        Route::get('pays', [PaysController::class, 'index']);
+        Route::post('pays/{pays}/ouvrir', [PaysController::class, 'ouvrir'])->where('pays', '[A-Z]{2}');
+        Route::post('pays/{pays}/fermer', [PaysController::class, 'fermer'])->where('pays', '[A-Z]{2}');
 
         // Offres et abonnements : l'usage n'y est donné qu'en nombres.
         Route::get('abonnements', [AbonnementController::class, 'index']);
