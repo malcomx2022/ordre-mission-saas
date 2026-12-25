@@ -76,7 +76,7 @@ final class Pays
         $p = self::profil();
 
         return [
-            'code' => self::code(), 'nom' => $p['nom'], 'devise' => $p['devise'], 'indicatif' => $p['indicatif'], 'fuseau' => $p['fuseau'],
+            'code' => self::code(), 'nom' => $p['nom'], 'devise' => $p['devise'], 'symbole' => Devise::symbole($p['devise']), 'indicatif' => $p['indicatif'], 'fuseau' => $p['fuseau'],
             'telephone' => ['motif' => trim($p['telephone']['regex'], '/'), 'exemple' => $p['telephone']['exemple'], 'regle' => $p['telephone']['regle']],
             'operateurs' => collect($p['operateurs'])->map(fn (array $o, string $code) => [
                 'code' => $code, 'libelle' => $o['libelle'], 'prefixes' => $o['prefixes'], 'extension' => $o['format'] === 'MTN' ? 'txt' : 'xlsx', 'actif' => Parametres::operateurActif($code),

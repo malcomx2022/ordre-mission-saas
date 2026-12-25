@@ -39,6 +39,7 @@ class DemandeService
         private readonly ModeleOmService $modeles,
         private readonly DocumentService $documents,
         private readonly NotificationService $notifications,
+        private readonly BailleurService $bailleurs,
     ) {}
 
     public function creer(array $data, User $user): Demande
@@ -359,6 +360,7 @@ class DemandeService
         $demande->update(['mission_id' => $mission->id]);
         $demande->etapes()->update(['mission_id' => $mission->id]);
         $demande->livrables()->update(['mission_id' => $mission->id]);
+        $this->bailleurs->exigerPieces($mission);
         $mission->ordresMission->each(fn (OrdreMission $o) => $this->documents->emettre($o, $demande, $version));
 
         return $mission;

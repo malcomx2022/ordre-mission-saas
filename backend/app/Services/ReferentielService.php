@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\Agent;
+use App\Models\Bailleur;
 use App\Models\Bareme;
 use App\Models\Categorie;
 use App\Models\CentreCout;
 use App\Models\Demande;
+use App\Models\Depense;
 use App\Models\Etape;
 use App\Models\Mission;
 use App\Models\OrdreMission;
@@ -48,7 +50,11 @@ class ReferentielService
         ]],
         'centres' => [CentreCout::class, []],
         'projets' => [Projet::class, [
-            'bailleur' => 'nullable|string|max:150', 'date_debut' => 'nullable|date', 'date_fin' => 'nullable|date|after_or_equal:date_debut',
+            'bailleur_id' => 'nullable|integer|exists:bailleurs,id', 'budget' => 'nullable|integer|min:0|max:1000000000000', 'date_debut' => 'nullable|date', 'date_fin' => 'nullable|date|after_or_equal:date_debut',
+        ]],
+        'bailleurs' => [Bailleur::class, [
+            'natures' => 'sometimes|array', 'pieces' => 'sometimes|array|max:20', 'pieces.*' => 'required|string|max:200|distinct',
+            'indemnites' => 'sometimes|boolean', 'justificatif_obligatoire' => 'sometimes|boolean', 'consignes' => 'nullable|string|max:3000',
         ]],
         'sites' => [Site::class, [
             'adresse' => 'nullable|string|max:250', 'contact_nom' => 'nullable|string|max:150', 'contact_telephone' => 'nullable|string|max:60',
@@ -94,6 +100,9 @@ class ReferentielService
     public function regles(string $liste, bool $creation): array
     {
         $regles = self::LISTES[$liste][1] + ['libelle' => 'required|string|max:120', 'actif' => 'sometimes|boolean'];
+        if ($liste === 'bailleurs') {
+            $regles['natures.*'] = ['distinct', Rule::in(array_keys(Depense::NATURES))];
+        }
         if ($creation) {
             // Codes en majuscules sans espace, sauf l'immatriculation et les codes comptables, repris tels quels.
             $technique = in_array($liste, ['categories', 'zones', 'types'], true);
@@ -166,6 +175,7 @@ class ReferentielService
                 || OrdreMission::whereJsonContains('lignes_per_diem', [['type' => $entree->code]])->exists(),
             'centres' => $par([[Demande::class, 'centre_cout_id'], [Mission::class, 'centre_cout_id']], (string) $entree->id),
             'projets' => $par([[Demande::class, 'projet_id'], [Mission::class, 'projet_id']], (string) $entree->id),
+            'bailleurs' => $par([[Projet::class, 'bailleur_id']], (string) $entree->id),
             'sites' => $par([[Etape::class, 'site_id']], (string) $entree->id),
             'vehicules' => $par([[Demande::class, 'vehicule_id'], [Mission::class, 'vehicule_id']], (string) $entree->id),
         };

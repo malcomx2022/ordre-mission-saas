@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exports\EtatExport;
 use App\Models\Versement;
+use App\Support\Devise;
 use App\Support\Pays;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -208,22 +209,22 @@ class RapportService
     {
         return match ($dimension) {
             'operateur' => [
-                ['Opérateur', 'Nb versements', 'Montant total (FCFA)'],
+                ['Opérateur', 'Nb versements', 'Montant total ('.Devise::symbole().')'],
                 $this->parOperateur($filtres)->map(fn ($r) => [$r->operateur, $r->nb_versements, $r->montant_total])->all(),
                 'État par opérateur',
             ],
             'zone' => [
-                ['Zone', 'Nb versements', 'Montant total (FCFA)'],
+                ['Zone', 'Nb versements', 'Montant total ('.Devise::symbole().')'],
                 $this->parZone($filtres)->map(fn ($r) => [$r->zone_code, $r->nb_versements, $r->montant_total])->all(),
                 'État par zone',
             ],
             'imputation' => [
-                ['Imputation budgétaire', 'Nb versements', 'Montant total (FCFA)'],
+                ['Imputation budgétaire', 'Nb versements', 'Montant total ('.Devise::symbole().')'],
                 $this->parImputation($filtres)->map(fn ($r) => [$r->imputation_budgetaire, $r->nb_versements, $r->montant_total])->all(),
                 'État par imputation budgétaire',
             ],
             default => [
-                ['Matricule', 'Bénéficiaire', 'Nb versements', 'Montant total (FCFA)'],
+                ['Matricule', 'Bénéficiaire', 'Nb versements', 'Montant total ('.Devise::symbole().')'],
                 $this->parAgent($filtres)->map(fn ($r) => [$r->matricule, trim("{$r->nom} {$r->prenoms}"), $r->nb_versements, $r->montant_total])->all(),
                 'État par agent',
             ],

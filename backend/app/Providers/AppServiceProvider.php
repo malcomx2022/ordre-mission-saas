@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\JetonAcces;
 use App\Models\User;
+use App\Support\Devise;
 use App\Support\Mfa;
 use App\Support\Organisations\Contexte;
 use App\Support\Parametres;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -50,7 +52,7 @@ class AppServiceProvider extends ServiceProvider
         Route::patterns(array_fill_keys([
             'agent', 'audit', 'bareme', 'delegation', 'demande', 'document', 'entree', 'etat', 'invitation', 'livrable',
             'lot', 'mission', 'modele', 'notification', 'ordre', 'preuve', 'rapport', 'user', 'versement',
-            'depense', 'liquidation', 'pointage', 'qr', 'visa',
+            'depense', 'liquidation', 'pointage', 'qr', 'visa', 'bailleur', 'taux',
         ], '[0-9]{1,18}'));
 
         // Politique de mot de passe par défaut (application financière) :
@@ -65,6 +67,9 @@ class AppServiceProvider extends ServiceProvider
 
             return $base.'/reinitialiser/'.$token.'?email='.urlencode($notifiable->getEmailForPasswordReset());
         });
+
+        // Symbole de la devise de l'organisation, dans tous ses documents.
+        View::composer('pdf.*', fn ($vue) => $vue->with('symbole', Devise::symbole()));
 
         $this->cloisonner();
 

@@ -28,7 +28,7 @@ class Bareme extends Model
         ];
     }
 
-    /** Taux journalier officiel (FCFA) pour un triplet catégorie × zone × type, ou null si introuvable. */
+    /** Taux journalier officiel (devise de l’organisation) pour un triplet catégorie × zone × type, ou null si introuvable. */
     public static function taux(string $categorie, string $zoneCode, string $type): ?int
     {
         $taux = static::query()

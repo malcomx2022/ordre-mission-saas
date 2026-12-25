@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Agent;
+use App\Models\Bailleur;
 use App\Models\Bareme;
 use App\Models\Organisation;
 use App\Models\Projet;
@@ -63,7 +64,8 @@ class PilotesSeeder extends Seeder
             }
         }
         if ($modele === 'ONG') {
-            Projet::create(['code' => 'EAU-RURALE', 'libelle' => 'Eau rurale (projet fictif)', 'bailleur' => 'Fonds de démonstration', 'actif' => true]);
+            $bailleur = Bailleur::create(['code' => 'FONDS-DEMO', 'libelle' => 'Fonds de démonstration', 'natures' => ['TRANSPORT', 'CARBURANT', 'HEBERGEMENT'], 'justificatif_obligatoire' => true, 'pieces' => ['Liste de présence signée']]);
+            Projet::create(['bailleur_id' => $bailleur->id, 'budget' => 5000000] + ['code' => 'EAU-RURALE', 'libelle' => 'Eau rurale (projet fictif)', 'actif' => true]);
         }
 
         $responsable = $this->agent('PIL-001', 'LAWANI', 'Rachidath', 'Responsable de service', $categorieResponsable, '0197000101');

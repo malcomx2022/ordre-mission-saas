@@ -90,7 +90,7 @@
             </tr>
             <tr>
                 <td><div class="label">Période initiale</div><div class="value">{{ $date_depart ?? '—' }} → {{ $date_retour ?? '—' }}</div></td>
-                <td><div class="label">Avance déjà engagée</div><div class="value">{{ $avance_engagee }} FCFA</div></td>
+                <td><div class="label">Avance déjà engagée</div><div class="value">{{ $avance_engagee }} {{ $symbole }}</div></td>
             </tr>
         </table>
     </div>
@@ -115,15 +115,15 @@
             </div>
         @else
             <div class="note">
-                Trop-perçu constaté : l'avance engagée ({{ $avance_engagee }} FCFA) dépasse le
-                montant dû recalculé ({{ $montant_total }} FCFA).
+                Trop-perçu constaté : l'avance engagée ({{ $avance_engagee }} {{ $symbole }}) dépasse le
+                montant dû recalculé ({{ $montant_total }} {{ $symbole }}).
             </div>
         @endif
     </div>
 
     <div class="amount-box">
         <div class="label">Montant à récupérer par retenue sur salaire</div>
-        <div class="amount">{{ $trop_percu }} FCFA</div>
+        <div class="amount">{{ $trop_percu }} {{ $symbole }}</div>
         <div class="details">Avance engagée {{ $avance_engagee }} − montant dû {{ $montant_total }} = trop-perçu</div>
     </div>
 

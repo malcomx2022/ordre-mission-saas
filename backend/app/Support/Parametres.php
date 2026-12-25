@@ -192,6 +192,18 @@ class Parametres
         ];
     }
 
+    public const ARRONDI_SENS = ['PROCHE', 'INFERIEUR', 'SUPERIEUR'];
+
+    public const ARRONDI_PAS = [1, 5, 10, 25, 50, 100];
+
+    /** Arrondi d'un montant converti d'une devise étrangère. @return array{sens:string, pas:int} */
+    public static function arrondi(): array
+    {
+        $r = self::reglages();
+
+        return ['sens' => $r['arrondiSens'] ?? 'PROCHE', 'pas' => $r['arrondiPas'] ?? 1];
+    }
+
     /** Chiffrements proposés par l'écran Messagerie. */
     public const CHIFFREMENTS_SMTP = ['TLS', 'SSL', 'Aucun'];
 

@@ -34,19 +34,28 @@ class LiquidationService
         private readonly MissionService $missions,
         private readonly CalculIndemniteService $calcul,
         private readonly NotificationService $notifications,
+        private readonly ChangeService $change,
+        private readonly BailleurService $bailleurs,
     ) {}
 
     // ── Dépenses ──
 
+    /** @param  array<string,mixed>  $data  `montant`, ou `devise` et `montant_origine` pour une dépense en devise étrangère */
     public function declarer(OrdreMission $ordre, array $data, ?UploadedFile $fichier, User $user): Depense
     {
+        $devise = $data['devise'] ?? null;
+        $origine = $data['montant_origine'] ?? null;
+        unset($data['devise'], $data['montant_origine']);
+        if ($devise !== null) {
+            $data = $this->change->convertir($devise, (string) $origine, $data['date_depense']) + $data;
+        }
         $creer = function (array $piece = []) use ($ordre, $data, $user) {
             $this->exigerDepensesOuvertes($ordre);
             if ($piece !== [] && Depense::where('empreinte', $piece['empreinte'])->where('statut', '!=', 'REFUSEE')->exists()) {
                 throw ValidationException::withMessages(['fichier' => ['Cette pièce justifie déjà une autre dépense.']]);
             }
             $depense = Depense::create($data + $piece + ['ordre_mission_id' => $ordre->id, 'mission_id' => $ordre->mission_id, 'saisie_par_nom' => $user->name]);
-            AuditService::log($user, 'CREATE_DEPENSE', 'depense', $depense->id, $depense->only(['nature', 'libelle', 'montant', 'empreinte']) + ['reference_om' => $ordre->reference_om]);
+            AuditService::log($user, 'CREATE_DEPENSE', 'depense', $depense->id, $depense->only(['nature', 'libelle', 'montant', 'devise_origine', 'montant_origine', 'taux', 'empreinte']) + ['reference_om' => $ordre->reference_om]);
 
             return [$depense->refresh(), null];
         };
@@ -76,9 +85,9 @@ class LiquidationService
     }
 
     /** Vérification de la pièce : tout ou partie du montant. Au-delà du budget approuvé, une autre personne autorise. */
-    public function verifier(Depense $depense, bool $accepte, ?int $montant, ?string $motif, User $user): Depense
+    public function verifier(Depense $depense, bool $accepte, ?int $montant, ?string $motif, User $user, ?string $horsBailleur = null): Depense
     {
-        $depense = DB::transaction(function () use ($depense, $accepte, $montant, $motif, $user) {
+        $depense = DB::transaction(function () use ($depense, $accepte, $montant, $motif, $user, $horsBailleur) {
             $this->exigerDepensesOuvertes($depense->ordreMission);
             $this->exigerTiers($depense->mission, $user);
             $depense = Depense::lockForUpdate()->findOrFail($depense->id);
@@ -98,8 +107,8 @@ class LiquidationService
                 },
                 'montant_retenu' => $retenu, 'motif' => $motif, 'verifiee_par' => $user->id, 'verifiee_par_nom' => $user->name, 'verifiee_le' => now(),
                 'autorisee_par_nom' => null, 'autorisee_le' => null, 'motif_autorisation' => null,
-            ]);
-            AuditService::log($user, 'CHECK_DEPENSE', 'depense', $depense->id, $depense->only(['statut', 'montant', 'montant_retenu', 'motif']) + ['budget' => $budget]);
+            ] + ($accepte ? $this->bailleurs->charge($depense, $horsBailleur) : ['charge' => null, 'charge_motif' => null]));
+            AuditService::log($user, 'CHECK_DEPENSE', 'depense', $depense->id, $depense->only(['statut', 'montant', 'montant_retenu', 'motif', 'charge']) + ['budget' => $budget]);
 
             return $depense;
         });

@@ -1,6 +1,6 @@
 @php
     $couleur = \App\Support\PdfAssets::couleur();
-    $fcfa = fn (int $n) => number_format($n, 0, ',', ' ').' FCFA';
+    $fcfa = fn (int $n) => \App\Support\Devise::montant($n, $indemnites['devise'] ?? 'XOF');
     $champs = fn (array $liste) => array_chunk(array_filter($liste, fn ($v) => filled($v)), 3, true);
 @endphp
 <!DOCTYPE html>

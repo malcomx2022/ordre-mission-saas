@@ -61,6 +61,8 @@ class SettingsController extends Controller
             'notifications',
             // Pourcentage de l'avance (le reliquat absorbe l'arrondi).
             'partAvance',
+            // Conversion d'une dépense en devise étrangère.
+            'arrondiSens', 'arrondiPas',
             // Configuration email (EmailConfigView)
             'smtpHost', 'smtpPort', 'smtpUser', 'smtpPassword', 'smtpEncryption',
             'fromAddress', 'fromName',
@@ -144,6 +146,12 @@ class SettingsController extends Controller
         foreach ([...array_map(Parametres::cleOperateur(...), Pays::tousLesOperateurs()), 'logConnections', 'maintenanceMode', 'presenceActive', 'presencePosition', 'presenceDepart'] as $cle) {
             if (array_key_exists($cle, $entrant) && ! is_bool($entrant[$cle])) {
                 throw ValidationException::withMessages([$cle => 'Valeur attendue : vrai ou faux.']);
+            }
+        }
+
+        foreach (['arrondiSens' => Parametres::ARRONDI_SENS, 'arrondiPas' => Parametres::ARRONDI_PAS] as $cle => $valeurs) {
+            if (array_key_exists($cle, $entrant) && ! in_array($entrant[$cle], $valeurs, true)) {
+                throw ValidationException::withMessages([$cle => 'Valeur attendue : '.implode(', ', $valeurs).'.']);
             }
         }
 

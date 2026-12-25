@@ -130,16 +130,16 @@
                             <tr>
                                 <td>{{ $ligne['type'] }} — {{ $zone }}</td>
                                 <td style="text-align:right">{{ $ligne['nb_jours'] }}</td>
-                                <td style="text-align:right">{{ $ligne['taux'] }} FCFA</td>
-                                <td style="text-align:right">{{ $ligne['montant'] }} FCFA</td>
+                                <td style="text-align:right">{{ $ligne['taux'] }} {{ $symbole }}</td>
+                                <td style="text-align:right">{{ $ligne['montant'] }} {{ $symbole }}</td>
                             </tr>
                         @endforeach
                     @else
                         <tr>
                             <td>Per diem ({{ $type_prise_en_charge }} — {{ $zone }})</td>
                             <td style="text-align:right">{{ $nb_jours }}</td>
-                            <td style="text-align:right">{{ $taux_journalier }} FCFA</td>
-                            <td style="text-align:right">{{ $per_diem }} FCFA</td>
+                            <td style="text-align:right">{{ $taux_journalier }} {{ $symbole }}</td>
+                            <td style="text-align:right">{{ $per_diem }} {{ $symbole }}</td>
                         </tr>
                     @endif
                     @if($a_transport)
@@ -147,12 +147,12 @@
                             <td>Transport</td>
                             <td style="text-align:right">—</td>
                             <td style="text-align:right">—</td>
-                            <td style="text-align:right">{{ $montant_transport }} FCFA</td>
+                            <td style="text-align:right">{{ $montant_transport }} {{ $symbole }}</td>
                         </tr>
                     @endif
-                    <tr><td colspan="3">{{ $avance_libelle }}</td><td style="text-align:right">{{ $avance }} FCFA</td></tr>
-                    <tr><td colspan="3">{{ $reliquat_libelle }}</td><td style="text-align:right">{{ $reliquat }} FCFA</td></tr>
-                    <tr class="total-row"><td colspan="3">Total</td><td style="text-align:right">{{ $montant_total }} FCFA</td></tr>
+                    <tr><td colspan="3">{{ $avance_libelle }}</td><td style="text-align:right">{{ $avance }} {{ $symbole }}</td></tr>
+                    <tr><td colspan="3">{{ $reliquat_libelle }}</td><td style="text-align:right">{{ $reliquat }} {{ $symbole }}</td></tr>
+                    <tr class="total-row"><td colspan="3">Total</td><td style="text-align:right">{{ $montant_total }} {{ $symbole }}</td></tr>
                 </tbody>
             </table>
 
@@ -166,8 +166,8 @@
 
             <div class="amount-box">
                 <div class="label">{{ $trop_percu ? 'Montant total dû' : 'Montant total à payer' }}</div>
-                <div class="amount">{{ $montant_total }} FCFA</div>
-                <div class="details">{{ $nb_jours }} jour(s) × {{ $taux_journalier }} FCFA — {{ $categorie }} / {{ $zone }}</div>
+                <div class="amount">{{ $montant_total }} {{ $symbole }}</div>
+                <div class="details">{{ $nb_jours }} jour(s) × {{ $taux_journalier }} {{ $symbole }} — {{ $categorie }} / {{ $zone }}</div>
             </div>
         @endif
     </div>

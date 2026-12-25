@@ -9,7 +9,7 @@ use App\Support\CategorieIndice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Listes de référence de l'organisation : catégories, zones, types, centres, projets, sites, véhicules. */
+/** Listes de référence de l'organisation : catégories, zones, types, centres, projets, bailleurs, sites, véhicules. */
 class ReferentielController extends Controller
 {
     public function __construct(private readonly ReferentielService $service) {}

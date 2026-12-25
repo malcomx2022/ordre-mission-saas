@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 it('ajoute, modifie, désactive et supprime une entrée non employée', function () {
     $this->actingAs(User::factory()->gestionnaireOm()->create());
-    $id = $this->postJson('/api/referentiels/projets', ['code' => 'EAU', 'libelle' => 'Eau potable', 'bailleur' => 'Fonds test'])->assertCreated()->json('data.id');
+    $id = $this->postJson('/api/referentiels/projets', ['code' => 'EAU', 'libelle' => 'Eau potable', 'budget' => 1000])->assertCreated()->json('data.id');
     $this->postJson('/api/referentiels/projets', ['code' => 'EAU', 'libelle' => 'Doublon'])->assertStatus(422);
     $this->putJson("/api/referentiels/projets/{$id}", ['code' => 'AUTRE', 'libelle' => 'Eau et assainissement', 'actif' => false])->assertOk()->assertJsonPath('data.code', 'EAU');
     $this->getJson('/api/referentiels')->assertOk()->assertJsonCount(0, 'data.projets');

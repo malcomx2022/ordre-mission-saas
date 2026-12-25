@@ -3,6 +3,7 @@
 use App\Console\Commands\VerifierPlateforme;
 use App\Models\Agent;
 use App\Models\AuditLog;
+use App\Models\Bailleur;
 use App\Models\Bareme;
 use App\Models\CentreCout;
 use App\Models\Circuit;
@@ -32,6 +33,7 @@ use App\Models\QrCode;
 use App\Models\Rapport;
 use App\Models\RelevePaiement;
 use App\Models\Site;
+use App\Models\TauxChange;
 use App\Models\User;
 use App\Models\Vehicule;
 use App\Models\Versement;
@@ -67,7 +69,7 @@ const OBJETS = [
     'demande' => 'demande', 'document' => 'document', 'livrable' => 'livrable', 'rapport' => 'rapport',
     'modele' => 'modele', 'delegation' => 'delegation', 'invitation' => 'invitation',
     'pointage' => 'pointage', 'depense' => 'depense', 'liquidation' => 'liquidation', 'qr' => 'qr', 'visa' => 'visa',
-    'instruction' => 'instruction', 'export' => 'export',
+    'instruction' => 'instruction', 'export' => 'export', 'bailleur' => 'bailleur', 'taux' => 'taux',
 ];
 
 /** Lectures sans identifiant : la réponse ne contient rien de B. Valeur : requête. */
@@ -85,6 +87,7 @@ const LECTURES = [
     'modeles-om' => '', 'carnet' => '', 'comptes-rendus' => '', 'admin/invitations' => '',
     'presences' => '?resultat=A_VERIFIER', 'presences/qr' => '', 'presences/missions' => '', 'depenses' => '', 'liquidations' => '?vue=A_VALIDER', 'dossiers' => '',
     'admin/paiement/connexions' => '', 'paiements/connexions' => '', 'paiements/instructions' => '', 'comptabilite' => '', 'admin/abonnement' => '',
+    'taux-change' => '', 'rapports/bailleurs' => '',
 ];
 
 /** Lectures où B voit bien ses propres données : prouve que l'absence chez A n'est pas un vide général. */
@@ -93,7 +96,7 @@ const TEMOINS = [
     'referentiels', 'demandes', 'demandes/agents', 'circuit', 'modeles-om', 'carnet', 'comptes-rendus', 'admin/invitations',
     'presences', 'presences/qr', 'presences/missions', 'depenses', 'liquidations', 'dossiers',
     'preuves', 'rapports/agents', 'rapports/imputations', 'admin/settings', 'admin/parametres/application',
-    'paiements/instructions', 'comptabilite', 'admin/abonnement',
+    'paiements/instructions', 'comptabilite', 'admin/abonnement', 'taux-change', 'rapports/bailleurs',
 ];
 
 /** Routes traitées par un test nommé de ce fichier ou d'un autre. */
@@ -120,7 +123,7 @@ const TRAITEES_AILLEURS = [
     'POST accueil/lire', 'POST accueil/signer', 'POST accueil/attestation', 'POST presences/qr',
     // Prestataires de paiement (TransmissionTest : signature, compte propre à l'organisation) et plan de comptes.
     'POST webhooks/paiements/{organisation}/{prestataire}', 'PUT admin/paiement/connexions/{prestataire}', 'POST admin/paiement/connexions/{prestataire}/verifier',
-    'PUT comptabilite/plan', 'POST comptabilite/exports',
+    'POST taux-change', 'PUT comptabilite/plan', 'POST comptabilite/exports',
     // Portail public (« portail »).
     'POST portail/acces', 'GET portail/ordre', 'POST portail/preuves',
     // Session du seul compte connecté (AuthTest, DoubleAuthentificationTest).
@@ -137,6 +140,7 @@ const TABLES = [
     'rapports', 'livrables', 'compteurs',
     'qr_codes', 'visas_accueil', 'pointages', 'depenses', 'liquidations', 'releves_paiement',
     'connexions_paiement', 'instructions_paiement', 'evenements_paiement', 'exports_comptables', 'pieces_comptables', 'abonnements', 'echeances_abonnement',
+    'taux_change', 'bailleurs',
 ];
 
 /** @return array<int,array{0:string,1:string}> [méthode, uri sans api/] */
@@ -175,7 +179,8 @@ beforeEach(function () {
         TestCase::equiper();
         $agent = Agent::factory()->mtn()->create(['nom' => 'SECRETB', 'matricule' => 'SECRETB-1']);
         $user = User::factory()->superAdmin()->create(['name' => 'SECRETB Compte', 'email' => 'secretb@demo.test', 'agent_id' => $agent->id]);
-        $projet = Projet::create(['code' => 'SECRETB', 'libelle' => 'SECRETB projet']);
+        $bailleur = Bailleur::create(['code' => 'SECRETB', 'libelle' => 'SECRETB']);
+        $projet = Projet::create(['code' => 'SECRETB', 'libelle' => 'SECRETB projet', 'bailleur_id' => $bailleur->id]);
         foreach ([CentreCout::class, Site::class, Vehicule::class] as $liste) {
             $liste::create(['code' => 'SECRETB', 'libelle' => 'SECRETB']);
         }
@@ -220,6 +225,7 @@ beforeEach(function () {
         });
 
         return [
+            'bailleur' => $bailleur, 'taux' => TauxChange::create(['devise' => 'USD', 'taux' => 600, 'date_effet' => '2026-06-01', 'source' => 'SECRETB', 'saisi_par_nom' => 'SECRETB']),
             'instruction' => $instruction, 'export' => $export,
             'demande' => $demande, 'document' => $document, 'modele' => ModeleOm::sole(), 'projet' => $projet,
             'livrable' => $mission->livrables()->create(['intitule' => 'SECRETB', 'chemin' => 'livrables/SECRETB.pdf', 'nom_original' => 'SECRETB.pdf', 'mime' => 'application/pdf']),

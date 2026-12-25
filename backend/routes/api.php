@@ -6,8 +6,10 @@ use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BackupController;
+use App\Http\Controllers\Api\BailleurController;
 use App\Http\Controllers\Api\BaremeController;
 use App\Http\Controllers\Api\CarnetController;
+use App\Http\Controllers\Api\ChangeController;
 use App\Http\Controllers\Api\CircuitController;
 use App\Http\Controllers\Api\ComptabiliteController;
 use App\Http\Controllers\Api\ConnexionPaiementController;
@@ -243,6 +245,9 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
         });
         Route::middleware('permission:depenses.verifier')->group(function () {
             Route::post('ordres/{ordre}/depenses', [LiquidationController::class, 'saisir']);
+            Route::get('taux-change', [ChangeController::class, 'index']);
+            Route::post('taux-change', [ChangeController::class, 'store']);
+            Route::delete('taux-change/{taux}', [ChangeController::class, 'destroy']);
             Route::post('depenses/{depense}/verifier', [LiquidationController::class, 'verifier']);
             Route::post('liquidations/ordres/{ordre}', [LiquidationController::class, 'preparer']);
         });
@@ -415,6 +420,9 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
             Route::get('rapports/operateurs', [RapportController::class, 'operateurs']);
             Route::get('rapports/zones', [RapportController::class, 'zones']);
             Route::get('rapports/imputations', [RapportController::class, 'imputations']);
+            Route::get('rapports/bailleurs', [BailleurController::class, 'index']);
+            Route::get('rapports/bailleurs/{bailleur}', [BailleurController::class, 'show']);
+            Route::get('rapports/bailleurs/{bailleur}/export', [BailleurController::class, 'exporter'])->middleware('throttle:export');
             Route::get('rapports/trop-percus', [RapportController::class, 'tropPercus']);
             Route::get('rapports/export', [RapportController::class, 'export'])->middleware('throttle:export');
             Route::get('rapports/export/download', [RapportController::class, 'exportDownload']);

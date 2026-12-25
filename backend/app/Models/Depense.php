@@ -24,7 +24,7 @@ class Depense extends Model
 
     protected function casts(): array
     {
-        return ['date_depense' => 'date', 'montant' => 'integer', 'montant_retenu' => 'integer', 'verifiee_le' => 'datetime', 'autorisee_le' => 'datetime'];
+        return ['date_depense' => 'date', 'montant' => 'integer', 'montant_retenu' => 'integer', 'verifiee_le' => 'datetime', 'autorisee_le' => 'datetime', 'taux_date' => 'date'];
     }
 
     public function mission(): BelongsTo

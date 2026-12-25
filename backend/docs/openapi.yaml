@@ -547,6 +547,13 @@ components:
         motif: { type: string, nullable: true }
         motif_autorisation: { type: string, nullable: true }
         sans_justificatif: { type: string, nullable: true }
+        devise_origine: { type: string, nullable: true, description: "Devise étrangère ; null si la dépense est dans la devise de l'organisation" }
+        montant_origine: { type: string, nullable: true }
+        taux: { type: string, nullable: true, description: "Unités de la devise de l'organisation pour une unité étrangère, figé" }
+        taux_date: { type: string, format: date, nullable: true }
+        taux_source: { type: string, nullable: true }
+        charge: { type: string, nullable: true, enum: [BAILLEUR, ORGANISATION, null], description: "Qui supporte le montant retenu ; null sans bailleur" }
+        charge_motif: { type: string, nullable: true }
         piece: { type: string, nullable: true }
         saisie_par: { type: string }
         verifiee_par: { type: string, nullable: true }
@@ -1196,6 +1203,7 @@ components:
         devise: { type: string, example: "XOF" }
         indicatif: { type: string, example: "229" }
         fuseau: { type: string, example: "Africa/Porto-Novo" }
+        symbole: { type: string, example: FCFA }
         telephone:
           type: object
           properties:
@@ -4098,7 +4106,7 @@ paths:
               schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
   /referentiels/{liste}:
     parameters:
-      - { name: liste, in: path, required: true, schema: { type: string, enum: [categories, zones, types, centres, projets, sites, vehicules] } }
+      - { name: liste, in: path, required: true, schema: { type: string, enum: [categories, zones, types, centres, projets, bailleurs, sites, vehicules] } }
     get:
       tags: [Référentiels]
       summary: "Une liste complète, entrées inactives comprises"
@@ -4131,7 +4139,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /referentiels/{liste}/{entree}:
     parameters:
-      - { name: liste, in: path, required: true, schema: { type: string, enum: [categories, zones, types, centres, projets, sites, vehicules] } }
+      - { name: liste, in: path, required: true, schema: { type: string, enum: [categories, zones, types, centres, projets, bailleurs, sites, vehicules] } }
       - { name: entree, in: path, required: true, schema: { type: integer } }
     put:
       tags: [Référentiels]
@@ -4875,7 +4883,7 @@ paths:
         required: true
         content:
           multipart/form-data:
-            schema: { type: object, required: [nature, libelle, date_depense, montant], properties: { nature: { type: string }, libelle: { type: string }, date_depense: { type: string, format: date }, montant: { type: integer }, fichier: { type: string, format: binary }, sans_justificatif: { type: string } } }
+            schema: { type: object, required: [nature, libelle, date_depense], description: "montant, ou devise et montant_origine pour une dépense en devise étrangère", properties: { devise: { type: string }, montant_origine: { type: string }, nature: { type: string }, libelle: { type: string }, date_depense: { type: string, format: date }, montant: { type: integer }, fichier: { type: string, format: binary }, sans_justificatif: { type: string } } }
       responses:
         '201':
           description: "Déclarer une dépense, avec sa pièce ou le motif de son absence"
@@ -5169,7 +5177,7 @@ paths:
         required: true
         content:
           multipart/form-data:
-            schema: { type: object, required: [nature, libelle, date_depense, montant], properties: { nature: { type: string }, libelle: { type: string }, date_depense: { type: string, format: date }, montant: { type: integer }, fichier: { type: string, format: binary }, sans_justificatif: { type: string } } }
+            schema: { type: object, required: [nature, libelle, date_depense], description: "montant, ou devise et montant_origine pour une dépense en devise étrangère", properties: { devise: { type: string }, montant_origine: { type: string }, nature: { type: string }, libelle: { type: string }, date_depense: { type: string, format: date }, montant: { type: integer }, fichier: { type: string, format: binary }, sans_justificatif: { type: string } } }
       responses:
         '201':
           description: "Saisir au guichet la dépense d'une personne sans compte"
@@ -5860,3 +5868,96 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /taux-change:
+    get:
+      tags: [Dépenses et liquidation]
+      summary: "Cours des devises étrangères"
+      x-permission: depenses.verifier
+      responses:
+        '200':
+          description: "Cours des devises étrangères"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Dépenses et liquidation]
+      summary: "Enregistrer un cours"
+      description: "Le même jour, il remplace le précédent. Les dépenses déjà converties gardent leur cours."
+      x-permission: depenses.verifier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [devise, taux, date_effet, source], properties: { devise: { type: string }, taux: { type: number }, date_effet: { type: string, format: date }, source: { type: string } } }
+      responses:
+        '201':
+          description: "Enregistrer un cours"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /taux-change/{taux}:
+    parameters:
+      - { name: taux, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Dépenses et liquidation]
+      summary: "Supprimer un cours"
+      x-permission: depenses.verifier
+      responses:
+        '200':
+          description: "Supprimer un cours"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /rapports/bailleurs:
+    get:
+      tags: [Rapports]
+      summary: "Ventilation par bailleur et projet"
+      x-permission: rapports.consulter
+      responses:
+        '200':
+          description: "Ventilation par bailleur et projet"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /rapports/bailleurs/{bailleur}:
+    parameters:
+      - { name: bailleur, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Rapports]
+      summary: "Dépenses d'un bailleur et leurs justificatifs"
+      x-permission: rapports.consulter
+      parameters:
+        - { name: du, in: query, schema: { type: string, format: date } }
+        - { name: au, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: "Dépenses d'un bailleur et leurs justificatifs"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /rapports/bailleurs/{bailleur}/export:
+    parameters:
+      - { name: bailleur, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Rapports]
+      summary: "Relevé des dépenses en xlsx"
+      x-permission: rapports.consulter
+      parameters:
+        - { name: du, in: query, schema: { type: string, format: date } }
+        - { name: au, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: "Relevé des dépenses en xlsx"
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }

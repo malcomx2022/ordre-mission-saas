@@ -129,7 +129,7 @@ class DocumentService
     private function donnees(OrdreMission $ordre, Demande $demande, ModeleOmVersion $modele, int $version): array
     {
         $ordre->loadMissing('agent');
-        $mission = $ordre->mission()->with(['projet', 'centreCout', 'vehicule', 'etapes', 'livrables', 'ordresMission.agent'])->first();
+        $mission = $ordre->mission()->with(['projet.bailleur', 'centreCout', 'vehicule', 'etapes', 'livrables', 'ordresMission.agent'])->first();
         $date = fn ($d) => $d?->format('d/m/Y');
         $actifs = $mission->ordresMission->whereNotIn('statut', ['REJETE', 'ANNULE']);
 
@@ -158,12 +158,12 @@ class DocumentService
             'livrables' => $mission->livrables->map(fn ($l) => ['intitule' => $l->intitule, 'echeance' => $date($l->echeance)])->all(),
             'logistique' => [
                 'moyen_transport' => $ordre->moyen_transport, 'vehicule' => $mission->vehicule ? "{$mission->vehicule->libelle} ({$mission->vehicule->code})" : null,
-                'projet' => $mission->projet?->libelle, 'bailleur' => $mission->projet?->bailleur, 'centre_cout' => $mission->centreCout?->libelle,
+                'projet' => $mission->projet?->libelle, 'bailleur' => $mission->projet?->bailleur?->libelle, 'centre_cout' => $mission->centreCout?->libelle,
                 'tiers' => (bool) $mission->prise_en_charge_tiers,
             ],
             'indemnites' => [
                 'type' => TypePriseEnCharge::where('code', $ordre->type_prise_en_charge)->value('libelle') ?? $ordre->type_prise_en_charge,
-                'nb_jours' => (int) $ordre->nb_jours, 'transport' => (int) $ordre->montant_transport, 'total' => (int) $ordre->montant_total,
+                'nb_jours' => (int) $ordre->nb_jours, 'transport' => (int) $ordre->montant_transport, 'total' => (int) $ordre->montant_total, 'devise' => Pays::devise(),
             ],
             'visas' => $demande->approbations()->where('tour', $demande->tour)->where('statut', 'APPROUVEE')->get()->map(fn ($a) => [
                 'libelle' => $a->libelle, 'nom' => $a->decidee_par_nom, 'fonction' => $a->decidee_par_fonction, 'pour' => $a->pour_nom,

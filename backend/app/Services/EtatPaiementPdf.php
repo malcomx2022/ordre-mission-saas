@@ -8,6 +8,7 @@ use App\Models\Mission;
 use App\Models\OrdreMission;
 use App\Models\User;
 use App\Models\Versement;
+use App\Support\Devise;
 use App\Support\MontantEnLettres;
 use App\Support\Pays;
 use App\Support\PdfAssets;
@@ -189,7 +190,7 @@ class EtatPaiementPdf
             // Exécution : versé à ce jour, reste à payer, lots confirmés.
             'total_verse' => number_format($totalVerse, 0, ',', ' '),
             // Rien à payer : « néant » plutôt que le tiret des cellules vides.
-            'reste_a_payer' => $total > $totalVerse ? $fmt($total - $totalVerse).' FCFA' : 'néant (mission soldée)',
+            'reste_a_payer' => $total > $totalVerse ? $fmt($total - $totalVerse).' '.Devise::symbole() : 'néant (mission soldée)',
             'lots' => $this->lotsConfirmes((int) $avance->mission_id),
             'date_generation' => now()->format('d/m/Y'),
         ];

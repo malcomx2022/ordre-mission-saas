@@ -98,7 +98,7 @@ class MontantEnLettres
         $chiffres = number_format($montant, 0, ',', ' ');
 
         return mb_strtoupper(mb_substr($lettres, 0, 1)).mb_substr($lettres, 1)
-            ." ({$chiffres}) FRANCS CFA";
+            ." ({$chiffres}) ".Devise::lettres();
     }
 
     /** 0 à 999. */

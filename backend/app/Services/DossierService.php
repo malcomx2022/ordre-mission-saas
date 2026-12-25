@@ -27,7 +27,7 @@ class DossierService
     {
         $mission->load([
             'ordresActifs' => fn ($q) => $q->with(['agent', 'documentValide', 'passages', 'depenses', 'liquidation', 'versements', 'preuves']),
-            'demandes.approbations', 'rapport', 'livrables', 'projet', 'centreCout',
+            'demandes.approbations', 'rapport', 'livrables', 'projet.bailleur', 'centreCout',
         ]);
         $mission->ordresActifs->each->setRelation('mission', $mission);
         $iso = fn ($d) => $d?->toISOString();
@@ -35,7 +35,7 @@ class DossierService
         return [
             'mission' => $mission->only(['id', 'objet', 'destination', 'origine']) + [
                 'date_depart' => $mission->date_depart->toDateString(), 'date_retour' => $mission->date_retour->toDateString(),
-                'projet' => $mission->projet?->libelle, 'centre_cout' => $mission->centreCout?->libelle, 'annulee' => $mission->annulee_le !== null,
+                'projet' => $mission->projet?->libelle, 'bailleur' => $mission->projet?->bailleur?->libelle, 'centre_cout' => $mission->centreCout?->libelle, 'annulee' => $mission->annulee_le !== null,
             ],
             'autorisations' => $mission->demandes->where('statut', 'APPROUVEE')->map(fn ($d) => [
                 'id' => $d->id, 'numero' => $d->numero, 'type' => $d->type, 'decidee_le' => $iso($d->decidee_le),
@@ -45,13 +45,13 @@ class DossierService
                 'statut' => $mission->rapport->statut, 'auteur' => $mission->rapport->auteur_nom, 'decide_par' => $mission->rapport->decide_par_nom, 'decide_le' => $iso($mission->rapport->decide_le),
                 'depart_reel' => $mission->rapport->depart_reel?->toDateString(), 'retour_reel' => $mission->rapport->retour_reel?->toDateString(),
             ] : null,
-            'livrables' => $mission->livrables->map(fn ($l) => $l->only(['id', 'intitule', 'statut']) + ['fichier' => $l->nom_original]),
+            'livrables' => $mission->livrables->map(fn ($l) => $l->only(['id', 'intitule', 'statut', 'exige_par']) + ['fichier' => $l->nom_original]),
             'ordres' => $mission->ordresActifs->map(fn (OrdreMission $o) => [
                 'id' => $o->id, 'reference' => $o->reference_om, 'beneficiaire' => $o->agent->nom_complet, 'statut' => $o->statut,
                 'document_id' => $o->documentValide?->id, 'version' => $o->documentValide?->version,
                 'passages' => $o->passages->map(fn (Pointage $p) => $p->only(['id', 'sens', 'methode', 'lieu', 'resultat', 'explication']) + ['date' => $p->date_passage->toDateString()]),
                 'preuves' => $o->preuves->map(fn (OmPreuve $p) => $p->only(['id', 'source', 'statut']) + ['nom' => $p->nom_original]),
-                'depenses' => $o->depenses->map(fn ($d) => $d->only(['id', 'libelle', 'nature', 'montant', 'montant_retenu', 'statut'])),
+                'depenses' => $o->depenses->map(fn ($d) => $d->only(['id', 'libelle', 'nature', 'montant', 'montant_retenu', 'statut', 'charge'])),
                 'liquidation' => $o->liquidation?->only(['id', 'statut', 'jours_prevus', 'jours_retenus', 'indemnites', 'frais', 'total', 'avance', 'solde', 'preparee_par_nom', 'decidee_par_nom']),
                 'versements' => $o->versements->where('montant', '!=', 0)->map(fn ($v) => $v->only(['type', 'montant', 'operateur', 'statut', 'reference_operateur']) + ['le' => $iso($v->date_paiement)])->values(),
             ]),
@@ -75,6 +75,9 @@ class DossierService
             return ['Cette mission est reprise d’un système externe : son dossier se clôt dans ce système.'];
         }
         $restes = $mission->rapport?->statut === 'VALIDE' ? [] : ['Le rapport de mission n’est pas validé.'];
+        foreach ($mission->livrables->whereNotNull('exige_par')->where('statut', '!=', 'REMIS') as $l) {
+            $restes[] = "Pièce exigée par {$l->exige_par} non remise : {$l->intitule}.";
+        }
         $presence = Parametres::presence();
         foreach ($mission->ordresActifs as $o) {
             $qui = "{$o->agent->nom_complet} ({$o->reference_om})";

@@ -143,7 +143,7 @@
         {{-- Les reliquats négatifs ne sont pas décaissés : ils sont exclus du total. --}}
         <div class="arret">
             Trop-perçus hors total, à recouvrer par retenue sur salaire :
-            <strong>{{ number_format($trop_percus, 0, ',', ' ') }} FCFA</strong>.
+            <strong>{{ number_format($trop_percus, 0, ',', ' ') }} {{ $symbole }}</strong>.
         </div>
     @endif
 

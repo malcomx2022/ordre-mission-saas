@@ -132,7 +132,7 @@
         Arrêté le présent état général de paiement à la somme de : <strong>{{ $mention_arret }}</strong>.
     </div>
     <div class="execution">
-        Versé à ce jour : <strong>{{ $total_verse }} FCFA</strong> &nbsp;·&nbsp; Reste à payer : <strong>{{ $reste_a_payer }}</strong>
+        Versé à ce jour : <strong>{{ $total_verse }} {{ $symbole }}</strong> &nbsp;·&nbsp; Reste à payer : <strong>{{ $reste_a_payer }}</strong>
     </div>
 
     {{-- Pas de nouvelle signature : l'état général consolide deux documents

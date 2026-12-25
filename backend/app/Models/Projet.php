@@ -4,8 +4,9 @@ namespace App\Models;
 
 use App\Support\Organisations\AppartientOrganisation;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Projet ou affaire, avec son bailleur éventuel. */
+/** Projet ou affaire, avec son bailleur et son budget éventuels. */
 class Projet extends Model
 {
     use AppartientOrganisation;
@@ -16,6 +17,11 @@ class Projet extends Model
 
     protected function casts(): array
     {
-        return ['actif' => 'boolean', 'date_debut' => 'date:Y-m-d', 'date_fin' => 'date:Y-m-d'];
+        return ['actif' => 'boolean', 'budget' => 'integer', 'date_debut' => 'date:Y-m-d', 'date_fin' => 'date:Y-m-d'];
+    }
+
+    public function bailleur(): BelongsTo
+    {
+        return $this->belongsTo(Bailleur::class);
     }
 }

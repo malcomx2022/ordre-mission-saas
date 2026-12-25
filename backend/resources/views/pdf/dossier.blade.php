@@ -13,7 +13,7 @@
     <tr><td class="label">Destination et dates</td><td>{{ $mission['destination'] }}, du {{ $d($mission['date_depart']) }} au {{ $d($mission['date_retour']) }}</td></tr>
     <tr><td class="label">État du dossier</td><td><strong>{{ $cloture ? 'Clos le '.$d($cloture['le']).' par '.$cloture['par'] : 'En cours' }}</strong></td></tr>
 </table>
-<h2>Prévu et réalisé (FCFA)</h2>
+<h2>Prévu et réalisé ({{ $symbole }})</h2>
 <table>
     <tr><th></th><th class="d">Prévu</th><th class="d">Réalisé</th></tr>
     <tr><td>Durée (jours)</td><td class="d">{{ $f($synthese['jours_prevus']) }}</td><td class="d">{{ $f($synthese['jours_realises']) }}</td></tr>
