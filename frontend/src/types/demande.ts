@@ -1,3 +1,5 @@
+import type { Passage, PresenceCarnet } from './terrain'
+
 export type StatutDemande = 'BROUILLON' | 'SOUMISE' | 'A_CORRIGER' | 'APPROUVEE' | 'REFUSEE' | 'ANNULEE'
 export type StatutRapport = 'BROUILLON' | 'SOUMIS' | 'A_COMPLETER' | 'VALIDE'
 export type VueDemandes = 'mes' | 'a_decider' | 'toutes'
@@ -172,7 +174,9 @@ export interface Carnet extends Omit<CarnetResume, 'rapport'> {
     verification: string
     qr: string
   } | null
-  etapes: Omit<EtapeItineraire, 'site_id'>[]
+  etapes: (Omit<EtapeItineraire, 'site_id'> & { id: number })[]
+  passages: Passage[]
+  presence: PresenceCarnet
   livrables: Livrable[]
   rapport: RapportMission | null
   rapport_ouvert: boolean

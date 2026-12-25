@@ -1,35 +1,42 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppCard from '@/components/shared/AppCard.vue'
-import AppAlert from '@/components/shared/AppAlert.vue'
+import OperateurBadge from '@/components/paiements/OperateurBadge.vue'
+import EcranListe from '@/components/terrain/EcranListe.vue'
+import { paiementsService } from '@/services/paiements'
+import { useAuth } from '@/composables/useAuth'
+import { useListe } from '@/composables/useListe'
+import { dateFr, montantFr } from '@/utils/mission'
+import type { LotPaiement } from '@/types'
+
+const { canConfirmerPaiements } = useAuth()
+const { lignes: lots, loading, echec, charger } = useListe<LotPaiement>(async () => (await paiementsService.lots({ statut: 'GENERE', per_page: 100 })).items, 'Impossible de charger les lots.')
+onMounted(charger)
 </script>
 
 <template>
-  <AppLayout title="Confirmation des paiements" subtitle="Modèle manuel — aucun réimport de fichier">
-    <div class="max-w-2xl mx-auto space-y-5">
-      <AppAlert type="info">
-        <div>
-          <p class="font-display font-semibold mb-1">Pas de réconciliation automatique</p>
-          <p class="text-sm">
-            L'application <strong>génère</strong> les fichiers de paiement à déposer sur les plateformes
-            MTN / Moov. Elle ne réimporte <strong>aucun</strong> fichier retour et n'appelle aucune API opérateur.
-          </p>
-        </div>
-      </AppAlert>
-
+  <AppLayout title="Rapprochement" subtitle="Le relevé de l’opérateur face aux lots déposés">
+    <div class="max-w-5xl mx-auto space-y-5">
       <AppCard>
-        <h3 class="font-display font-bold text-gray-800 mb-3">Cycle de paiement</h3>
-        <ol class="space-y-3 text-sm font-body text-gray-600">
-          <li><span class="font-display font-bold text-marque-600">1.</span> Génération du fichier (lot → <strong>GENERE</strong>), téléchargement.</li>
-          <li><span class="font-display font-bold text-marque-600">2.</span> Dépôt manuel sur la plateforme de l'opérateur.</li>
-          <li><span class="font-display font-bold text-marque-600">3.</span> Après dépôt réussi : <strong>Confirmer le paiement</strong> dans l'app (lot + versements → <strong>CONFIRME</strong>, horodatés).</li>
-          <li><span class="font-display font-bold text-marque-600">4.</span> Tant qu'un lot n'est pas confirmé, il peut être <strong>régénéré</strong>. Un versement confirmé n'est jamais réinclus.</li>
+        <ol class="list-decimal pl-5 space-y-1 text-sm font-body text-gray-700">
+          <li>Générez le fichier du lot et déposez-le sur la plateforme de MTN ou de Moov.</li>
+          <li>Téléchargez le relevé que l’opérateur rend, puis importez-le ici.</li>
+          <li>L’application propose payé ou échec ; vous décidez de chaque versement.</li>
         </ol>
-        <div class="mt-5 flex gap-3">
-          <router-link to="/paiements/mtn" class="px-4 py-2.5 bg-marque-500 text-white rounded-xl text-sm font-display font-medium hover:bg-marque-600">Générer un lot</router-link>
-          <router-link to="/paiements" class="px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-display font-medium text-gray-700 hover:bg-gray-50">Voir les lots</router-link>
-        </div>
+        <p class="text-xs text-gray-500 font-body mt-3">L’application ne se connecte à aucun opérateur et ne règle rien d’elle-même. Sans relevé, un lot se confirme toujours à la main.</p>
       </AppCard>
+      <EcranListe :echec="echec" :loading="loading" :vide="!lots.length" texte-vide="Aucun lot n’attend de confirmation." @recharger="charger">
+        <ul class="space-y-3">
+          <li v-for="l in lots" :key="l.id" class="bg-white rounded-2xl border border-gray-100 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0 text-sm font-body">
+              <p class="font-display font-bold text-gray-800 break-words">{{ l.mission?.objet ?? `Lot ${l.id}` }}</p>
+              <p class="text-xs text-gray-500 mt-1 break-words"><OperateurBadge :operateur="l.operateur" /> {{ l.tranche === 'AVANCE' ? 'Avance' : 'Reliquat' }} · {{ l.nb_lignes }} versement(s) · {{ montantFr(l.montant_total) }} · généré le {{ dateFr(l.genere_le) }}</p>
+            </div>
+            <router-link v-if="canConfirmerPaiements()" :to="`/paiements/lots/${l.id}/rapprochement`" class="min-h-10 inline-flex items-center px-4 rounded-xl bg-marque-500 text-white text-sm font-display font-semibold hover:bg-marque-600">Importer le relevé</router-link>
+          </li>
+        </ul>
+      </EcranListe>
     </div>
   </AppLayout>
 </template>

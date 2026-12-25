@@ -5,6 +5,7 @@ export * from './bareme'
 export * from './etat'
 export * from './preuve'
 export * from './demande'
+export * from './terrain'
 
 export type UserRole =
   | 'SUPER_ADMIN' | 'ADMIN' | 'GESTIONNAIRE_OM' | 'AGENT_FINANCIER'

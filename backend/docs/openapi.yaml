@@ -4886,6 +4886,17 @@ paths:
             application/json:
               schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Passage' } }, message: { type: string } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /presences/missions:
+    get:
+      tags: [Présences]
+      summary: "Missions parties et non closes, avec le nombre d'arrivées qui restent à constater"
+      x-permission: presences.valider
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: manque, in: query, description: "1 : seulement les missions dont une arrivée manque", schema: { type: integer, enum: [0, 1] } }
+      responses:
+        '200': { description: "Missions (100 au plus)" }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /presences/missions/{mission}:
     parameters:
       - { name: mission, in: path, required: true, schema: { type: integer } }

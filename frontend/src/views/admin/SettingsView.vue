@@ -7,6 +7,8 @@ import { useToast } from '@/composables/useToast'
 import { chargerPartAvance, reinitialiser as reinitialiserPartAvance } from '@/composables/usePartAvance'
 import { exerciceDe } from '@/utils/exercice'
 import { chargerApplication } from '@/composables/useApplication'
+import ReglagesPresence from '@/components/admin/ReglagesPresence.vue'
+import { PRESENCE_DEFAUT, lirePresence } from '@/utils/reglagesPresence'
 import { NOTIFICATIONS_CIRCUIT } from '@/utils/notifications'
 
 const api = useApi()
@@ -64,6 +66,7 @@ const moovEnabled = ref(true)
 const mtnCompte = ref('')
 const logConnections = ref(false)
 const maintenanceMode = ref(false)
+const presence = ref({ ...PRESENCE_DEFAUT })
 
 // Les notifications réellement envoyées (utils/notifications, miroir de NotificationContenu) :
 // une bascule coupée supprime la notification (cloche + e-mail) ; la description donne
@@ -79,6 +82,7 @@ const sections = [
   { id: 'general', label: 'Général', icon: 'building' },
   { id: 'organisation', label: 'Organisation', icon: 'building' },
   { id: 'paiements', label: 'Paiements', icon: 'credit-card' },
+  { id: 'presence', label: 'Présence', icon: 'map' },
   { id: 'notifications', label: 'Notifications', icon: 'bell' },
   { id: 'securite', label: 'Sécurité', icon: 'shield' },
   { id: 'maintenance', label: 'Maintenance', icon: 'wrench' },
@@ -104,6 +108,7 @@ onMounted(async () => {
     if (s.moovEnabled !== undefined) moovEnabled.value = s.moovEnabled
     if (s.logConnections !== undefined) logConnections.value = s.logConnections
     if (s.maintenanceMode !== undefined) maintenanceMode.value = s.maintenanceMode
+    presence.value = lirePresence(s)
     if (s.notifications) {
       for (const n of s.notifications) {
         const found = notifications.value.find(x => x.key === n.key)
@@ -133,6 +138,7 @@ async function saveAll() {
       moovEnabled: moovEnabled.value,
       logConnections: logConnections.value,
       maintenanceMode: maintenanceMode.value,
+      ...presence.value,
       notifications: notifications.value.map(n => ({ key: n.key, enabled: n.enabled })),
     })
     // Purge puis recharge le pourcentage d'avance en mémoire : la nouvelle part
@@ -221,7 +227,7 @@ async function saveAll() {
           <h3 class="text-base font-display font-bold text-gray-800 mb-2">Configuration des paiements</h3>
           <p class="text-[12px] text-gray-500 font-body mb-5">
             L'application <strong>génère les fichiers</strong> de paiement (MTN <code>.txt</code>, Moov <code>.xlsx</code>)
-            à déposer sur les plateformes des opérateurs ; elle ne se connecte à aucune API opérateur. Un opérateur
+            à déposer sur les plateformes des opérateurs, puis lit leur relevé ; elle ne se connecte à aucune API opérateur. Un opérateur
             <strong>désactivé</strong> n'est plus ouvert à la génération de fichiers (l'aperçu reste consultable ; les lots
             déjà générés peuvent toujours être confirmés ou passés en erreur).
           </p>
@@ -244,6 +250,8 @@ async function saveAll() {
             </div>
           </div>
         </div>
+
+        <ReglagesPresence v-show="activeSection === 'presence'" v-model="presence" />
 
         <!-- Notifications -->
         <div v-show="activeSection === 'notifications'" class="bg-white rounded-2xl border border-gray-100 p-6 animate-fade-up">

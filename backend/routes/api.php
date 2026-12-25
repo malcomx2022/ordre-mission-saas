@@ -199,6 +199,7 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
         // ── Présences : constater un passage n'ouvre aucun paiement ──
         Route::middleware('permission:presences.valider')->group(function () {
             Route::get('presences', [PresenceController::class, 'index']);
+            Route::get('presences/missions', [PresenceController::class, 'missions']);
             Route::get('presences/missions/{mission}', [PresenceController::class, 'mission']);
             Route::post('presences/missions/{mission}/visas', [PresenceController::class, 'creerVisa']);
             Route::delete('presences/visas/{visa}', [PresenceController::class, 'revoquerVisa']);

@@ -53,6 +53,12 @@ export const NAVIGATION: NavGroup[] = [
       },
       { label: 'À approuver', icon: 'inbox', to: '/demandes/a-approuver', permission: 'demandes.approuver' },
       { label: 'Rapports à valider', icon: 'clipboard', to: '/comptes-rendus', permission: 'comptes_rendus.valider' },
+      {
+        label: 'Présences', icon: 'map', to: '/presences', permission: 'presences.valider',
+        children: [
+          { label: 'Codes temporaires', icon: '', to: '/presences/codes', permission: 'presences.valider' },
+        ],
+      },
       { label: 'Délégations', icon: 'users', to: '/delegations', permission: 'demandes.approuver' },
       { label: 'Toutes les demandes', icon: 'list', to: '/demandes/toutes', permission: 'demandes.consulter' },
     ],
@@ -75,11 +81,14 @@ export const NAVIGATION: NavGroup[] = [
         ],
       },
       { label: 'États de paiement', icon: 'check-square', to: '/etats', permission: 'om.consulter' },
+      { label: 'Dossiers de mission', icon: 'clipboard', to: '/dossiers', permission: 'liquidations.consulter' },
     ],
   },
   {
     title: 'Finances',
     items: [
+      { label: 'Dépenses', icon: 'inbox', to: '/depenses', permission: 'liquidations.consulter' },
+      { label: 'Liquidations', icon: 'calculator', to: '/liquidations', permission: 'liquidations.consulter' },
       {
         label: 'Paiements', icon: 'credit-card', to: '/paiements', permission: 'paiements.consulter',
         children: [
@@ -88,7 +97,7 @@ export const NAVIGATION: NavGroup[] = [
           { label: 'Statuts', icon: '', to: '/paiements/statuts', permission: 'paiements.consulter' },
           { label: 'Régularisations', icon: '', to: '/paiements/regularisations', permission: 'paiements.consulter' },
           { label: 'Historique', icon: '', to: '/paiements/historique', permission: 'paiements.consulter' },
-          { label: 'Réconciliation', icon: '', to: '/paiements/reconciliation', permission: 'paiements.consulter' },
+          { label: 'Rapprochement', icon: '', to: '/paiements/reconciliation', permission: 'paiements.consulter' },
         ],
       },
       { label: 'Preuves de mission', icon: 'paperclip', to: '/preuves', permission: 'paiements.preuves' },

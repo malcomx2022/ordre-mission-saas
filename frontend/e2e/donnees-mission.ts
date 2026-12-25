@@ -1,3 +1,5 @@
+import { PASSAGES_CARNET, PRESENCE_CARNET, REPONSES_TERRAIN } from './donnees-terrain'
+
 /** Réponses de l'API pour les écrans du lot 1 : libellés longs, afin d'éprouver la mise en page. */
 const QR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMCAxMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIi8+PC9zdmc+'
 const OBJET = 'Supervision des chantiers d’adduction d’eau potable des communes du Nord'
@@ -9,7 +11,7 @@ export const REFERENTIELS = {
   types: [ref(1, 'JOURNEE_COMPLETE', 'Journée complète', { portee: 'TOUTES' })],
   centres: [ref(1, 'DAF-2027', 'Direction administrative et financière')],
   projets: [ref(1, 'EAU-2', 'Eau potable rurale, phase 2', { bailleur: null, date_debut: null, date_fin: null })],
-  sites: [ref(1, 'ANT-PKO', 'Antenne de Parakou', { adresse: null, contact_nom: null, contact_telephone: null })],
+  sites: [ref(1, 'ANT-PKO', 'Antenne de Parakou', { adresse: null, contact_nom: null, contact_telephone: null, latitude: null, longitude: null, rayon: null })],
   vehicules: [ref(1, 'BX-1234-RB', 'Pick-up double cabine', { places: 5 })],
   modeles_om: [{ id: 1, nom: 'Ordre de mission', par_defaut: true, champs_obligatoires: ['contexte', 'activites'] }],
 }
@@ -54,7 +56,7 @@ export const CARNET = {
   ...CARNET_RESUME, role: 'PARTICIPANT', motif_annulation: null, participants: PARTICIPANTS.map(({ nom, role }) => ({ nom, role })), moyen_transport: 'Véhicule de service',
   vehicule: 'Pick-up double cabine (BX-1234-RB)', projet: 'Eau potable rurale, phase 2',
   ordre: { document_id: 2, version: 2, emis_le: '15/11/2026', visas: [{ libelle: 'Accord du responsable', nom: 'Rachidath LAWANI', fonction: 'Directrice technique', le: '12/11/2026 à 09:00' }], verification: 'https://exemple.test/verifier/adn/abc', qr: QR },
-  etapes: ETAPES, livrables: LIVRABLES_REMIS, rapport: { ...RAPPORT, statut: 'A_COMPLETER', decide_par: 'Rachidath LAWANI', commentaire: 'Joindre le compte rendu de visite.' }, rapport_ouvert: true,
+  etapes: ETAPES.map((e, i) => ({ ...e, id: i + 1 })), passages: PASSAGES_CARNET, presence: PRESENCE_CARNET, livrables: LIVRABLES_REMIS, rapport: { ...RAPPORT, statut: 'A_COMPLETER', decide_par: 'Rachidath LAWANI', commentaire: 'Joindre le compte rendu de visite.' }, rapport_ouvert: true,
 }
 const RESUME_CR = { id: 4, objet: OBJET, destination: 'Parakou', date_retour: '2026-12-05', auteur: 'Bienvenue HOUNSOU', soumis_le: '2026-12-06T08:00:00Z', statut: 'SOUMIS' }
 
@@ -66,6 +68,7 @@ const CIRCUIT_ETAPES = [
 const CONTENU = { titre: 'ORDRE DE MISSION', numerotation: 'N° {NUMERO}/{SIGLE}/{ANNEE}', blocs: ['mission', 'missionnaire'], champs_obligatoires: ['contexte'], mentions: null }
 
 export const REPONSES_MISSION: Record<string, unknown> = {
+  ...REPONSES_TERRAIN,
   '/api/referentiels': { data: REFERENTIELS },
   '/api/referentiels/categories': { data: REFERENTIELS.categories },
   '/api/demandes': { data: [DEMANDE, { ...DEMANDE, id: 6, type: 'AVENANT', statut: 'A_CORRIGER', etape_courante: null }], meta: { current_page: 1, last_page: 3, per_page: 20, total: 42 } },

@@ -23,6 +23,7 @@ const PERMISSIONS = [
   'utilisateurs.gerer', 'superadmins.gerer', 'parametres.gerer', 'roles.gerer',
   'demandes.creer', 'demandes.consulter', 'demandes.approuver', 'carnet.consulter', 'comptes_rendus.valider',
   'referentiels.gerer', 'circuits.gerer', 'modeles.gerer',
+  'presences.valider', 'liquidations.consulter', 'depenses.verifier', 'liquidations.valider',
 ]
 const USER = { id: 1, name: 'Admin SUPER', email: 'superadmin@demo.test', role: 'SUPER_ADMIN', must_change_password: false }
 
@@ -35,7 +36,7 @@ const ORGANISATIONS = [
 ]
 
 /** Écrans publics : pas de session. */
-const PUBLICS = ['/login', '/mot-de-passe-oublie', '/preuve', '/inscription', '/inscription/confirmer#jeton', '/invitation#jeton', '/verifier/adn/abc']
+const PUBLICS = ['/login', '/mot-de-passe-oublie', '/preuve', '/inscription', '/inscription/confirmer#jeton', '/invitation#jeton', '/verifier/adn/abc', '/accueil/adn#jeton']
 
 /** Écrans du menu (et leurs sous-écrans) + quelques écrans hors menu. */
 const CONNECTES = [
@@ -50,6 +51,7 @@ const CONNECTES = [
   '/admin/parametres', '/admin/email',
   '/admin/invitations', '/admin/referentiels', '/admin/circuit', '/admin/modeles-ordre',
   '/carnet', '/demandes', '/demandes/toutes', '/demandes/a-approuver', '/demandes/nouvelle', '/delegations', '/comptes-rendus',
+  '/presences', '/presences/codes', '/depenses', '/liquidations', '/dossiers',
 ]
 
 /**
@@ -76,6 +78,17 @@ const DETAILS: Record<string, string> = {
   '/invitation#jeton': 'invitee@demo.test',
   '/inscription/confirmer#jeton': 'admin@demo.test',
   '/verifier/adn/abc': 'N° 0009/ADN/2027',
+  '/accueil/adn#jeton': 'ZANNOU Armel',
+  '/presences': 'attestation-signee-et-tamponnee',
+  '/presences/codes': 'K7QM2XPA',
+  '/presences/missions/9': 'Équipe reçue et chantiers visités.',
+  '/depenses': 'Plein de gasoil',
+  '/liquidations': 'Trop-perçu',
+  '/liquidations/ordres/12': 'Préparer la liquidation',
+  '/liquidations/ordres/13': 'Le péage est compté deux fois.',
+  '/dossiers': 'point(s) à régler',
+  '/dossiers/9': 'TX-2026-00000981',
+  '/paiements/lots/4/rapprochement': 'Absent du relevé.',
 }
 const PUBLICS_SET = new Set(PUBLICS)
 

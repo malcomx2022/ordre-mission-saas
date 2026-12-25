@@ -389,3 +389,21 @@ it('propose à partir du relevé, et n’applique que ce qu’une personne confi
     $envoyer("Reference;Telephone;Montant;Statut\nTX9;{$v2->telephone};1;Succès\n")->assertJsonPath('data.versements.0.proposition', 'A_DECIDER');
     $envoyer("Reference;Telephone;Montant;Statut\nTX9;".substr($v2->telephone, -8).";{$v2->montant};Succès\n")->assertJsonPath('data.versements.0.proposition', 'PAYE');
 });
+
+it('montre au responsable les missions dont l’arrivée manque, même sans aucun signalement', function () {
+    $m = missionApprouvee($this);
+    $lire = fn (string $q = '') => $this->actingAs($this->chef)->getJson("/api/presences/missions{$q}")->assertOk()->json('data');
+
+    expect($lire('?manque=1'))->toHaveCount(1)->and($lire()[0])->toMatchArray(['id' => $m->id, 'ordres' => 2, 'sans_arrivee' => 2])
+        ->and($lire('?search=bohicon'))->toHaveCount(1)->and($lire('?search=100%25'))->toBe([])
+        ->and($this->getJson('/api/presences')->json('data'))->toBe([]);
+
+    foreach ([$this->fiche, $this->chauffeur] as $a) {
+        $this->postJson('/api/presences/ordres/'.ordreDe($m, $a)->id.'/valider', ['sens' => 'ARRIVEE', 'date' => '2026-06-01', 'motif' => 'Appel du chef d’antenne'])->assertCreated();
+    }
+    expect($lire('?manque=1'))->toBe([])->and($lire()[0]['sans_arrivee'])->toBe(0);
+
+    $this->travelTo('2026-05-31 08:00:00');
+    expect($lire())->toBe([]);
+    $this->actingAs($this->finance)->getJson('/api/presences/missions')->assertForbidden();
+});

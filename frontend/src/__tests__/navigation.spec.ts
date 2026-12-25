@@ -29,7 +29,7 @@ const ROUTES_LIBRES = ['/mon-profil', '/changer-mot-de-passe', '/double-authenti
 
 /** Routes publiques ou techniques, hors périmètre du RBAC. */
 const HORS_RBAC = ['/login', '/mot-de-passe-oublie', '/reinitialiser/:token', '/403', '/500', '/maintenance', '/preuve/:organisation?',
-  '/inscription', '/inscription/confirmer', '/invitation', '/verifier/:organisation/:code']
+  '/inscription', '/inscription/confirmer', '/invitation', '/verifier/:organisation/:code', '/accueil/:organisation']
 
 const parChemin = new Map(routes.map((r) => [r.path, r]))
 

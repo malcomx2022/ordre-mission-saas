@@ -7,6 +7,8 @@ import AppAlert from '@/components/shared/AppAlert.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import HorsConnexion from '@/components/demandes/HorsConnexion.vue'
+import CarnetPassages from '@/components/terrain/CarnetPassages.vue'
+import CarnetDepenses from '@/components/terrain/CarnetDepenses.vue'
 import RapportLecture from '@/components/demandes/RapportLecture.vue'
 import { carnetService } from '@/services/carnet'
 import { demandesService } from '@/services/demandes'
@@ -83,6 +85,10 @@ function deposer(e: Event, livrable?: number) {
     return r
   }, 'Livrable remis.')
 }
+/** Après un passage : on relit la mission sans toucher au rapport en cours de saisie. */
+async function relire() {
+  try { c.value = await carnetService.get(id) } catch (e) { toast.error(getErrorMessage(e)) }
+}
 async function telecharger(action: () => Promise<void>) {
   try { await action() } catch (e) { toast.error(getErrorMessage(e, 'Téléchargement impossible.')) }
 }
@@ -140,6 +146,8 @@ const FICHIERS = 'image/jpeg,image/png,application/pdf'
           </ol>
         </AppCard>
 
+        <CarnetPassages v-if="!c.annulee" :carnet="c" @change="relire" />
+
         <AppCard v-if="!c.annulee">
           <h2 class="font-display font-bold text-gray-800 mb-3">Livrables</h2>
           <AppAlert v-if="erreurs.fichier || erreurs.intitule" type="error" class="mb-3" role="alert">{{ (erreurs.fichier ?? erreurs.intitule)![0] }}</AppAlert>
@@ -194,6 +202,8 @@ const FICHIERS = 'image/jpeg,image/png,application/pdf'
           </form>
           <RapportLecture v-else-if="c.rapport" :rapport="c.rapport" />
         </AppCard>
+
+        <CarnetDepenses v-if="!c.annulee" :mission="c.id" />
       </template>
     </div>
   </AppLayout>

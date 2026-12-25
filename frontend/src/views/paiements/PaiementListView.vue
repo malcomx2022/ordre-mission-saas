@@ -10,7 +10,7 @@ import { useAuth } from '@/composables/useAuth'
 import type { LotPaiement } from '@/types'
 
 const toast = useToast()
-const { canGenererPaiements } = useAuth()
+const { canGenererPaiements, canConfirmerPaiements } = useAuth()
 
 const lots = ref<LotPaiement[]>([])
 const loading = ref(true)
@@ -113,6 +113,7 @@ async function telecharger(lot: LotPaiement) {
               <td class="whitespace-nowrap px-5 py-3 font-body text-gray-500 text-xs">{{ lot.genere_le ? new Date(lot.genere_le).toLocaleDateString('fr-FR') : '—' }}</td>
               <td class="px-5 py-3">
                 <button v-if="lot.nom_fichier" class="min-h-10 lg:min-h-0 text-marque-600 hover:underline text-xs font-display font-semibold" @click="telecharger(lot)">Télécharger</button>
+                <router-link v-if="lot.statut === 'GENERE' && canConfirmerPaiements()" :to="`/paiements/lots/${lot.id}/rapprochement`" class="ml-3 min-h-10 lg:min-h-0 inline-flex items-center text-marque-600 hover:underline text-xs font-display font-semibold">Rapprocher</router-link>
               </td>
             </tr>
           </tbody>

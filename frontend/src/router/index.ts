@@ -73,6 +73,12 @@ export const routes: RouteRecordRaw[] = [
     name: 'verification',
     component: () => import('@/views/public/VerificationView.vue'),
   },
+  // La personne qui reçoit la mission atteste un passage ; le jeton voyage après « # ».
+  {
+    path: '/accueil/:organisation',
+    name: 'accueil',
+    component: () => import('@/views/public/AccueilView.vue'),
+  },
 
   // ── PLATEFORME (exploitant uniquement) ──
   {
@@ -213,6 +219,56 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'comptes_rendus.valider' },
   },
 
+  // ── PRÉSENCES, DÉPENSES, LIQUIDATIONS, DOSSIERS (docs/terrain-finance.md) ──
+  {
+    path: '/presences',
+    name: 'presences',
+    component: () => import('@/views/presences/PresencesView.vue'),
+    meta: { auth: true, permission: 'presences.valider' },
+  },
+  {
+    path: '/presences/codes',
+    name: 'presences-codes',
+    component: () => import('@/views/presences/CodesView.vue'),
+    meta: { auth: true, permission: 'presences.valider' },
+  },
+  {
+    path: '/presences/missions/:id(\\d+)',
+    name: 'presence-mission',
+    component: () => import('@/views/presences/PresenceMissionView.vue'),
+    meta: { auth: true, permission: 'presences.valider' },
+  },
+  {
+    path: '/depenses',
+    name: 'depenses',
+    component: () => import('@/views/liquidations/DepensesView.vue'),
+    meta: { auth: true, permission: 'liquidations.consulter' },
+  },
+  {
+    path: '/liquidations',
+    name: 'liquidations',
+    component: () => import('@/views/liquidations/LiquidationsView.vue'),
+    meta: { auth: true, permission: 'liquidations.consulter' },
+  },
+  {
+    path: '/liquidations/ordres/:id(\\d+)',
+    name: 'liquidation-ordre',
+    component: () => import('@/views/liquidations/LiquidationOrdreView.vue'),
+    meta: { auth: true, permission: 'liquidations.consulter' },
+  },
+  {
+    path: '/dossiers',
+    name: 'dossiers',
+    component: () => import('@/views/dossiers/DossierListView.vue'),
+    meta: { auth: true, permission: 'liquidations.consulter' },
+  },
+  {
+    path: '/dossiers/:id(\\d+)',
+    name: 'dossier',
+    component: () => import('@/views/dossiers/DossierDetailView.vue'),
+    meta: { auth: true, permission: 'liquidations.consulter' },
+  },
+
   // ── ORDRES DE MISSION ──
   // `ordres` et non `missions` : ce nom était en collision avec la route
   // /missions ci-dessous, et Vue Router garde alors la DERNIÈRE déclarée.
@@ -313,6 +369,12 @@ export const routes: RouteRecordRaw[] = [
     name: 'paiement-statuts',
     component: () => import('@/views/paiements/PaiementStatutView.vue'),
     meta: { auth: true, permission: 'paiements.consulter' },
+  },
+  {
+    path: '/paiements/lots/:id(\\d+)/rapprochement',
+    name: 'paiement-rapprochement',
+    component: () => import('@/views/paiements/RapprochementLotView.vue'),
+    meta: { auth: true, permission: 'paiements.confirmer' },
   },
   {
     path: '/paiements/reconciliation',

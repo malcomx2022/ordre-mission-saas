@@ -7,7 +7,9 @@ export const carnetService = {
     return unwrap<CarnetResume[]>((await api.get('/api/carnet')).data)
   },
   async get(id: number): Promise<Carnet> {
-    return unwrap<Carnet>((await api.get(`/api/carnet/${id}`)).data)
+    const c = unwrap<Carnet>((await api.get(`/api/carnet/${id}`)).data)
+    // Une copie gardée sur l'appareil peut dater d'avant la présence sur place.
+    return { ...c, passages: c.passages ?? [], presence: c.presence ?? { active: false, position: false, depart: false, conservation: 0, ouverte: false } }
   },
   async enregistrerRapport(id: number, r: RapportSaisie): Promise<Carnet> {
     return unwrap<Carnet>((await api.put(`/api/carnet/${id}/rapport`, r)).data)

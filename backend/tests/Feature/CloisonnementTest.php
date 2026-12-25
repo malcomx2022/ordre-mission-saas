@@ -74,14 +74,14 @@ const LECTURES = [
     'rapports/trop-percus' => '', 'rapports/zones' => '',
     'referentiels' => '', 'demandes' => '?vue=toutes', 'demandes/agents' => '', 'circuit' => '', 'delegations' => '',
     'modeles-om' => '', 'carnet' => '', 'comptes-rendus' => '', 'admin/invitations' => '',
-    'presences' => '?resultat=A_VERIFIER', 'presences/qr' => '', 'depenses' => '', 'liquidations' => '?vue=A_VALIDER', 'dossiers' => '',
+    'presences' => '?resultat=A_VERIFIER', 'presences/qr' => '', 'presences/missions' => '', 'depenses' => '', 'liquidations' => '?vue=A_VALIDER', 'dossiers' => '',
 ];
 
 /** Lectures où B voit bien ses propres données : prouve que l'absence chez A n'est pas un vide général. */
 const TEMOINS = [
     'admin/users', 'agents', 'agents/recherche', 'audit', 'missions', 'ordres', 'paiements/historique',
     'referentiels', 'demandes', 'demandes/agents', 'circuit', 'modeles-om', 'carnet', 'comptes-rendus', 'admin/invitations',
-    'presences', 'presences/qr', 'depenses', 'liquidations', 'dossiers',
+    'presences', 'presences/qr', 'presences/missions', 'depenses', 'liquidations', 'dossiers',
     'preuves', 'rapports/agents', 'rapports/imputations', 'admin/settings', 'admin/parametres/application',
 ];
 

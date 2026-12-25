@@ -103,6 +103,26 @@ class PresenceController extends Controller
         ]));
     }
 
+    /**
+     * Missions parties, non closes, et ce qui leur manque : sans GPS ni réseau, une mission n'a
+     * aucun passage à examiner, et n'apparaîtrait donc dans aucune file.
+     */
+    public function missions(Request $request): JsonResponse
+    {
+        $data = $request->validate(['search' => 'nullable|string|max:100', 'manque' => 'sometimes|boolean']);
+        $motif = filled($data['search'] ?? null) ? '%'.addcslashes($data['search'], '%_\\').'%' : null;
+        $sansArrivee = fn ($q) => $q->whereNotIn('statut', ['REJETE', 'ANNULE'])->whereDoesntHave('passages', fn ($p) => $p->where('sens', 'ARRIVEE')->where('resultat', 'CORROBORE'));
+
+        return $this->success(Mission::whereNull('close_le')->whereNull('annulee_le')->where('date_depart', '<=', today())->whereHas('ordresActifs')
+            ->when($request->boolean('manque'), fn ($q) => $q->whereHas('ordresMission', $sansArrivee))
+            ->when($motif, fn ($q) => $q->where(fn ($w) => $w->where('objet', 'ilike', $motif)->orWhere('destination', 'ilike', $motif)))
+            ->withCount(['ordresActifs as ordres', 'ordresMission as sans_arrivee' => $sansArrivee])
+            ->orderByDesc('date_depart')->orderByDesc('id')->limit(100)->get()->map(fn (Mission $m) => [
+                'id' => $m->id, 'objet' => $m->objet, 'destination' => $m->destination, 'date_depart' => $m->date_depart->toDateString(), 'date_retour' => $m->date_retour->toDateString(),
+                'ordres' => $m->ordres, 'sans_arrivee' => $m->sans_arrivee,
+            ]));
+    }
+
     /** Une mission vue par qui constate : ses ordres, ses étapes, ses codes et ses liens. */
     public function mission(Request $request, Mission $mission): JsonResponse
     {

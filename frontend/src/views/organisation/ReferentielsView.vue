@@ -10,7 +10,7 @@ import { chargerReferentiels, type Reference } from '@/composables/useReferentie
 import { useToast } from '@/composables/useToast'
 import { CHAMP, ETIQUETTE } from '@/utils/mission'
 
-interface Champ { cle: string; label: string; type?: 'number' | 'date' | 'mots' | 'choix'; choix?: Record<string, string>; requis?: boolean; aide?: string }
+interface Champ { cle: string; label: string; type?: 'number' | 'date' | 'mots' | 'choix'; pas?: string; min?: number; max?: number; choix?: Record<string, string>; requis?: boolean; aide?: string }
 
 const PORTEES = { INTERIEUR: 'Dans le pays', EXTERIEUR: 'À l’étranger' }
 const RANG: Champ = { cle: 'rang', label: 'Ordre d’affichage', type: 'number' }
@@ -29,7 +29,10 @@ const LISTES: Record<ListeReference, { titre: string; aide: string; code: string
   projets: { titre: 'Projets', aide: 'Le circuit d’approbation peut dépendre du projet.', code: 'ex. EAU-2', champs: [
     { cle: 'bailleur', label: 'Bailleur' }, { cle: 'date_debut', label: 'Début', type: 'date' }, { cle: 'date_fin', label: 'Fin', type: 'date' }] },
   sites: { titre: 'Sites', aide: 'Lieux fréquents : leur contact est repris dans l’itinéraire.', code: 'ex. ANT-PKO', champs: [
-    { cle: 'adresse', label: 'Adresse' }, { cle: 'contact_nom', label: 'Contact' }, { cle: 'contact_telephone', label: 'Téléphone du contact' }] },
+    { cle: 'adresse', label: 'Adresse' }, { cle: 'contact_nom', label: 'Contact' }, { cle: 'contact_telephone', label: 'Téléphone du contact' },
+    { cle: 'latitude', label: 'Latitude', type: 'number', pas: 'any', min: -90, max: 90, aide: 'Avec la longitude, elle permet de rapprocher la position que la personne accepte de joindre. Sans elles, codes et attestations suffisent.' },
+    { cle: 'longitude', label: 'Longitude', type: 'number', pas: 'any', min: -180, max: 180 },
+    { cle: 'rayon', label: 'Périmètre admis (mètres)', type: 'number', min: 20, max: 50000, aide: 'Vide : le périmètre réglé dans les paramètres.' }] },
   vehicules: { titre: 'Véhicules', aide: 'Le code est l’immatriculation.', code: 'Immatriculation', champs: [{ cle: 'places', label: 'Places', type: 'number' }] },
 }
 
@@ -147,7 +150,7 @@ const supprimer = () => agir(() => organisationService.supprimerReference(liste.
         <label v-for="c in def.champs" :key="c.cle" class="block"><span :class="ETIQUETTE">{{ c.label }}{{ c.requis ? ' *' : '' }}</span>
           <select v-if="c.type === 'choix'" v-model="form[c.cle]" required :name="c.cle" :class="CHAMP"><option value="" disabled>Choisir…</option><option v-for="(l, code) in c.choix" :key="code" :value="code">{{ l }}</option></select>
           <textarea v-else-if="c.type === 'mots'" v-model="form[c.cle]" rows="3" :name="c.cle" :class="CHAMP"></textarea>
-          <input v-else v-model="form[c.cle]" :type="c.type ?? 'text'" :min="c.type === 'number' ? 0 : undefined" :name="c.cle" :class="CHAMP">
+          <input v-else v-model="form[c.cle]" :type="c.type ?? 'text'" :min="c.type === 'number' ? (c.min ?? 0) : undefined" :max="c.max" :step="c.pas" :name="c.cle" :class="CHAMP">
           <span v-if="erreurs[c.cle]" class="text-[11px] text-red-600">{{ erreurs[c.cle]![0] }}</span>
           <span v-else-if="c.aide" class="text-[11px] text-gray-500">{{ c.aide }}</span>
         </label>

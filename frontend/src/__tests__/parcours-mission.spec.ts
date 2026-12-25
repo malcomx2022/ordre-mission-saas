@@ -98,20 +98,20 @@ describe('décision', () => {
     await w.get('[name=motif-decision]').setValue('Budget épuisé pour ce trimestre.')
     await confirmer().trigger('click')
     await flushPromises()
-    expect(api.post).toHaveBeenLastCalledWith('/api/demandes/5/decider', { decision: 'REFUSEE', commentaire: 'Budget épuisé pour ce trimestre.' })
+    expect(api.post).toHaveBeenCalledWith('/api/demandes/5/decider', { decision: 'REFUSEE', commentaire: 'Budget épuisé pour ce trimestre.' })
 
     await bouton(w, 'Approuver').trigger('click')
     expect(confirmer().attributes('disabled')).toBeUndefined()
     await confirmer().trigger('click')
     await flushPromises()
-    expect(api.post).toHaveBeenLastCalledWith('/api/demandes/5/decider', { decision: 'APPROUVEE', commentaire: null })
+    expect(api.post).toHaveBeenCalledWith('/api/demandes/5/decider', { decision: 'APPROUVEE', commentaire: null })
   })
 })
 
 describe('carnet', () => {
   it('enregistre la saisie avant de l’envoyer, et n’affiche aucun montant', async () => {
     route.params = { id: '9' }
-    api.get.mockResolvedValue({ data: { data: CARNET } })
+    api.get.mockImplementation(async (url: string) => ({ data: url === '/api/carnet/9' ? { data: CARNET } : { data: { natures: {}, ouvert: false, depenses: [], liquidation: null } } }))
     api.put.mockResolvedValue({ data: { data: CARNET } })
     api.post.mockResolvedValue({ data: { data: { ...CARNET, rapport_ouvert: false, rapport: { ...CARNET.rapport, statut: 'SOUMIS' } } } })
     const w = await monter(CarnetDetailView)
