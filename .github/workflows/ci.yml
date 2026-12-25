@@ -148,8 +148,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Occupants des ports web
-        run: sudo ss -ltnp '( sport = :80 or sport = :443 )'
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:

@@ -16,7 +16,7 @@ git ls-files -co --exclude-standard | tar -cf - -T - | tar -C "$TRAVAIL" -xf -
 cd "$TRAVAIL/deploiement"
 finir() {
     local code=$?
-    if [ $code != 0 ]; then docker compose logs --tail 60 app file planificateur web base || true; fi
+    if [ $code != 0 ]; then ss -tanu | grep -E ':(80|443) ' || true; docker compose logs --tail 60 app file planificateur web base || true; fi
     docker compose down -v --remove-orphans >/dev/null 2>&1 || true
     rm -rf "$TRAVAIL"
     exit $code

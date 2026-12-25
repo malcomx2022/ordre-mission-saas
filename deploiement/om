@@ -49,6 +49,16 @@ attendre_app() {
     arreter 'L’application ne démarre pas (journal ci-dessus).'
 }
 
+tout_demarrer() { # un port met parfois quelques secondes à se libérer
+    local essai
+    for essai in 1 2 3; do
+        if dc up -d; then return; fi
+        echo "Démarrage incomplet (essai $essai sur 3)." >&2
+        sleep 5
+    done
+    arreter 'Un service ne démarre pas (message ci-dessus). Ports occupés : sudo ss -tanup | grep -E ":(80|443) "'
+}
+
 construire() {
     if [ -z "${SANS_CONSTRUIRE:-}" ]; then dc build; fi
 }
@@ -99,7 +109,7 @@ F
     attendre_app
     dire 'Base de données'
     artisan migrate --force
-    dc up -d
+    tout_demarrer
     dire 'Contrôle des réglages, et message d’essai'
     artisan plateforme:verifier --courriel="$EXPLOITANT_EMAIL" || arreter 'N’ouvrez pas le service : corrigez les points ci-dessus (application.env), puis ./om appliquer.'
     dire 'Votre compte'
@@ -146,7 +156,7 @@ mettre_a_jour() {
     if ! artisan migrate --force || ! artisan plateforme:verifier; then
         arreter 'Mise à jour arrêtée, le service reste en pause. Pour revenir à la version précédente : ./om revenir'
     fi
-    dc up -d
+    tout_demarrer
     artisan up
     # Seules la version en service et la précédente se gardent.
     docker image ls --format '{{.Repository}}:{{.Tag}}' | { grep -E '^ordre-mission-(app|web):' || true; } \
@@ -168,7 +178,7 @@ revenir() {
     artisan down --retry=60 || true
     artisan db:restore "$sauvegarde" --force
     artisan plateforme:verifier
-    dc up -d
+    tout_demarrer
     artisan up
     rm .precedente
     dire "En service : version $version"
@@ -238,7 +248,7 @@ restaurer() {
     artisan db:restore "$sauvegarde" --force ${neuf:+--sans-sauvegarde}
     artisan migrate --force
     artisan plateforme:verifier
-    dc up -d
+    tout_demarrer
     artisan up
     dire "Restauré : https://$(reglage DOMAINE)"
 }
