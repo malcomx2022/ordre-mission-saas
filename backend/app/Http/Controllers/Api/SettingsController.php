@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Organisation;
+use App\Services\AbonnementService;
 use App\Services\AuditService;
 use App\Support\Messagerie;
 use App\Support\NotificationContenu;
@@ -273,6 +274,8 @@ class SettingsController extends Controller
      */
     public function application(): JsonResponse
     {
+        $abonnement = app(AbonnementService::class)->courant();
+
         return $this->success([
             'nom' => Parametres::nomApplication(),
             'organisation' => Organisation::findOrFail(Contexte::exiger())->only(['code', ...Organisation::IDENTITE]),
@@ -283,6 +286,8 @@ class SettingsController extends Controller
             // Validation OM par OM ouverte (WORKFLOW_VALIDATION_PAR_OM) : la fiche OM
             // n'offre « Valider » que si elle l'est.
             'validation_par_om' => Workflow::validationParOm(),
+            // Bandeau des administrateurs : seulement s'il y a quelque chose à faire.
+            'abonnement' => $abonnement === null || $abonnement->etat() === 'A_JOUR' ? null : ['etat' => $abonnement->etat(), 'fin' => $abonnement->fin->toDateString(), 'limite_grace' => $abonnement->limiteGrace()->toDateString()],
         ]);
     }
 

@@ -208,7 +208,7 @@ class RoleController extends Controller
     /**
      * Séparation ordonnateur / payeur : un profil qui VALIDE l'état de paiement
      * (om.approuver) ne peut pas aussi EXÉCUTER les décaissements
-     * (paiements.generer / paiements.confirmer). Règle de contrôle interne.
+     * (paiements.generer / transmettre / confirmer). Règle de contrôle interne.
      *
      * @param  string[]  $permissions
      */
@@ -216,7 +216,7 @@ class RoleController extends Controller
     {
         if (self::cumuleOrdonnateurEtPayeur($permissions)) {
             throw ValidationException::withMessages([
-                'permissions' => ['Séparation ordonnateur/payeur : un profil qui valide l’état (om.approuver) ne peut pas aussi générer ou confirmer les paiements.'],
+                'permissions' => ['Séparation ordonnateur/payeur : un profil qui valide l’état (om.approuver) ne peut pas aussi générer, transmettre ou confirmer les paiements.'],
             ]);
         }
     }
@@ -254,6 +254,6 @@ class RoleController extends Controller
     private static function cumuleOrdonnateurEtPayeur(array $permissions): bool
     {
         return in_array(Permissions::OM_APPROUVER, $permissions, true)
-            && array_intersect([Permissions::PAIEMENTS_GENERER, Permissions::PAIEMENTS_CONFIRMER], $permissions) !== [];
+            && array_intersect(Permissions::DECAISSEMENT, $permissions) !== [];
     }
 }

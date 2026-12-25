@@ -18,8 +18,14 @@ Schedule::command('db:backup --compress')
 // Positions de pointage : effacées au terme de la durée fixée par chaque organisation.
 Schedule::command('presence:effacer-positions')->dailyAt('03:00')->onOneServer();
 
+// Abonnements : prépare la prochaine période à régler.
+Schedule::command('abonnements:echeances')->dailyAt('04:00')->onOneServer();
+
 // Purge des tokens Sanctum expires (hygiene : ils sont deja refuses passe
 // SANCTUM_EXPIRATION ; ceci nettoie la table personal_access_tokens).
 Schedule::command('sanctum:prune-expired --hours=24')
     ->daily()
     ->onOneServer();
+
+// Paiements confiés à un prestataire : relit ceux qui restent en suspens.
+Schedule::command('paiements:suivre')->everyMinute()->withoutOverlapping(10)->onOneServer();

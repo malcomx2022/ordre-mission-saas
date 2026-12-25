@@ -6,20 +6,26 @@ use App\Models\AuditLog;
 use App\Models\Bareme;
 use App\Models\CentreCout;
 use App\Models\Circuit;
+use App\Models\ConnexionPaiement;
 use App\Models\Delegation;
 use App\Models\Demande;
 use App\Models\Depense;
 use App\Models\EtatPaiement;
+use App\Models\EvenementPaiement;
+use App\Models\ExportComptable;
+use App\Models\InstructionPaiement;
 use App\Models\Invitation;
 use App\Models\Liquidation;
 use App\Models\LotPaiement;
 use App\Models\Mission;
 use App\Models\ModeleOm;
 use App\Models\Notification;
+use App\Models\Offre;
 use App\Models\OmAmendement;
 use App\Models\OmPreuve;
 use App\Models\OrdreMission;
 use App\Models\Organisation;
+use App\Models\PieceComptable;
 use App\Models\Pointage;
 use App\Models\Projet;
 use App\Models\QrCode;
@@ -30,6 +36,7 @@ use App\Models\User;
 use App\Models\Vehicule;
 use App\Models\Versement;
 use App\Models\VisaAccueil;
+use App\Services\AbonnementService;
 use App\Services\DocumentService;
 use App\Services\ModeleOmService;
 use App\Support\Compteur;
@@ -39,6 +46,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
@@ -59,6 +67,7 @@ const OBJETS = [
     'demande' => 'demande', 'document' => 'document', 'livrable' => 'livrable', 'rapport' => 'rapport',
     'modele' => 'modele', 'delegation' => 'delegation', 'invitation' => 'invitation',
     'pointage' => 'pointage', 'depense' => 'depense', 'liquidation' => 'liquidation', 'qr' => 'qr', 'visa' => 'visa',
+    'instruction' => 'instruction', 'export' => 'export',
 ];
 
 /** Lectures sans identifiant : la réponse ne contient rien de B. Valeur : requête. */
@@ -75,6 +84,7 @@ const LECTURES = [
     'referentiels' => '', 'demandes' => '?vue=toutes', 'demandes/agents' => '', 'circuit' => '', 'delegations' => '',
     'modeles-om' => '', 'carnet' => '', 'comptes-rendus' => '', 'admin/invitations' => '',
     'presences' => '?resultat=A_VERIFIER', 'presences/qr' => '', 'presences/missions' => '', 'depenses' => '', 'liquidations' => '?vue=A_VALIDER', 'dossiers' => '',
+    'admin/paiement/connexions' => '', 'paiements/connexions' => '', 'paiements/instructions' => '', 'comptabilite' => '', 'admin/abonnement' => '',
 ];
 
 /** Lectures où B voit bien ses propres données : prouve que l'absence chez A n'est pas un vide général. */
@@ -83,6 +93,7 @@ const TEMOINS = [
     'referentiels', 'demandes', 'demandes/agents', 'circuit', 'modeles-om', 'carnet', 'comptes-rendus', 'admin/invitations',
     'presences', 'presences/qr', 'presences/missions', 'depenses', 'liquidations', 'dossiers',
     'preuves', 'rapports/agents', 'rapports/imputations', 'admin/settings', 'admin/parametres/application',
+    'paiements/instructions', 'comptabilite', 'admin/abonnement',
 ];
 
 /** Routes traitées par un test nommé de ce fichier ou d'un autre. */
@@ -107,6 +118,9 @@ const TRAITEES_AILLEURS = [
     'GET verifier/{organisation}/{code}',
     // Visa d'accueil et code affiché sur place (« limite le visa d'accueil »).
     'POST accueil/lire', 'POST accueil/signer', 'POST accueil/attestation', 'POST presences/qr',
+    // Prestataires de paiement (TransmissionTest : signature, compte propre à l'organisation) et plan de comptes.
+    'POST webhooks/paiements/{organisation}/{prestataire}', 'PUT admin/paiement/connexions/{prestataire}', 'POST admin/paiement/connexions/{prestataire}/verifier',
+    'PUT comptabilite/plan', 'POST comptabilite/exports',
     // Portail public (« portail »).
     'POST portail/acces', 'GET portail/ordre', 'POST portail/preuves',
     // Session du seul compte connecté (AuthTest, DoubleAuthentificationTest).
@@ -122,6 +136,7 @@ const TABLES = [
     'delegations', 'modeles_om', 'modele_om_versions', 'demandes', 'demande_participants', 'etapes', 'approbations', 'documents_emis',
     'rapports', 'livrables', 'compteurs',
     'qr_codes', 'visas_accueil', 'pointages', 'depenses', 'liquidations', 'releves_paiement',
+    'connexions_paiement', 'instructions_paiement', 'evenements_paiement', 'exports_comptables', 'pieces_comptables', 'abonnements', 'echeances_abonnement',
 ];
 
 /** @return array<int,array{0:string,1:string}> [méthode, uri sans api/] */
@@ -189,14 +204,30 @@ beforeEach(function () {
         Storage::disk('local')->put('rapports/SECRETB.xlsx', 'SECRETB');
         reglages(['smtpHost' => 'SECRETB.exemple.org', 'appName' => 'SECRETB application']);
 
+        $connexion = ConnexionPaiement::create(['prestataire' => 'SIMULATION', 'operateurs' => ['MOOV'], 'actif' => true, 'cle_api' => 'SECRETB']);
+        $verse = Versement::factory()->confirme()->create(['ordre_mission_id' => $ordre->id, 'lot_id' => $lot->id, 'date_paiement' => '2026-06-10']);
+        $instruction = InstructionPaiement::create([
+            'lot_id' => $lot->id, 'versement_id' => $verse->id, 'connexion_id' => $connexion->id, 'prestataire' => 'SIMULATION', 'environnement' => 'TEST', 'reference' => 'SECRETB-PAY',
+            'cle_idempotence' => (string) Str::uuid(), 'beneficiaire' => 'SECRETB', 'operateur' => 'MTN', 'telephone' => '0190000000', 'montant' => 94500, 'devise' => 'XOF',
+            'statut' => 'REUSSIE', 'alerte' => 'SECRETB', 'transmis_par_nom' => 'SECRETB',
+        ]);
+        EvenementPaiement::create(['connexion_id' => $connexion->id, 'instruction_id' => $instruction->id, 'source' => 'ENVOI', 'nom' => 'SECRETB']);
+        $export = ExportComptable::create(['numero' => 1, 'jusqu_au' => '2026-06-30', 'nb_pieces' => 1, 'total' => 94500, 'plan' => [], 'exporte_par_nom' => 'SECRETB', 'exporte_le' => now()]);
+        PieceComptable::create(['export_id' => $export->id, 'rang' => 1, 'source' => 'SECRETB', 'date_piece' => '2026-06-10', 'libelle' => 'SECRETB', 'montant' => 94500, 'lignes' => []]);
+        Contexte::avecPlateformeSeule(function () {
+            $offre = Offre::create(['code' => 'SECRETB', 'nom' => 'SECRETB', 'prix_mensuel' => 1, 'prix_annuel' => 1, 'modules' => array_keys(Offre::MODULES)]);
+            app(AbonnementService::class)->souscrire($this->orgB, $offre, 'MENSUEL', 0, exploitant());
+        });
+
         return [
+            'instruction' => $instruction, 'export' => $export,
             'demande' => $demande, 'document' => $document, 'modele' => ModeleOm::sole(), 'projet' => $projet,
             'livrable' => $mission->livrables()->create(['intitule' => 'SECRETB', 'chemin' => 'livrables/SECRETB.pdf', 'nom_original' => 'SECRETB.pdf', 'mime' => 'application/pdf']),
             'rapport' => Rapport::create(['mission_id' => $mission->id, 'auteur_nom' => 'SECRETB', 'statut' => 'SOUMIS', 'soumis_le' => now()]),
             'delegation' => Delegation::create(['delegant_id' => $user->id, 'delegataire_id' => User::factory()->dg()->create()->id, 'du' => today(), 'au' => today(), 'motif' => 'SECRETB']),
             'invitation' => Invitation::create(['email' => 'secretb-invite@demo.test', 'role' => 'LECTEUR', 'secret' => 'SECRETB', 'invitee_par_nom' => 'SECRETB', 'expire_le' => now()->addDay()]),
             'user' => $user, 'agent' => $agent, 'mission' => $mission, 'ordre' => $ordre, 'lot' => $lot,
-            'versement' => Versement::factory()->confirme()->create(['ordre_mission_id' => $ordre->id, 'lot_id' => $lot->id, 'date_paiement' => '2026-06-10']),
+            'versement' => $verse,
             'etat' => EtatPaiement::create(['mission_id' => $mission->id, 'tranche' => 'AVANCE', 'numero' => 'SECRETB-ET', 'statut' => 'BROUILLON', 'nb_beneficiaires' => 1, 'montant_total' => 135000, 'montant_avance' => 94500, 'montant_reliquat' => 40500, 'lignes' => []]),
             'qr' => QrCode::create(['code' => 'SECRETBQR', 'site_id' => Site::sole()->id, 'lieu' => 'SECRETB', 'expire_le' => now()->addDay(), 'cree_par_nom' => 'SECRETB']),
             'visa' => VisaAccueil::create(['mission_id' => $mission->id, 'lieu' => 'SECRETB', 'contact_nom' => 'SECRETB', 'emis_par_responsable' => true, 'jeton_hash' => hash('sha256', 'jeton-b'), 'expire_le' => now()->addDay(), 'emis_par_nom' => 'SECRETB']),
@@ -464,7 +495,7 @@ it('ne lit ni n’écrit rien sans organisation', function () {
 
 it('le mode plateforme n’ouvre aucune table métier', function () {
     Contexte::avecPlateformeSeule(function () {
-        foreach (array_diff(TABLES, ['users', 'audit_logs']) as $table) {
+        foreach (array_diff(TABLES, ['users', 'audit_logs', 'abonnements', 'echeances_abonnement']) as $table) {
             expect(DB::table($table)->count())->toBe(0, $table);
         }
         expect(DB::table('users')->count())->toBeGreaterThan(1)

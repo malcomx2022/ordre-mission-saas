@@ -15,7 +15,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Gestion des lots de paiement en mode GÉNÉRATION (aucun réimport, aucune API opérateur).
+ * Gestion des lots de paiement : génération du fichier, puis dépôt et confirmation manuels.
+ * Un lot généré peut aussi être TRANSMIS à un prestataire de paiement (TransmissionService) :
+ * il ne se régénère, ne se confirme et ne se marque alors plus à la main.
  *
  * Un lot = 1 mission × 1 tranche [AVANCE|RELIQUAT] × 1 opérateur [MTN|MOOV].
  * Idempotence : un versement CONFIRME n'est jamais réinclus dans un nouveau fichier.
@@ -251,7 +253,7 @@ class LotPaiementService
     }
 
     /** Non payé : le versement attend de nouveau, avec les coordonnées COURANTES de l'agent. */
-    private function remettreAPayer(Versement $v, array $champs = []): void
+    public function remettreAPayer(Versement $v, array $champs = []): void
     {
         $agent = $v->ordreMission?->agent;
         $v->update($champs + [
@@ -273,6 +275,12 @@ class LotPaiementService
             if ($lot->statut === 'CONFIRME') {
                 throw ValidationException::withMessages([
                     'lot' => ['Un lot confirmé ne peut pas être marqué en erreur.'],
+                ]);
+            }
+            // Des paiements sont peut-être partis : seules les réponses du prestataire tranchent.
+            if ($lot->statut === 'TRANSMIS') {
+                throw ValidationException::withMessages([
+                    'lot' => ['Ce lot est chez le prestataire de paiement : suivez ses instructions une par une.'],
                 ]);
             }
 

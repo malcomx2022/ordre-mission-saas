@@ -10,6 +10,7 @@ use App\Models\Demande;
 use App\Models\DocumentEmis;
 use App\Models\Mission;
 use App\Models\User;
+use App\Services\AbonnementService;
 use App\Services\ChevauchementService;
 use App\Services\CircuitService;
 use App\Services\DemandeService;
@@ -62,6 +63,8 @@ class DemandeController extends Controller
 
     public function store(DemandeRequest $request): JsonResponse
     {
+        app(AbonnementService::class)->exigerMission();
+
         return $this->detail($request, $this->service->creer($request->validated(), $request->user()), 'Brouillon enregistré.', 201);
     }
 

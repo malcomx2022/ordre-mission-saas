@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateUserPermissionsRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\AbonnementService;
 use App\Services\AuditService;
 use App\Services\UserPermissionService;
 use App\Support\Mfa;
@@ -64,6 +65,9 @@ class UserController extends Controller
         // Créer/promouvoir un SUPER_ADMIN exige superadmins.gerer (SUPER_ADMIN seul).
         $this->verrouSuperAdmin($request, $data['role']);
 
+        if ($data['actif'] ?? true) {
+            app(AbonnementService::class)->exigerCompte();
+        }
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
@@ -164,6 +168,9 @@ class UserController extends Controller
             $user->password = $data['password'];
         }
         if (array_key_exists('actif', $data)) {
+            if ($data['actif'] && ! $user->actif) {
+                app(AbonnementService::class)->exigerCompte();
+            }
             $user->actif = $data['actif'];
         }
         $user->save();
@@ -208,6 +215,9 @@ class UserController extends Controller
         // On ne peut pas se désactiver soi-même.
         abort_if(! $actif && $user->id === $request->user()->id, 422, 'Vous ne pouvez pas désactiver votre propre compte.');
 
+        if ($actif && ! $user->actif) {
+            app(AbonnementService::class)->exigerCompte();
+        }
         $user->actif = $actif;
         $user->save();
 
@@ -331,7 +341,7 @@ class UserController extends Controller
         $effectives = UserPermissionService::combiner(Permissions::pour((string) $user->role), $granted, $revoked);
         if ($this->cumuleOrdonnateurPayeur($effectives)) {
             throw ValidationException::withMessages([
-                'granted' => ['Séparation ordonnateur/payeur : un utilisateur qui valide l’état (om.approuver) ne peut pas aussi générer ou confirmer les paiements.'],
+                'granted' => ['Séparation ordonnateur/payeur : un utilisateur qui valide l’état (om.approuver) ne peut pas aussi générer, transmettre ou confirmer les paiements.'],
             ]);
         }
 
@@ -353,14 +363,14 @@ class UserController extends Controller
 
     /**
      * L'effectif cumule-t-il validation de l'état (om.approuver) ET exécution des
-     * paiements (paiements.generer/confirmer) ? Règle de séparation ordonnateur/payeur.
+     * paiements (paiements.generer/transmettre/confirmer) ? Règle de séparation ordonnateur/payeur.
      *
      * @param  string[]  $effectives
      */
     private function cumuleOrdonnateurPayeur(array $effectives): bool
     {
         return in_array(Permissions::OM_APPROUVER, $effectives, true)
-            && array_intersect([Permissions::PAIEMENTS_GENERER, Permissions::PAIEMENTS_CONFIRMER], $effectives) !== [];
+            && array_intersect(Permissions::DECAISSEMENT, $effectives) !== [];
     }
 
     /**

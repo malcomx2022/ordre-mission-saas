@@ -25,6 +25,7 @@ final class Mfa
         Permissions::OM_APPROUVER,
         Permissions::PAIEMENTS_GENERER,
         Permissions::PAIEMENTS_CONFIRMER,
+        Permissions::PAIEMENTS_TRANSMETTRE,
         Permissions::UTILISATEURS_GERER,
         Permissions::PARAMETRES_GERER,
         Permissions::ROLES_GERER,

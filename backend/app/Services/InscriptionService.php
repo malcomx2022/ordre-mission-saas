@@ -78,6 +78,7 @@ class InscriptionService
     public function inviter(string $email, string $role, ?int $agent, User $auteur): Invitation
     {
         return DB::transaction(function () use ($email, $role, $agent, $auteur) {
+            app(AbonnementService::class)->exigerCompte();
             $email = Str::lower(trim($email));
             Invitation::where('email', $email)->whereNull('acceptee_le')->whereNull('revoquee_le')->update(['revoquee_le' => now()]);
 
@@ -125,6 +126,8 @@ class InscriptionService
             if (Contexte::plateforme(fn () => User::where('email', $i->email)->exists())) {
                 throw ValidationException::withMessages(['jeton' => ['Cette adresse a déjà un compte : connectez-vous.']]);
             }
+
+            app(AbonnementService::class)->exigerCompte();
 
             // Fiche rattachée entre-temps à un autre compte : on ne la prend pas.
             $agent = $i->agent_id !== null && User::where('agent_id', $i->agent_id)->doesntExist() ? $i->agent_id : null;

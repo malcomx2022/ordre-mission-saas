@@ -15,7 +15,7 @@ it('présente chaque notification réelle, avec son sujet, sur l’écran Config
 
     preg_match('/function sujet.*?match \(\$type\) \{(.*?)default/s', $source, $bloc);
     preg_match_all("/'([a-z_]+)' => \"([^\"]+)\"/", $bloc[1], $types, PREG_SET_ORDER);
-    expect($types)->toHaveCount(23);
+    expect($types)->toHaveCount(25);
 
     foreach ($types as [, $type, $sujet]) {
         // {$data['numero']} côté PHP ↔ {numero} côté écran.

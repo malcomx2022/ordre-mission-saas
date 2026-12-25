@@ -19,6 +19,7 @@ final class NotificationContenu
         'rapport_soumis', 'rapport_a_completer', 'rapport_valide',
         'arrivee_signalee', 'passage_a_verifier', 'passage_decide',
         'depense_a_verifier', 'depense_decidee', 'depassement_a_autoriser', 'liquidation_a_valider', 'liquidation_decidee',
+        'paiement_echoue', 'paiement_a_verifier',
     ];
 
     /** @param  array<string,mixed>  $data */
@@ -48,6 +49,8 @@ final class NotificationContenu
             'depassement_a_autoriser' => "Dépassement de budget à autoriser — {$data['mission']}",
             'liquidation_a_valider' => "Liquidation à valider — {$data['reference_om']}",
             'liquidation_decidee' => "Liquidation {$data['issue']} — {$data['reference_om']}",
+            'paiement_echoue' => "Paiements non aboutis — {$data['mission']}",
+            'paiement_a_verifier' => "Paiement à vérifier — {$data['reference']}",
             default => 'Notification',
         };
     }
@@ -79,6 +82,8 @@ final class NotificationContenu
             'depassement_a_autoriser' => "La dépense « {$data['libelle']} » de {$data['agent']} dépasse le budget approuvé de la mission « {$data['mission']} ». Elle attend votre autorisation.",
             'liquidation_a_valider' => "La liquidation de l’ordre {$data['reference_om']} ({$data['agent']}, mission « {$data['mission']} ») attend votre validation.",
             'liquidation_decidee' => "La liquidation de l’ordre {$data['reference_om']} ({$data['agent']}, mission « {$data['mission']} ») est {$data['issue']}. {$data['motif']}",
+            'paiement_echoue' => "{$data['nombre']} versement(s) {$data['tranche']} {$data['operateur']} de la mission « {$data['mission']} » n’ont pas été payés par le prestataire. Ils attendent de nouveau : corrigez le numéro si besoin, puis générez un nouveau lot.",
+            'paiement_a_verifier' => "Instruction {$data['reference']} : {$data['alerte']}",
             default => 'Notification du système Ordres de mission.',
         };
     }

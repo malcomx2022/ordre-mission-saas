@@ -37,4 +37,6 @@ export const NOTIFICATIONS_CIRCUIT: NotificationCircuit[] = [
   { id: 21, name: 'Dépassement à autoriser', subject: 'Dépassement de budget à autoriser — {mission}', type: 'depassement_a_autoriser', destinataires: 'liquidations.valider' },
   { id: 22, name: 'Liquidation à valider', subject: 'Liquidation à valider — {reference_om}', type: 'liquidation_a_valider', destinataires: 'liquidations.valider' },
   { id: 23, name: 'Liquidation décidée', subject: 'Liquidation {issue} — {reference_om}', type: 'liquidation_decidee', destinataires: 'préparateur ; personne en mission si elle est validée' },
+  { id: 24, name: 'Paiements non aboutis', subject: 'Paiements non aboutis — {mission}', type: 'paiement_echoue', destinataires: 'paiements.generer ou paiements.transmettre' },
+  { id: 25, name: 'Paiement à vérifier', subject: 'Paiement à vérifier — {reference}', type: 'paiement_a_verifier', destinataires: 'paiements.transmettre' },
 ]

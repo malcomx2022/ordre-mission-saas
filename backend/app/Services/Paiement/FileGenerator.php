@@ -112,16 +112,18 @@ abstract class FileGenerator
 
             if ($versements->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'lot' => [$lot?->statut === 'CONFIRME'
+                    'lot' => [$lot?->statut === 'TRANSMIS'
+                        ? 'Ce lot est chez le prestataire de paiement : attendez ses réponses.'
+                        : ($lot?->statut === 'CONFIRME'
                         ? 'Ce lot est déjà confirmé et aucun nouveau versement n\'est payable : régénération interdite (anti-double-paiement).'
-                        : 'Aucun versement éligible (non confirmé) pour ce lot.'],
+                        : 'Aucun versement éligible (non confirmé) pour ce lot.')],
                 ]);
             }
 
-            // Un lot CONFIRME n'est jamais réécrit : les versements devenus payables
+            // Un lot CONFIRME ou TRANSMIS n'est jamais réécrit : les versements devenus payables
             // depuis partent dans un lot COMPLÉMENTAIRE (séquence suivante). Un lot
             // GENERE ou ERREUR, lui, est régénéré sur place.
-            $this->sequence = $lot === null ? 1 : ($lot->statut === 'CONFIRME' ? $lot->sequence + 1 : $lot->sequence);
+            $this->sequence = $lot === null ? 1 : ($lot->fige() ? $lot->sequence + 1 : $lot->sequence);
 
             $meta = $this->construireFichier($mission, $tranche, $versements);
 

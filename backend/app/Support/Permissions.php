@@ -102,6 +102,15 @@ class Permissions
 
     public const PAIEMENTS_CONFIRMER = 'paiements.confirmer';
 
+    /** Transmettre un lot au prestataire de paiement : l'argent part. */
+    public const PAIEMENTS_TRANSMETTRE = 'paiements.transmettre';
+
+    /** Ce qui fait sortir l'argent : jamais cumulé avec la validation finale de l'état (om.approuver). */
+    public const DECAISSEMENT = [self::PAIEMENTS_GENERER, self::PAIEMENTS_CONFIRMER, self::PAIEMENTS_TRANSMETTRE];
+
+    /** Tenir le plan de comptes et produire l'export comptable. */
+    public const COMPTABILITE_EXPORTER = 'comptabilite.exporter';
+
     /**
      * Vérification des preuves de mission (accepter, refuser, déposer au guichet).
      * Une preuve acceptée conditionne le paiement du reliquat.
@@ -172,7 +181,7 @@ class Permissions
         self::OM_CONSULTER, self::OM_RETRANSCRIRE, self::OM_VALIDER,
         self::OM_NUMEROTER, self::OM_VISER, self::OM_APPROUVER, self::OM_REJETER,
         self::PAIEMENTS_CONSULTER, self::PAIEMENTS_GENERER, self::PAIEMENTS_CONFIRMER,
-        self::PAIEMENTS_PREUVES,
+        self::PAIEMENTS_PREUVES, self::PAIEMENTS_TRANSMETTRE, self::COMPTABILITE_EXPORTER,
         self::BAREMES_CONSULTER, self::BAREMES_MODIFIER,
         self::RAPPORTS_CONSULTER,
         self::AUDIT_CONSULTER,
@@ -222,7 +231,7 @@ class Permissions
             self::PERSONNEL_CONSULTER,
             self::OM_CONSULTER,
             self::PAIEMENTS_CONSULTER, self::PAIEMENTS_GENERER, self::PAIEMENTS_CONFIRMER,
-            self::PAIEMENTS_PREUVES,
+            self::PAIEMENTS_PREUVES, self::PAIEMENTS_TRANSMETTRE, self::COMPTABILITE_EXPORTER,
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
             self::DEMANDES_CREER, self::DEMANDES_CONSULTER, self::CARNET_CONSULTER,
@@ -232,7 +241,7 @@ class Permissions
             self::DASHBOARD_CONSULTER,
             self::PERSONNEL_CONSULTER,
             self::OM_CONSULTER, self::OM_NUMEROTER, self::OM_VISER, self::OM_REJETER,
-            self::PAIEMENTS_CONSULTER,
+            self::PAIEMENTS_CONSULTER, self::COMPTABILITE_EXPORTER,
             self::BAREMES_CONSULTER,
             self::RAPPORTS_CONSULTER,
             self::AUDIT_CONSULTER,

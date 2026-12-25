@@ -95,6 +95,12 @@ tags:
     description: Circuit canonique par tranche (avances puis reliquats) — contrôle, visa DAF, validation DG
   - name: Paiements
     description: Lots de paiement (génération des fichiers, confirmation), suivi, régularisations
+  - name: Paiement par prestataire
+    description: Transmission d'un lot, suivi de chaque instruction, notifications signées
+  - name: Comptabilité
+    description: Plan de comptes et écritures remises au comptable, chacune une seule fois
+  - name: Abonnements
+    description: Offres et abonnements des organisations, tenus par l'exploitant
   - name: Preuves de mission
     description: Justificatifs du reliquat (attestation de présence…) — vérification par la comptabilité
   - name: Portail agent
@@ -264,7 +270,7 @@ components:
       enum: [EN_ATTENTE, GENERE, CONFIRME, ANNULE, A_RECOUVRER, RECOUVRE]
     StatutLot:
       type: string
-      enum: [GENERE, CONFIRME, ERREUR]
+      enum: [GENERE, TRANSMIS, CONFIRME, ERREUR]
     StatutEtat:
       type: string
       enum: [BROUILLON, CONTROLE, VISA_DAF, VALIDE, REJETE]
@@ -292,6 +298,8 @@ components:
         - paiements.generer
         - paiements.confirmer
         - paiements.preuves
+        - paiements.transmettre
+        - comptabilite.exporter
         - baremes.consulter
         - baremes.modifier
         - rapports.consulter
@@ -1063,6 +1071,9 @@ components:
         genere_par: { type: integer, nullable: true }
         confirme_le: { type: string, format: date-time, nullable: true }
         confirme_par: { type: integer, nullable: true }
+        transmis_le: { type: string, format: date-time, nullable: true, description: "Confié au prestataire de paiement : le lot est alors figé." }
+        transmis_par: { type: string, nullable: true }
+        prestataire: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 
@@ -3572,6 +3583,14 @@ paths:
                       validation_par_om:
                         type: boolean
                         description: "Validation OM par OM ouverte (`WORKFLOW_VALIDATION_PAR_OM`). Fermée, `POST /ordres/{id}/valider` répond 422 : toute mission passe par l'état des avances."
+                      abonnement:
+                        type: object
+                        nullable: true
+                        description: "Seulement si la période réglée est dépassée."
+                        properties:
+                          etat: { type: string, enum: [EN_RETARD, ECHU] }
+                          fin: { type: string, format: date }
+                          limite_grace: { type: string, format: date }
 
   /admin/settings:
     get:
@@ -5367,6 +5386,393 @@ paths:
           content:
             application/json:
               schema: { type: object, properties: { data: { $ref: '#/components/schemas/Invitation' }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /webhooks/paiements/{organisation}/{prestataire}:
+    parameters:
+      - { name: organisation, in: path, required: true, schema: { type: string } }
+      - { name: prestataire, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Paiement par prestataire]
+      summary: "Notification signée d'un prestataire"
+      description: "PUBLIC. Authentifiée par la signature horodatée du corps brut (FedaPay : `X-FEDAPAY-SIGNATURE`). Même refus (401) pour une organisation, un prestataire ou une signature inconnus. Enregistrée une seule fois ; l'état se relit ensuite chez le prestataire, jamais dans le message."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: "Notification signée d'un prestataire"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /admin/paiement/connexions:
+    get:
+      tags: [Paiement par prestataire]
+      summary: "Comptes de l'organisation chez les prestataires"
+      description: "Les clés ne sont jamais renvoyées : seulement si elles sont définies."
+      x-permission: parametres.gerer
+      responses:
+        '200':
+          description: "Comptes de l'organisation chez les prestataires"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/paiement/connexions/{prestataire}:
+    parameters:
+      - { name: prestataire, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Paiement par prestataire]
+      summary: "Enregistrer un compte de prestataire"
+      description: "La clé est vérifiée auprès du prestataire avant d'activer. Compte et environnement ne changent pas tant que des paiements sont en suspens."
+      x-permission: parametres.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [environnement, operateurs, actif, double_controle], properties: { environnement: { type: string, enum: [TEST, REEL] }, operateurs: { type: array, items: { type: string, enum: [MTN, MOOV] } }, actif: { type: boolean }, double_controle: { type: boolean }, cle_api: { type: string, nullable: true, description: "Vide : la clé enregistrée reste." }, secret_webhook: { type: string, nullable: true } } }
+      responses:
+        '200':
+          description: "Enregistrer un compte de prestataire"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/paiement/connexions/{prestataire}/verifier:
+    parameters:
+      - { name: prestataire, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Paiement par prestataire]
+      summary: "Vérifier la clé enregistrée"
+      x-permission: parametres.gerer
+      responses:
+        '200':
+          description: "Vérifier la clé enregistrée"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /paiements/connexions:
+    get:
+      tags: [Paiement par prestataire]
+      summary: "Prestataires actifs, sans leurs clés"
+      x-permission: paiements.consulter
+      responses:
+        '200':
+          description: "Prestataires actifs, sans leurs clés"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /paiements/instructions:
+    get:
+      tags: [Paiement par prestataire]
+      summary: "Instructions en suspens ou à vérifier"
+      x-permission: paiements.consulter
+      responses:
+        '200':
+          description: "Instructions en suspens ou à vérifier"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: object } }, meta: { type: object } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /paiements/lots/{lot}/instructions:
+    parameters:
+      - { name: lot, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Paiement par prestataire]
+      summary: "Instructions d'un lot et leur journal"
+      x-permission: paiements.consulter
+      responses:
+        '200':
+          description: "Instructions d'un lot et leur journal"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /paiements/lots/{lot}/transmettre:
+    parameters:
+      - { name: lot, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Paiement par prestataire]
+      summary: "Transmettre un lot généré au prestataire"
+      description: "Répéter l'appel ne transmet rien de nouveau. Refusé à un bénéficiaire du lot et, avec le double contrôle, à la personne qui l'a généré."
+      x-permission: paiements.transmettre
+      responses:
+        '200':
+          description: "Transmettre un lot généré au prestataire"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /paiements/instructions/{instruction}/actualiser:
+    parameters:
+      - { name: instruction, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Paiement par prestataire]
+      summary: "Relire l'état chez le prestataire"
+      description: "Ne donne jamais d'ordre de paiement."
+      x-permission: paiements.transmettre
+      responses:
+        '200':
+          description: "Relire l'état chez le prestataire"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /paiements/instructions/{instruction}/abandonner:
+    parameters:
+      - { name: instruction, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Paiement par prestataire]
+      summary: "Abandonner une instruction qui n'aboutit pas"
+      description: "Accordé seulement si le prestataire confirme que l'argent n'est pas parti ; s'il est parti, le paiement est enregistré."
+      x-permission: paiements.transmettre
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [motif], properties: { motif: { type: string } } }
+      responses:
+        '200':
+          description: "Abandonner une instruction qui n'aboutit pas"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /comptabilite:
+    get:
+      tags: [Comptabilité]
+      summary: "Plan de comptes, aperçu du prochain export et exports passés"
+      x-permission: comptabilite.exporter
+      parameters:
+        - { name: jusqu_au, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: "Plan de comptes, aperçu du prochain export et exports passés"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /comptabilite/plan:
+    put:
+      tags: [Comptabilité]
+      summary: "Enregistrer les comptes et journaux"
+      x-permission: comptabilite.exporter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [journal_paiement, journal_operations, compte_mtn, compte_moov, compte_personnel, compte_indemnites, compte_frais, compte_retenue, depuis], properties: { journal_paiement: { type: string }, journal_operations: { type: string }, compte_mtn: { type: string }, compte_moov: { type: string }, compte_personnel: { type: string }, compte_indemnites: { type: string }, compte_frais: { type: string }, compte_retenue: { type: string }, depuis: { type: string } } }
+      responses:
+        '200':
+          description: "Enregistrer les comptes et journaux"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /comptabilite/exports:
+    post:
+      tags: [Comptabilité]
+      summary: "Exporter les écritures jusqu'à une date"
+      description: "Chaque pièce sort une seule fois ; une pièce défaite depuis son export sort en contre-passation."
+      x-permission: comptabilite.exporter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [jusqu_au], properties: { jusqu_au: { type: string, format: date } } }
+      responses:
+        '201':
+          description: "Exporter les écritures jusqu'à une date"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /comptabilite/exports/{export}/annuler:
+    parameters:
+      - { name: export, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Comptabilité]
+      summary: "Annuler le dernier export"
+      x-permission: comptabilite.exporter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [motif], properties: { motif: { type: string } } }
+      responses:
+        '200':
+          description: "Annuler le dernier export"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /comptabilite/exports/{export}/fichier:
+    parameters:
+      - { name: export, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Comptabilité]
+      summary: "Télécharger les écritures (`format` : csv ou xlsx)"
+      x-permission: comptabilite.exporter
+      parameters:
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx] } }
+      responses:
+        '200':
+          description: "Télécharger les écritures (`format` : csv ou xlsx)"
+          content:
+            text/csv:
+              schema: { type: string }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/abonnement:
+    get:
+      tags: [Abonnements]
+      summary: "Abonnement et usage de l'organisation"
+      x-permission: utilisateurs.gerer
+      responses:
+        '200':
+          description: "Abonnement et usage de l'organisation"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /plateforme/abonnements:
+    get:
+      tags: [Abonnements]
+      summary: "Offres, abonnements, usage en nombres et revenu mensuel"
+      x-permission: plateforme.gerer
+      responses:
+        '200':
+          description: "Offres, abonnements, usage en nombres et revenu mensuel"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /plateforme/offres:
+    post:
+      tags: [Abonnements]
+      summary: "Créer une offre"
+      x-permission: plateforme.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [code, nom, prix_mensuel, prix_annuel, modules, actif], properties: { code: { type: string }, nom: { type: string }, description: { type: string }, prix_mensuel: { type: integer }, prix_annuel: { type: integer }, max_utilisateurs: { type: integer, nullable: true }, max_missions: { type: integer, nullable: true }, modules: { type: array, items: { type: string, enum: [PAIEMENT_PRESTATAIRE, EXPORT_COMPTABLE] } }, actif: { type: boolean } } }
+      responses:
+        '201':
+          description: "Créer une offre"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /plateforme/offres/{offre}:
+    parameters:
+      - { name: offre, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Abonnements]
+      summary: "Modifier une offre"
+      description: "Les abonnements en cours gardent leurs conditions."
+      x-permission: plateforme.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [nom, prix_mensuel, prix_annuel, modules, actif], properties: { nom: { type: string }, description: { type: string }, prix_mensuel: { type: integer }, prix_annuel: { type: integer }, max_utilisateurs: { type: integer, nullable: true }, max_missions: { type: integer, nullable: true }, modules: { type: array, items: { type: string, enum: [PAIEMENT_PRESTATAIRE, EXPORT_COMPTABLE] } }, actif: { type: boolean } } }
+      responses:
+        '200':
+          description: "Modifier une offre"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /plateforme/organisations/{organisation}/abonnement:
+    parameters:
+      - { name: organisation, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Abonnements]
+      summary: "Abonner une organisation ou changer ses conditions"
+      description: "La période déjà réglée ne change pas."
+      x-permission: plateforme.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [offre_id, periodicite], properties: { offre_id: { type: integer }, periodicite: { type: string, enum: [MENSUEL, ANNUEL] }, essai_jours: { type: integer, minimum: 0, maximum: 180 } } }
+      responses:
+        '200':
+          description: "Abonner une organisation ou changer ses conditions"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /plateforme/organisations/{organisation}/abonnement/resilier:
+    parameters:
+      - { name: organisation, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Abonnements]
+      summary: "Résilier l'abonnement"
+      x-permission: plateforme.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [motif], properties: { motif: { type: string } } }
+      responses:
+        '200':
+          description: "Résilier l'abonnement"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /plateforme/echeances/{echeance}/regler:
+    parameters:
+      - { name: echeance, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Abonnements]
+      summary: "Enregistrer le règlement d'une échéance"
+      description: "Une seule fois ; prolonge l'abonnement."
+      x-permission: plateforme.gerer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reglee_le, reference], properties: { reglee_le: { type: string, format: date }, reference: { type: string } } }
+      responses:
+        '200':
+          description: "Enregistrer le règlement d'une échéance"
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object }, message: { type: string } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }

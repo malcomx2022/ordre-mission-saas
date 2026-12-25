@@ -11,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\EtatPaiement;
 use App\Models\Mission;
 use App\Models\OrdreMission;
+use App\Services\AbonnementService;
 use App\Services\MissionService;
 use App\Services\PdfGenerator;
 use Illuminate\Http\JsonResponse;
@@ -158,6 +159,7 @@ class MissionController extends Controller
      */
     public function storeMission(StoreMissionRequest $request): JsonResponse
     {
+        app(AbonnementService::class)->exigerMission();
         $mission = $this->missionService->creerAvecOrdres($request->validated(), $request->user());
 
         return $this->created(

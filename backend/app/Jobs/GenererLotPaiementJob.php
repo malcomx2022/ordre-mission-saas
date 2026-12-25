@@ -43,14 +43,14 @@ class GenererLotPaiementJob implements ShouldQueue
         Cache::put($this->cle(), ['statut' => 'EN_COURS'], now()->addHour());
 
         // Lot visé par CE job, consigné avant la génération : le dernier lot de la clé
-        // s'il n'est pas confirmé (il sera régénéré sur place). Sinon le job crée un
+        // s'il n'est ni confirmé ni transmis (il sera régénéré sur place). Sinon le job crée un
         // nouveau lot, annulé avec la transaction en cas d'échec : rien à marquer.
         // Le cache est le seul canal fiable vers failed() : le job y est désérialisé à
         // neuf depuis la charge utile (worker comme sync), une propriété posée ici serait perdue.
         $cible = $this->dernierLot();
         Cache::put(
             $this->cleLot(),
-            $cible && $cible->statut !== 'CONFIRME' ? $cible->id : null,
+            $cible && ! $cible->fige() ? $cible->id : null,
             now()->addDay(),
         );
 

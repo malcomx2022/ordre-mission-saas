@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Versement extends Model
 {
@@ -45,6 +46,11 @@ class Versement extends Model
         return $this->belongsTo(LotPaiement::class, 'lot_id');
     }
 
+    public function instructions(): HasMany
+    {
+        return $this->hasMany(InstructionPaiement::class);
+    }
+
     /**
      * Versements éligibles à un lot : mission × tranche × opérateur, statut != CONFIRME,
      * dont l'OM est VALIDE. Un OM non validé (IMPORTE) ou rejeté/annulé n'est jamais
@@ -67,11 +73,12 @@ class Versement extends Model
             // Un montant nul ou négatif (reliquat de trop-perçu après amendement)
             // ne part jamais dans un fichier : il relève d'une régularisation.
             ->where('montant', '>', 0)
-            // Seconde barrière anti-double-paiement : un versement déjà porté par un
-            // lot CONFIRME ne repart jamais, même dans un lot complémentaire.
+            // Seconde barrière anti-double-paiement : un versement déjà porté par un lot
+            // CONFIRME, ou TRANSMIS au prestataire, ne repart jamais dans un autre lot.
             ->where(fn (Builder $q) => $q
                 ->whereNull('lot_id')
-                ->orWhereHas('lot', fn (Builder $l) => $l->where('statut', '!=', 'CONFIRME')))
+                ->orWhereHas('lot', fn (Builder $l) => $l->whereNotIn('statut', ['CONFIRME', 'TRANSMIS'])))
+            ->whereDoesntHave('instructions', fn (Builder $i) => $i->enVie())
             ->whereHas('ordreMission', fn (Builder $q) => $q
                 ->where('mission_id', $missionId)
                 ->where('statut', 'VALIDE')

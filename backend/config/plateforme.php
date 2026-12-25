@@ -34,4 +34,10 @@ return [
 
     // Un serveur SMTP réglé par une organisation ne peut pas viser le réseau interne.
     'smtp_interne_autorise' => (bool) env('SMTP_INTERNE_AUTORISE', false),
+
+    // Abonnements : préavis de la prochaine échéance et tolérance après la dernière période réglée.
+    'abonnement' => [
+        'preavis_jours' => (int) env('ABONNEMENT_PREAVIS_JOURS', 15),
+        'grace_jours' => (int) env('ABONNEMENT_GRACE_JOURS', 15),
+    ],
 ];

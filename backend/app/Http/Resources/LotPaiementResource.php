@@ -25,6 +25,9 @@ class LotPaiementResource extends JsonResource
             'genere_par' => $this->genere_par,
             'confirme_le' => $this->confirme_le?->toISOString(),
             'confirme_par' => $this->confirme_par,
+            'transmis_le' => $this->transmis_le?->toISOString(),
+            'transmis_par' => $this->transmis_par_nom,
+            'prestataire' => $this->prestataire,
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
         ];

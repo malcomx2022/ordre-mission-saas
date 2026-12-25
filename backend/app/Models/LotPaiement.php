@@ -31,6 +31,10 @@ class LotPaiement extends Model
         'genere_par',
         'confirme_le',
         'confirme_par',
+        'transmis_le',
+        'transmis_par',
+        'transmis_par_nom',
+        'prestataire',
     ];
 
     protected function casts(): array
@@ -41,6 +45,7 @@ class LotPaiement extends Model
             'montant_total' => 'integer',
             'genere_le' => 'datetime',
             'confirme_le' => 'datetime',
+            'transmis_le' => 'datetime',
         ];
     }
 
@@ -57,5 +62,17 @@ class LotPaiement extends Model
     public function releves(): HasMany
     {
         return $this->hasMany(RelevePaiement::class, 'lot_id');
+    }
+
+    /** Confirmé, ou passé par un prestataire : ses versements et son montant ne se réécrivent plus. */
+    public function fige(): bool
+    {
+        return $this->statut === 'CONFIRME' || $this->transmis_le !== null;
+    }
+
+    /** Instructions transmises au prestataire de paiement. */
+    public function instructions(): HasMany
+    {
+        return $this->hasMany(InstructionPaiement::class, 'lot_id');
     }
 }

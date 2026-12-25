@@ -7,6 +7,7 @@ use App\Models\Approbation;
 use App\Models\Demande;
 use App\Models\Depense;
 use App\Models\EtatPaiement;
+use App\Models\InstructionPaiement;
 use App\Models\Liquidation;
 use App\Models\LotPaiement;
 use App\Models\Mission;
@@ -64,6 +65,19 @@ class NotificationService
             'operateur' => $lot->operateur,
             'montant' => number_format($lot->montant_total, 0, ',', ' '),
         ]);
+    }
+
+    /** Versements que le prestataire n'a pas payés : ils attendent un nouveau lot. */
+    public function paiementsEchoues(LotPaiement $lot, int $nombre): void
+    {
+        $this->notifier([Permissions::PAIEMENTS_GENERER, Permissions::PAIEMENTS_TRANSMETTRE], 'paiement_echoue', [
+            'mission' => $lot->mission?->objet ?? '—', 'tranche' => $lot->tranche, 'operateur' => $lot->operateur, 'nombre' => $nombre,
+        ]);
+    }
+
+    public function paiementAVerifier(InstructionPaiement $i): void
+    {
+        $this->notifier([Permissions::PAIEMENTS_TRANSMETTRE], 'paiement_a_verifier', ['reference' => $i->reference, 'alerte' => (string) $i->alerte]);
     }
 
     /**

@@ -120,6 +120,9 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('portail|'.$request->ip());
         });
 
+        // Notifications d'un prestataire : une par paiement, donc par rafales.
+        RateLimiter::for('webhook', fn (Request $request) => Limit::perMinute(600)->by('webhook|'.$request->ip()));
+
         // Rate limiting pour generation paiements: 5/min
         RateLimiter::for('paiement', function (Request $request) {
             return Limit::perMinute(5)->by($request->user()?->id ?: $request->ip());

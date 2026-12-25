@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AbonnementController;
 use App\Http\Controllers\Api\AccueilController;
 use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\AuditController;
@@ -8,6 +9,8 @@ use App\Http\Controllers\Api\BackupController;
 use App\Http\Controllers\Api\BaremeController;
 use App\Http\Controllers\Api\CarnetController;
 use App\Http\Controllers\Api\CircuitController;
+use App\Http\Controllers\Api\ComptabiliteController;
+use App\Http\Controllers\Api\ConnexionPaiementController;
 use App\Http\Controllers\Api\DemandeController;
 use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\DossierController;
@@ -28,6 +31,7 @@ use App\Http\Controllers\Api\ReferentielController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\SignatureController;
+use App\Http\Controllers\Api\TransmissionController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\ValidationController;
 use App\Http\Middleware\ExigerMfa;
@@ -84,6 +88,9 @@ Route::prefix('accueil')->middleware(['throttle:portail', OrganisationPortail::c
     Route::post('attestation', [AccueilController::class, 'attestation']);
 });
 
+// ── Notifications des prestataires de paiement : authentifiées par leur signature ──
+Route::post('webhooks/paiements/{organisation}/{prestataire}', [TransmissionController::class, 'notifier'])->middleware('throttle:webhook');
+
 // ── Routes protégées par Sanctum + rate limiting global ──
 // ForcePasswordChange bloque l'API tant qu'un changement de mot de passe est requis
 // (création/réinitialisation administrative), sauf l'échappatoire de changement.
@@ -109,6 +116,14 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
         Route::post('organisations/{organisation}/suspendre', [OrganisationController::class, 'suspendre'])->whereNumber('organisation');
         Route::post('organisations/{organisation}/reactiver', [OrganisationController::class, 'reactiver'])->whereNumber('organisation');
         Route::get('journal', [OrganisationController::class, 'journal']);
+
+        // Offres et abonnements : l'usage n'y est donné qu'en nombres.
+        Route::get('abonnements', [AbonnementController::class, 'index']);
+        Route::post('offres', [AbonnementController::class, 'creerOffre']);
+        Route::put('offres/{offre}', [AbonnementController::class, 'modifierOffre']);
+        Route::post('organisations/{organisation}/abonnement', [AbonnementController::class, 'souscrire'])->whereNumber('organisation');
+        Route::post('organisations/{organisation}/abonnement/resilier', [AbonnementController::class, 'resilier'])->whereNumber('organisation');
+        Route::post('echeances/{echeance}/regler', [AbonnementController::class, 'regler']);
 
         // Sauvegardes : elles contiennent TOUTES les organisations.
         Route::get('backups', [BackupController::class, 'index']);
@@ -354,6 +369,27 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
             Route::post('paiements/regularisations/{versement}/recouvrer', [PaiementController::class, 'recouvrer'])->middleware('permission:paiements.confirmer');
         });
 
+        // Paiement par un prestataire : transmission du lot, puis suivi de chaque instruction.
+        Route::middleware('permission:paiements.consulter')->group(function () {
+            Route::get('paiements/connexions', [TransmissionController::class, 'connexions']);
+            Route::get('paiements/instructions', [TransmissionController::class, 'aSuivre']);
+            Route::get('paiements/lots/{lot}/instructions', [TransmissionController::class, 'instructions']);
+        });
+        Route::middleware(['permission:paiements.transmettre', 'throttle:paiement'])->group(function () {
+            Route::post('paiements/lots/{lot}/transmettre', [TransmissionController::class, 'transmettre']);
+            Route::post('paiements/instructions/{instruction}/actualiser', [TransmissionController::class, 'actualiser'])->withoutMiddleware('throttle:paiement');
+            Route::post('paiements/instructions/{instruction}/abandonner', [TransmissionController::class, 'abandonner']);
+        });
+
+        // Écritures remises au comptable
+        Route::prefix('comptabilite')->middleware('permission:comptabilite.exporter')->group(function () {
+            Route::get('', [ComptabiliteController::class, 'index']);
+            Route::put('plan', [ComptabiliteController::class, 'plan']);
+            Route::post('exports', [ComptabiliteController::class, 'exporter'])->middleware('throttle:export');
+            Route::post('exports/{export}/annuler', [ComptabiliteController::class, 'annuler']);
+            Route::get('exports/{export}/fichier', [ComptabiliteController::class, 'fichier'])->middleware('throttle:export');
+        });
+
         // Barème (per diem)
         Route::middleware('permission:baremes.consulter')->group(function () {
             Route::get('baremes', [BaremeController::class, 'index']);
@@ -398,6 +434,9 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
                 Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
                 Route::post('users/{user}/mfa/reinitialiser', [UserController::class, 'reinitialiserMfa']);
 
+                // Abonnement de l'organisation (lecture : l'exploitant le tient).
+                Route::get('abonnement', [AbonnementController::class, 'show']);
+
                 // Invitations par e-mail : la personne choisit elle-même son mot de passe.
                 Route::get('invitations', [InscriptionController::class, 'invitations']);
                 Route::post('invitations', [InscriptionController::class, 'inviter']);
@@ -437,6 +476,11 @@ Route::middleware(['auth:sanctum', OrganisationCourante::class, 'throttle:api', 
 
                 // Identité de l'organisation (interface et documents PDF).
                 Route::put('organisation', [SettingsController::class, 'identite']);
+
+                // Compte de l'organisation chez un prestataire de paiement (clés chiffrées, jamais renvoyées).
+                Route::get('paiement/connexions', [ConnexionPaiementController::class, 'index']);
+                Route::put('paiement/connexions/{prestataire}', [ConnexionPaiementController::class, 'update']);
+                Route::post('paiement/connexions/{prestataire}/verifier', [ConnexionPaiementController::class, 'verifier'])->middleware('throttle:paiement');
             });
 
             // Pourcentage d'avance paramétrable (lecture publique, écriture SUPER_ADMIN).
