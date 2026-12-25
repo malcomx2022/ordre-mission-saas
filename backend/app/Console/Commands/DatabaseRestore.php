@@ -48,8 +48,7 @@ class DatabaseRestore extends Command
 
         $cfg = config('database.connections.sauvegarde');
 
-        // Une archive .gz est décompressée en PHP.
-        $source = str_ends_with($fichier, '.gz') ? $this->decompresser($chemin) : $chemin;
+        $source = $this->preparer($chemin);
         if ($source === null) {
             $this->error("Archive illisible : {$fichier}");
 
@@ -64,9 +63,7 @@ class DatabaseRestore extends Command
             '--file='.$source,
             (string) $cfg['database'],
         ]);
-        if ($source !== $chemin) {
-            @unlink($source);
-        }
+        @unlink($source);
         $code = $resultat->exitCode();
         $erreur = trim($resultat->errorOutput());
 
@@ -87,8 +84,13 @@ class DatabaseRestore extends Command
         return self::SUCCESS;
     }
 
-    /** Décompresse une archive .sql.gz dans un fichier temporaire ; null si illisible. */
-    private function decompresser(string $chemin): ?string
+    /**
+     * Copie la sauvegarde, compressée ou non, dans un fichier temporaire ; null si illisible.
+     *
+     * pg_dump 17 et plus écrit en tête un réglage que PostgreSQL 16 refuse, ce qui rendrait
+     * la sauvegarde inutilisable. Sa valeur est celle par défaut : la ligne est retirée.
+     */
+    private function preparer(string $chemin): ?string
     {
         $entree = @gzopen($chemin, 'rb');
         $temp = tempnam(sys_get_temp_dir(), 'om_restore_');
@@ -96,6 +98,12 @@ class DatabaseRestore extends Command
 
         if ($entree === false || $sortie === false) {
             return null;
+        }
+
+        for ($ligne = 0; $ligne < 40 && ($entete = gzgets($entree)) !== false; $ligne++) {
+            if (trim($entete) !== 'SET transaction_timeout = 0;') {
+                fwrite($sortie, $entete);
+            }
         }
 
         while (! gzeof($entree)) {

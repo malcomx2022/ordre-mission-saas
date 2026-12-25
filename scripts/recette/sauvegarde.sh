@@ -42,6 +42,9 @@ php artisan db:backup --compress
 FICHIER=$(basename "$(ls "$TRAVAIL"/storage/app/backups/*.gz)")
 PGPASSWORD="$MDP" psql -h "$HOTE" -U om_recette_sauvegarde -d om_recette_base -qc 'delete from versements'
 [ "$(compter)" != "$AVANT" ]
+# En-tête d'un pg_dump plus récent que le serveur : la restauration doit l'accepter.
+ARCHIVE="$TRAVAIL/storage/app/backups/$FICHIER"
+{ echo 'SET transaction_timeout = 0;'; gunzip -c "$ARCHIVE"; } | gzip > "$ARCHIVE.n" && mv "$ARCHIVE.n" "$ARCHIVE"
 php artisan db:restore "$FICHIER" --force --sans-sauvegarde
 APRES=$(compter)
 echo "avant  : $AVANT"; echo "après  : $APRES"
