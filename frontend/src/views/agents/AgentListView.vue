@@ -8,7 +8,7 @@ import { agentsService, type AgentStats } from '@/services/agents'
 import { useSearch } from '@/composables/useSearch'
 import { useToast } from '@/composables/useToast'
 import { useAuth } from '@/composables/useAuth'
-import { CATEGORIES, CATEGORIE_LABELS, categorieLabel } from '@/types'
+import { categorieLabel, useReferentiels } from '@/composables/useReferentiels'
 import type { Agent } from '@/types'
 
 const { query: searchQuery, debouncedQuery } = useSearch(300)
@@ -21,6 +21,7 @@ const filterStatut = ref('')
 const currentPage = ref(1)
 const totalPages = ref(1)
 const totalItems = ref(0)
+const { categories } = useReferentiels()
 const loading = ref(true)
 const showDeleteModal = ref(false)
 const agentToDelete = ref<Agent | null>(null)
@@ -130,7 +131,7 @@ async function handleDelete() {
         </div>
         <select v-model="filterCategorie" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body text-gray-700 focus:outline-none focus:border-marque-500">
           <option value="">Toutes catégories</option>
-          <option v-for="c in CATEGORIES" :key="c" :value="c">{{ CATEGORIE_LABELS[c] }}</option>
+          <option v-for="c in categories" :key="c.code" :value="c.code">{{ c.libelle }}</option>
         </select>
         <select v-model="filterOperateur" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body text-gray-700 focus:outline-none focus:border-marque-500">
           <option value="">Tous opérateurs</option>

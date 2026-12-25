@@ -1,7 +1,9 @@
 import type { Agent, Categorie } from './agent'
 import type { Versement } from './paiement'
 
-export type ZoneCode = 'INTERIEUR' | 'EXT_ZONE_I' | 'EXT_ZONE_II' | 'EXT_ZONE_III'
+/** Codes des référentiels de l'organisation (cf. composables/useReferentiels). */
+export type ZoneCode = string
+export type TypePriseEnCharge = string
 export type RoleOM = 'PARTICIPANT' | 'CAV'
 
 /**
@@ -36,10 +38,6 @@ export interface EtapeCircuit {
   code?: string | null
 }
 
-export type TypePriseEnCharge =
-  | 'UN_REPAS' | 'DEUX_REPAS' | 'JOURNEE_COMPLETE'
-  | 'LOGE_NOURRI' | 'LOGE_SEUL' | 'NOURRI_SEUL'
-
 export type StatutOM =
   | 'BROUILLON' | 'IMPORTE' | 'VERIFIE' | 'VISA_DAF' | 'EN_ATTENTE' | 'VALIDE' | 'REJETE' | 'SOLDE' | 'ANNULE'
 
@@ -57,14 +55,6 @@ export interface LignePerDiem {
   montant: number
 }
 
-/** Types de prise en charge autorisés selon la portée de la zone. */
-export const TYPES_INTERIEUR: TypePriseEnCharge[] = ['UN_REPAS', 'DEUX_REPAS', 'JOURNEE_COMPLETE']
-export const TYPES_EXTERIEUR: TypePriseEnCharge[] = ['JOURNEE_COMPLETE', 'LOGE_NOURRI', 'LOGE_SEUL', 'NOURRI_SEUL']
-
-export function typesPourZone(zone: ZoneCode | '' | null | undefined): TypePriseEnCharge[] {
-  return zone === 'INTERIEUR' ? TYPES_INTERIEUR : zone ? TYPES_EXTERIEUR : []
-}
-
 export interface Mission {
   id: number
   objet: string
@@ -75,6 +65,10 @@ export interface Mission {
   imputation_budgetaire?: string | null
   prise_en_charge_tiers: boolean
   observations?: string | null
+  /** INTERNE : issue d'une demande approuvée ici ; ne se modifie que par avenant. */
+  origine?: 'EXTERNE' | 'INTERNE'
+  annulee_le?: string | null
+  demande_id?: number | null
   ordres_mission?: OrdreMission[]
   /** État de paiement de la mission : porte le circuit de validation. */
   etat_paiement?: EtatResumeMission | null
@@ -121,6 +115,8 @@ export interface OrdreMission {
   versements?: Versement[]
   /** Journal des amendements (chargé sur la fiche détail). */
   amendements?: OmAmendement[]
+  /** Versions du document émis par la plateforme, la dernière en tête. */
+  documents?: { id: number; version: number; statut: 'VALIDE' | 'REMPLACE' | 'REVOQUE'; emis_le: string }[]
   created_at?: string
   updated_at?: string
 }

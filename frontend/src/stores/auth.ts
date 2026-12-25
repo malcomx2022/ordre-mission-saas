@@ -3,6 +3,8 @@ import { defineStore } from 'pinia'
 import { authService } from '@/services/auth'
 import { chargerPartAvance, reinitialiser as reinitialiserPartAvance } from '@/composables/usePartAvance'
 import { chargerApplication, oublierApplication } from '@/composables/useApplication'
+import { chargerReferentiels, oublierReferentiels } from '@/composables/useReferentiels'
+import { viderCopies } from '@/composables/useConnexion'
 import { useToast } from '@/composables/useToast'
 import { useNotificationsStore } from '@/stores/notifications'
 import type { Session, User } from '@/types'
@@ -51,9 +53,12 @@ export const useAuthStore = defineStore('auth', () => {
     if (etapeImposee.value || estExploitant.value) return
     void chargerPartAvance()
     void chargerApplication()
+    void chargerReferentiels()
   }
 
   function ouvrir(session: Session) {
+    // Navigateur fermé sans déconnexion : la copie d'un autre compte ne doit pas subsister.
+    viderCopies()
     user.value = { ...session.user, mfa_a_activer: session.mfa_a_activer === true }
     permissions.value = session.permissions ?? []
     sessionConnue.value = true
@@ -132,8 +137,10 @@ export const useAuthStore = defineStore('auth', () => {
     // Ne pas conserver le réglage d'une session à l'autre : purge du cache.
     reinitialiserPartAvance()
     oublierApplication()
+    oublierReferentiels()
     // Purge le feed de la cloche : pas de notifications d'un compte à l'autre.
     useNotificationsStore().vider()
+    viderCopies()
     localStorage.removeItem(CLE_SESSION)
     sessionStorage.clear()
   }

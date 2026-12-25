@@ -1,6 +1,7 @@
 import axios from 'axios'
 import type { AxiosInstance, AxiosError } from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import { enLigne, noterReponse } from '@/composables/useConnexion'
 import { useToast } from '@/composables/useToast'
 import router from '@/router'
 
@@ -71,7 +72,10 @@ export async function normaliserErreurBlob(error: AxiosError<ApiErrorResponse>):
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    noterReponse(response.headers)
+    return response
+  },
   async (error: AxiosError<ApiErrorResponse>) => {
     await normaliserErreurBlob(error)
     const status = error.response?.status
@@ -145,7 +149,8 @@ apiClient.interceptors.response.use(
       }
 
       default: {
-        if (!error.response) {
+        // Sans réseau, le bandeau du carnet le dit déjà : pas un message par lecture manquée.
+        if (!error.response && (enLigne.value || error.config?.method !== 'get')) {
           const { error: toastError } = useToast()
           toastError('Erreur de connexion. Vérifiez votre réseau.')
         }

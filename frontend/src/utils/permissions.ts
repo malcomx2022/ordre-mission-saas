@@ -17,6 +17,9 @@ export type Permission =
   | 'superadmins.gerer'
   | 'parametres.gerer'
   | 'roles.gerer'
+  | 'demandes.creer' | 'demandes.consulter' | 'demandes.approuver'
+  | 'carnet.consulter' | 'comptes_rendus.valider'
+  | 'referentiels.gerer' | 'circuits.gerer' | 'modeles.gerer'
   | PermissionPlateforme
 
 /** Réservée à l'exploitant : hors de `TOUTES_PERMISSIONS`, aucun profil d'organisation ne la reçoit. */
@@ -35,6 +38,9 @@ export const TOUTES_PERMISSIONS: Permission[] = [
   'superadmins.gerer',
   'parametres.gerer',
   'roles.gerer',
+  'demandes.creer', 'demandes.consulter', 'demandes.approuver',
+  'carnet.consulter', 'comptes_rendus.valider',
+  'referentiels.gerer', 'circuits.gerer', 'modeles.gerer',
 ]
 
 /**
@@ -64,6 +70,14 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'superadmins.gerer': 'Gérer les super administrateurs',
   'parametres.gerer': 'Paramètres système',
   'roles.gerer': 'Gérer la matrice des rôles',
+  'demandes.creer': 'Demander une mission',
+  'demandes.consulter': 'Consulter toutes les demandes',
+  'demandes.approuver': 'Approuver les demandes',
+  'carnet.consulter': 'Carnet de ses missions',
+  'comptes_rendus.valider': 'Valider les rapports de mission',
+  'referentiels.gerer': 'Gérer les référentiels',
+  'circuits.gerer': "Régler le circuit d'approbation",
+  'modeles.gerer': "Gérer les modèles d'ordre",
   'plateforme.gerer': 'Exploiter la plateforme',
 }
 
@@ -78,6 +92,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'rapports.consulter',
     'audit.consulter',
     'utilisateurs.gerer',
+    'demandes.creer', 'demandes.consulter', 'carnet.consulter',
+    'referentiels.gerer', 'circuits.gerer', 'modeles.gerer',
   ],
   GESTIONNAIRE_OM: [
     'dashboard.consulter',
@@ -86,6 +102,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'paiements.consulter',
     'baremes.consulter',
     'rapports.consulter',
+    'demandes.creer', 'demandes.consulter', 'carnet.consulter', 'referentiels.gerer',
   ],
   AGENT_FINANCIER: [
     'dashboard.consulter',
@@ -94,6 +111,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'paiements.consulter', 'paiements.generer', 'paiements.confirmer', 'paiements.preuves',
     'baremes.consulter',
     'rapports.consulter',
+    'demandes.creer', 'demandes.consulter', 'carnet.consulter',
   ],
   // 1re signature du circuit double : « Vu » du DAF.
   DAF: [
@@ -104,6 +122,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'baremes.consulter',
     'rapports.consulter',
     'audit.consulter',
+    'demandes.creer', 'demandes.consulter', 'demandes.approuver', 'carnet.consulter', 'comptes_rendus.valider',
   ],
   // 2e et derniere signature : le DG arrete l'etat, l'OM devient payable.
   DG: [
@@ -114,6 +133,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'baremes.consulter',
     'rapports.consulter',
     'audit.consulter',
+    'demandes.creer', 'demandes.consulter', 'demandes.approuver', 'carnet.consulter', 'comptes_rendus.valider',
   ],
   CONTROLEUR: [
     'dashboard.consulter',
@@ -123,12 +143,20 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'baremes.consulter',
     'rapports.consulter',
     'audit.consulter',
+    'demandes.creer', 'demandes.consulter', 'demandes.approuver', 'carnet.consulter', 'comptes_rendus.valider',
   ],
   LECTEUR: [
     'dashboard.consulter',
     'om.consulter',
     'rapports.consulter',
+    'demandes.consulter',
   ],
+  RESPONSABLE: [
+    'personnel.consulter',
+    'demandes.creer', 'demandes.consulter', 'demandes.approuver',
+    'carnet.consulter', 'comptes_rendus.valider',
+  ],
+  MISSIONNAIRE: ['demandes.creer', 'carnet.consulter'],
 }
 
 export function permissionsForRole(role?: UserRole | string | null): Permission[] {

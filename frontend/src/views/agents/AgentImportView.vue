@@ -5,9 +5,11 @@ import AppCard from '@/components/shared/AppCard.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppAlert from '@/components/shared/AppAlert.vue'
 import { agentsService } from '@/services/agents'
+import { useReferentiels } from '@/composables/useReferentiels'
 import { useToast } from '@/composables/useToast'
 import type { ImportResultat } from '@/types'
 
+const { categories, parSeuils } = useReferentiels()
 const toast = useToast()
 const fichier = ref<File | null>(null)
 const uploading = ref(false)
@@ -66,10 +68,9 @@ function reset() {
             <span v-for="c in colonnesAttendues" :key="c" class="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-center font-mono">{{ c }}</span>
           </div>
           <p class="text-[11px] font-body text-gray-500 mt-3">
-            <span class="font-mono">categorie</span> : <span class="font-mono">INDICE_SUP_800</span> ·
-            <span class="font-mono">INDICE_400_799</span> · <span class="font-mono">INDICE_INF_400</span>.
-            Laissée vide, elle est déduite de l'indice (ou du salaire brut).
-            Les anciens codes <span class="font-mono">ORDRE_1/2/3</span> restent acceptés et sont traduits à l'import.
+            <span class="font-mono">categorie</span> :
+            <template v-for="(c, i) in categories" :key="c.code">{{ i ? ' · ' : '' }}<span class="font-mono">{{ c.code }}</span></template>.
+            <template v-if="parSeuils">Laissée vide, elle est déduite de l'indice (ou du salaire brut).</template>
           </p>
         </div>
 

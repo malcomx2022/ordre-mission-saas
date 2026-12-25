@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { baremesService } from '@/services/baremes'
 import { missionsService } from '@/services/missions'
+import { zoneParDefaut } from '@/composables/useReferentiels'
 import { usePartAvance } from '@/composables/usePartAvance'
 import type {
   Mission, MissionContexte, BeneficiaireForm, MissionFormData,
@@ -15,7 +16,7 @@ function contexteVierge(): MissionContexte {
   return {
     objet: '',
     destination: '',
-    zone_code: 'INTERIEUR',
+    zone_code: zoneParDefaut(),
     date_depart: '',
     date_retour: '',
     imputation_budgetaire: '',

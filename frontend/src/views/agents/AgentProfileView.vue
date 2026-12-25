@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import InstallerApplication from '@/components/shared/InstallerApplication.vue'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppCard from '@/components/shared/AppCard.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
@@ -44,6 +45,7 @@ const permissionsLisibles = computed(() =>
 <template>
   <AppLayout title="Mon profil" subtitle="Compte utilisateur">
     <div class="max-w-3xl mx-auto space-y-6">
+      <InstallerApplication />
       <AppCard>
         <div class="flex items-center gap-5">
           <div class="w-20 h-20 bg-gradient-to-br from-marque-500 to-marque-700 rounded-2xl flex items-center justify-center text-2xl font-display font-bold text-white">

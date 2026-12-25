@@ -26,6 +26,7 @@ const form = reactive<AgentFormData>({
   telephone: '',
   operateur: 'MTN',
   actif: true,
+  responsable_id: null,
 })
 
 async function submit() {

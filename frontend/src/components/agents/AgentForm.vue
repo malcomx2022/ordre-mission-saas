@@ -3,7 +3,9 @@
 import { computed, ref, watch } from 'vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import { categorieDeduite, operateurPour, telephoneValide } from '@/utils/benin'
-import { CATEGORIES, CATEGORIE_LABELS } from '@/types'
+import AppCombobox from '@/components/shared/AppCombobox.vue'
+import { categorieLabel, useReferentiels } from '@/composables/useReferentiels'
+import { agentsService } from '@/services/agents'
 import type { AgentFormData } from '@/types'
 
 const props = defineProps<{
@@ -11,10 +13,15 @@ const props = defineProps<{
   mode: 'create' | 'edit'
   submitting?: boolean
   serverErrors?: Record<string, string[]>
+  responsableNom?: string | null
 }>()
 
 const emit = defineEmits<{ submit: []; cancel: [] }>()
 
+const { categories, parSeuils } = useReferentiels()
+
+const chercherResponsable = async (q: string) =>
+  (await agentsService.search(q)).map((a) => ({ value: a.id, label: `${a.nom} ${a.prenoms}`, hint: a.matricule }))
 
 const categorieSuggeree = computed(() =>
   categorieDeduite(props.form.indice ?? null, props.form.salaire_brut ?? null),
@@ -67,9 +74,13 @@ function err(champ: string): string | null {
         <label class="text-[11px] text-gray-500 font-body block mb-1">Grade</label>
         <input v-model="form.grade" type="text" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-body focus:outline-none focus:border-marque-500">
       </div>
-      <div></div>
       <div>
-        <label class="text-[11px] text-gray-500 font-body block mb-1">Indice</label>
+        <label class="text-[11px] text-gray-500 font-body block mb-1">Responsable hiérarchique</label>
+        <AppCombobox v-model="(form.responsable_id as number | null)" :fetcher="chercherResponsable" :selected-label="responsableNom ?? ''" placeholder="Nom ou matricule…" />
+        <p v-if="err('responsable_id')" class="text-[11px] text-red-500 mt-1">{{ err('responsable_id') }}</p>
+      </div>
+      <div>
+        <label class="text-[11px] text-gray-500 font-body block mb-1">Indice <span v-if="!parSeuils" class="text-gray-300">(facultatif)</span></label>
         <input v-model.number="form.indice" type="number" min="0" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-body focus:outline-none focus:border-marque-500">
       </div>
       <div>
@@ -79,12 +90,12 @@ function err(champ: string): string | null {
       <div>
         <label class="text-[11px] text-gray-500 font-body block mb-1">
           Catégorie
-          <span v-if="categorieSuggeree" class="text-marque-500">(déduite : {{ CATEGORIE_LABELS[categorieSuggeree] }})</span>
+          <span v-if="categorieSuggeree" class="text-marque-500">(déduite : {{ categorieLabel(categorieSuggeree) }})</span>
         </label>
         <select v-model="form.categorie" class="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-body focus:outline-none focus:border-marque-500" @change="categorieTouchee = true"
 >
           <option :value="undefined" disabled>Choisir…</option>
-          <option v-for="c in CATEGORIES" :key="c" :value="c">{{ CATEGORIE_LABELS[c] }}</option>
+          <option v-for="c in categories" :key="c.code" :value="c.code">{{ c.libelle }}</option>
         </select>
         <p v-if="err('indice') || err('categorie')" class="text-[11px] text-red-500 mt-1">{{ err('indice') || err('categorie') }}</p>
       </div>

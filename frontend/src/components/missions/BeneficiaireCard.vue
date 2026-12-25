@@ -4,7 +4,7 @@ import { ref, computed, watch } from 'vue'
 import { agentsService } from '@/services/agents'
 import AppCombobox from '@/components/shared/AppCombobox.vue'
 import type { ComboOption } from '@/components/shared/combobox'
-import { CATEGORIES, CATEGORIE_LABELS, categorieLabel, typesPourZone } from '@/types'
+import { categorieLabel, typeLabel, typesPourZone, useReferentiels } from '@/composables/useReferentiels'
 import type { Agent, BeneficiaireForm, TypePriseEnCharge, ZoneCode } from '@/types'
 import type { PerDiem } from '@/stores/ordres-mission'
 
@@ -22,14 +22,7 @@ const props = defineProps<{
 
 defineEmits<{ remove: [] }>()
 
-const TYPE_LABELS: Record<TypePriseEnCharge, string> = {
-  UN_REPAS: 'Un repas',
-  DEUX_REPAS: 'Deux repas',
-  JOURNEE_COMPLETE: 'Journée complète',
-  LOGE_NOURRI: 'Logé + nourri',
-  LOGE_SEUL: 'Logé seul',
-  NOURRI_SEUL: 'Nourri seul',
-}
+const { categories } = useReferentiels()
 
 const typesDisponibles = computed(() => typesPourZone(props.zone))
 
@@ -162,7 +155,7 @@ const fmt = (v: number) => v.toLocaleString('fr-FR')
           class="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm font-body focus:outline-none focus:border-marque-500"
         >
           <option :value="undefined" disabled>Choisir…</option>
-          <option v-for="c in CATEGORIES" :key="c" :value="c">{{ CATEGORIE_LABELS[c] }}</option>
+          <option v-for="c in categories" :key="c.code" :value="c.code">{{ c.libelle }}</option>
         </select>
       </div>
 
@@ -175,7 +168,7 @@ const fmt = (v: number) => v.toLocaleString('fr-FR')
             class="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm font-body focus:outline-none focus:border-marque-500"
           >
             <option value="" disabled>Choisir…</option>
-            <option v-for="t in typesDisponibles" :key="t" :value="t">{{ TYPE_LABELS[t] }}</option>
+            <option v-for="t in typesDisponibles" :key="t" :value="t">{{ typeLabel(t) }}</option>
           </select>
         </div>
 
@@ -225,7 +218,7 @@ const fmt = (v: number) => v.toLocaleString('fr-FR')
 
       <div v-if="detaille" class="mt-3 grid gap-2" :style="{ gridTemplateColumns: `repeat(${Math.min(typesDisponibles.length, 4)}, minmax(0, 1fr))` }">
         <div v-for="t in typesDisponibles" :key="t">
-          <label class="text-[11px] text-gray-500 font-body block mb-1">{{ TYPE_LABELS[t] }}</label>
+          <label class="text-[11px] text-gray-500 font-body block mb-1">{{ typeLabel(t) }}</label>
           <input
             :value="joursDe(t)"
             type="number"

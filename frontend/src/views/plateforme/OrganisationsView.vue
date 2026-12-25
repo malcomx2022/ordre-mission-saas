@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppModal from '@/components/shared/AppModal.vue'
 import { plateformeService, type OrganisationCliente, type OrganisationCreee } from '@/services/plateforme'
+import { inscriptionService, type ModeleOrganisation } from '@/services/inscription'
 import { getErrorMessage, getValidationErrors } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 
@@ -34,7 +35,8 @@ const stats = computed(() => [
 const creation = ref(false)
 const enCours = ref(false)
 const erreurs = ref<Record<string, string[]>>({})
-const vierge = () => ({ nom: '', sigle: '', code: '', admin_name: '', admin_email: '', bareme_modele: true })
+const vierge = () => ({ nom: '', sigle: '', code: '', admin_name: '', admin_email: '', modele: 'ADMINISTRATION_BJ', bareme_modele: true })
+const modeles = ref<ModeleOrganisation[]>([])
 const form = ref(vierge())
 const codeModifie = ref(false)
 const creee = ref<OrganisationCreee | null>(null)
@@ -53,6 +55,9 @@ function ouvrir() {
   codeModifie.value = false
   erreurs.value = {}
   creation.value = true
+  if (!modeles.value.length) {
+    inscriptionService.modeles().then((r) => { modeles.value = r.modeles }).catch(() => toastError('Impossible de charger les modèles d’organisation.'))
+  }
 }
 
 async function creer() {
@@ -175,7 +180,11 @@ const CHAMP = 'w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm font
             <span v-if="erreurs.admin_email" class="text-red-600">{{ erreurs.admin_email[0] }}</span>
           </label>
         </div>
-        <label class="flex items-start gap-2 text-sm text-gray-700">
+        <label class="block text-xs font-medium text-gray-600">Modèle de départ
+          <select v-model="form.modele" required name="modele" :class="CHAMP" class="mt-1.5 bg-white"><option v-for="m in modeles" :key="m.code" :value="m.code">{{ m.libelle }}</option></select>
+          <span class="block mt-1 text-[11px] text-gray-500">{{ modeles.find((m) => m.code === form.modele)?.description }}</span>
+        </label>
+        <label v-if="form.modele === 'ADMINISTRATION_BJ'" class="flex items-start gap-2 text-sm text-gray-700">
           <input v-model="form.bareme_modele" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-gray-300">
           Partir du barème modèle (l’organisation l’ajustera ensuite)
         </label>

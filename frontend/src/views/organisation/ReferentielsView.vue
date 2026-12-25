@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import AppLayout from '@/components/shared/AppLayout.vue'
+import AppBadge from '@/components/shared/AppBadge.vue'
+import AppButton from '@/components/shared/AppButton.vue'
+import AppModal from '@/components/shared/AppModal.vue'
+import { organisationService, type ListeReference } from '@/services/organisation'
+import { getErrorMessage, getValidationErrors } from '@/composables/useApi'
+import { chargerReferentiels, type Reference } from '@/composables/useReferentiels'
+import { useToast } from '@/composables/useToast'
+import { CHAMP, ETIQUETTE } from '@/utils/mission'
+
+interface Champ { cle: string; label: string; type?: 'number' | 'date' | 'mots' | 'choix'; choix?: Record<string, string>; requis?: boolean; aide?: string }
+
+const PORTEES = { INTERIEUR: 'Dans le pays', EXTERIEUR: 'À l’étranger' }
+const RANG: Champ = { cle: 'rang', label: 'Ordre d’affichage', type: 'number' }
+const COURT: Champ = { cle: 'libelle_court', label: 'Libellé court' }
+
+const LISTES: Record<ListeReference, { titre: string; aide: string; code: string; champs: Champ[] }> = {
+  categories: { titre: 'Catégories', aide: 'Elles déterminent, avec la zone, le taux des indemnités.', code: 'ex. CADRE', champs: [COURT, RANG,
+    { cle: 'indice_min', label: 'Indice minimal', type: 'number', aide: 'Avec des seuils, la catégorie d’un agent se déduit de son indice ou de son salaire. Laissez vide pour la choisir vous-même.' },
+    { cle: 'salaire_min', label: 'Salaire brut minimal (FCFA)', type: 'number' }] },
+  zones: { titre: 'Zones', aide: 'Chaque zone a sa propre grille de taux.', code: 'ex. NATIONAL', champs: [COURT, RANG,
+    { cle: 'portee', label: 'Portée', type: 'choix', choix: PORTEES, requis: true },
+    { cle: 'mots_cles', label: 'Villes ou pays reconnus', type: 'mots', aide: 'Séparés par des virgules : ils servent à reconnaître la zone d’une destination.' }] },
+  types: { titre: 'Prises en charge', aide: 'Ce que couvre l’indemnité journalière.', code: 'ex. NUITEE', champs: [RANG,
+    { cle: 'portee', label: 'S’applique', type: 'choix', choix: { ...PORTEES, TOUTES: 'Partout' }, requis: true }] },
+  centres: { titre: 'Centres de coûts', aide: 'Imputation budgétaire des missions.', code: 'ex. DAF-2027', champs: [] },
+  projets: { titre: 'Projets', aide: 'Le circuit d’approbation peut dépendre du projet.', code: 'ex. EAU-2', champs: [
+    { cle: 'bailleur', label: 'Bailleur' }, { cle: 'date_debut', label: 'Début', type: 'date' }, { cle: 'date_fin', label: 'Fin', type: 'date' }] },
+  sites: { titre: 'Sites', aide: 'Lieux fréquents : leur contact est repris dans l’itinéraire.', code: 'ex. ANT-PKO', champs: [
+    { cle: 'adresse', label: 'Adresse' }, { cle: 'contact_nom', label: 'Contact' }, { cle: 'contact_telephone', label: 'Téléphone du contact' }] },
+  vehicules: { titre: 'Véhicules', aide: 'Le code est l’immatriculation.', code: 'Immatriculation', champs: [{ cle: 'places', label: 'Places', type: 'number' }] },
+}
+
+const toast = useToast()
+const liste = ref<ListeReference>('categories')
+const def = computed(() => LISTES[liste.value])
+const entrees = ref<Reference[]>([])
+const loading = ref(true)
+const echec = ref('')
+
+async function charger() {
+  const demandee = liste.value
+  echec.value = ''
+  loading.value = true
+  try {
+    const r = await organisationService.liste(demandee)
+    if (demandee === liste.value) entrees.value = r
+  } catch (e) {
+    echec.value = getErrorMessage(e, 'Impossible de charger cette liste.')
+  } finally {
+    if (demandee === liste.value) loading.value = false
+  }
+}
+watch(liste, () => { entrees.value = []; void charger() }, { immediate: true })
+
+// ── Saisie ──
+const editee = ref<Reference | null>(null)
+const ouverte = ref(false)
+const form = ref<Record<string, string>>({})
+const actif = ref(true)
+const erreurs = ref<Record<string, string[]>>({})
+const enCours = ref(false)
+const technique = computed(() => ['categories', 'zones', 'types'].includes(liste.value))
+
+function ouvrir(e: Reference | null) {
+  editee.value = e
+  erreurs.value = {}
+  actif.value = e?.actif ?? true
+  const source = (e ?? {}) as unknown as Record<string, unknown>
+  const texte = (v: unknown) => (Array.isArray(v) ? v.join(', ') : v == null ? '' : String(v))
+  form.value = Object.fromEntries(['code', 'libelle', ...def.value.champs.map((c) => c.cle)].map((c) => [c, texte(source[c])]))
+  for (const c of def.value.champs) if (c.type === 'date') form.value[c.cle] = (form.value[c.cle] ?? '').slice(0, 10)
+  ouverte.value = true
+}
+
+function valeurs(): Record<string, unknown> {
+  const v: Record<string, unknown> = { libelle: form.value.libelle?.trim(), actif: actif.value }
+  if (!editee.value) v.code = technique.value ? form.value.code?.trim().toUpperCase() : form.value.code?.trim()
+  for (const c of def.value.champs) {
+    const brut = String(form.value[c.cle] ?? '').trim()
+    if (c.type === 'mots') v[c.cle] = brut.split(/[,\n]/).map((m) => m.trim()).filter(Boolean)
+    // Sans ordre saisi, l'entrée se range en fin de liste.
+    else if (c.cle === 'rang') v.rang = brut === '' ? Math.min(999, entrees.value.length + 1) : Number(brut)
+    else if (c.type === 'number') v[c.cle] = brut === '' ? null : Number(brut)
+    else v[c.cle] = brut === '' ? null : brut
+  }
+  return v
+}
+
+async function agir(action: () => Promise<void>, message: string) {
+  enCours.value = true
+  erreurs.value = {}
+  try {
+    await action()
+    toast.success(message)
+    ouverte.value = false
+    // Les formulaires ouverts ensuite doivent proposer la liste à jour.
+    await Promise.all([charger(), chargerReferentiels(true)])
+  } catch (e) {
+    erreurs.value = getValidationErrors(e)
+    if (!Object.keys(erreurs.value).length) toast.error(getErrorMessage(e))
+  } finally {
+    enCours.value = false
+  }
+}
+const enregistrer = () => agir(() => organisationService.ecrireReference(liste.value, editee.value?.id ?? null, valeurs()), editee.value ? 'Entrée mise à jour.' : 'Entrée ajoutée.')
+const supprimer = () => agir(() => organisationService.supprimerReference(liste.value, editee.value!.id), 'Entrée supprimée.')
+</script>
+
+<template>
+  <AppLayout title="Référentiels" subtitle="Les listes propres à votre organisation">
+    <template #header-actions><AppButton @click="ouvrir(null)">+ Ajouter</AppButton></template>
+    <div class="max-w-5xl mx-auto">
+      <div class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Choisir une liste">
+        <button v-for="(l, cle) in LISTES" :key="cle" type="button" :aria-pressed="liste === cle" class="min-h-10 px-4 rounded-xl text-sm font-display font-semibold" :class="liste === cle ? 'bg-marque-500 text-white' : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'" @click="liste = cle">{{ l.titre }}</button>
+      </div>
+      <p class="text-sm font-body text-gray-500 mb-4">{{ def.aide }}</p>
+      <div v-if="echec" class="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700" role="alert">{{ echec }} <button type="button" class="ml-2 min-h-10 px-2 font-semibold underline" @click="charger">Réessayer</button></div>
+      <div v-else class="bg-white rounded-2xl border border-gray-100">
+        <p v-if="loading" class="text-center text-sm text-gray-400 font-body py-10">Chargement…</p>
+        <p v-else-if="!entrees.length" class="text-center text-sm text-gray-500 font-body py-10 px-4">Liste vide. Ajoutez une première entrée.</p>
+        <ul v-else class="divide-y divide-gray-100">
+          <li v-for="e in entrees" :key="e.id" class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3">
+            <div class="min-w-0">
+              <p class="text-sm font-display font-semibold break-words" :class="e.actif === false ? 'text-gray-400' : 'text-gray-800'">{{ e.libelle }} <AppBadge v-if="e.actif === false" variant="neutral">Désactivée</AppBadge></p>
+              <p class="text-xs font-mono text-gray-500 break-all">{{ e.code }}</p>
+            </div>
+            <button type="button" class="shrink-0 min-h-10 px-3 rounded-lg text-sm font-display font-semibold text-marque-600 hover:bg-marque-50" :aria-label="`Modifier ${e.libelle}`" @click="ouvrir(e)">Modifier</button>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <AppModal :show="ouverte" :title="`${def.titre} : ${editee ? 'modifier' : 'ajouter'}`" @close="ouverte = false">
+      <form id="form-reference" class="space-y-4" @submit.prevent="enregistrer">
+        <label class="block"><span :class="ETIQUETTE">Code *</span>
+          <input v-model="form.code" required maxlength="40" name="code" :disabled="!!editee" :placeholder="def.code" :class="[CHAMP, technique ? 'uppercase' : '']">
+          <span v-if="erreurs.code" class="text-[11px] text-red-600">{{ erreurs.code[0] }}</span>
+          <span v-else-if="!editee" class="text-[11px] text-gray-500">Il ne pourra plus changer{{ technique ? ' : majuscules, chiffres et tirets bas' : '' }}.</span>
+        </label>
+        <label class="block"><span :class="ETIQUETTE">Libellé *</span>
+          <input v-model="form.libelle" required maxlength="120" name="libelle" :class="CHAMP">
+          <span v-if="erreurs.libelle" class="text-[11px] text-red-600">{{ erreurs.libelle[0] }}</span>
+        </label>
+        <label v-for="c in def.champs" :key="c.cle" class="block"><span :class="ETIQUETTE">{{ c.label }}{{ c.requis ? ' *' : '' }}</span>
+          <select v-if="c.type === 'choix'" v-model="form[c.cle]" required :name="c.cle" :class="CHAMP"><option value="" disabled>Choisir…</option><option v-for="(l, code) in c.choix" :key="code" :value="code">{{ l }}</option></select>
+          <textarea v-else-if="c.type === 'mots'" v-model="form[c.cle]" rows="3" :name="c.cle" :class="CHAMP"></textarea>
+          <input v-else v-model="form[c.cle]" :type="c.type ?? 'text'" :min="c.type === 'number' ? 0 : undefined" :name="c.cle" :class="CHAMP">
+          <span v-if="erreurs[c.cle]" class="text-[11px] text-red-600">{{ erreurs[c.cle]![0] }}</span>
+          <span v-else-if="c.aide" class="text-[11px] text-gray-500">{{ c.aide }}</span>
+        </label>
+        <label class="min-h-10 flex items-center gap-2 text-sm font-body text-gray-700"><input v-model="actif" type="checkbox" class="w-4 h-4 rounded border-gray-300 text-marque-500"> Proposée dans les formulaires</label>
+      </form>
+      <template #footer>
+        <AppButton v-if="editee" variant="ghost" class="!text-red-600 mr-auto" :disabled="enCours" @click="supprimer">Supprimer</AppButton>
+        <AppButton variant="ghost" @click="ouverte = false">Annuler</AppButton>
+        <AppButton type="submit" form="form-reference" :loading="enCours">Enregistrer</AppButton>
+      </template>
+    </AppModal>
+  </AppLayout>
+</template>

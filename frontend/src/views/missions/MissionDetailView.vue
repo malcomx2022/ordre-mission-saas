@@ -3,12 +3,14 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppCard from '@/components/shared/AppCard.vue'
+import AppBadge from '@/components/shared/AppBadge.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppModal from '@/components/shared/AppModal.vue'
 import MissionStatusBadge from '@/components/missions/MissionStatusBadge.vue'
 import EtatStatusBadge from '@/components/etats/EtatStatusBadge.vue'
 import PaiementStatusBadge from '@/components/paiements/PaiementStatusBadge.vue'
 import PreuvesOrdre from '@/components/preuves/PreuvesOrdre.vue'
+import { demandesService } from '@/services/demandes'
 import { ordresService } from '@/services/ordres'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
@@ -17,7 +19,9 @@ import { usePartAvance } from '@/composables/usePartAvance'
 import { validationParOm } from '@/composables/useApplication'
 import { libellesRepartition } from '@/utils/repartition'
 import { numeroEtat } from '@/utils/etats'
-import { categorieLabel } from '@/types'
+import { categorieLabel, zoneLabel } from '@/composables/useReferentiels'
+import { STATUTS_DOCUMENT, dateFr } from '@/utils/mission'
+import type { Permission } from '@/utils/permissions'
 import type { OrdreMission } from '@/types'
 import type { LignePerDiemInput } from '@/types/mission'
 
@@ -65,6 +69,17 @@ const reliquatClos = computed(() =>
   ),
 )
 
+const interne = computed(() => ordre.value?.mission?.origine === 'INTERNE')
+const demandeId = computed(() => ordre.value?.mission?.demande_id ?? null)
+const voirDemande = computed(() => interne.value && !!demandeId.value && ['demandes.creer', 'demandes.consulter', 'demandes.approuver'].some((p) => can(p as Permission)))
+async function telechargerDocument(document: number) {
+  try {
+    await demandesService.documentPdf(document)
+  } catch (e) {
+    toast.error(getErrorMessage(e))
+  }
+}
+
 // Amendable tant que l'OM n'est ni rejeté ni annulé. Un OM soldé l'est encore si son
 // reliquat n'est ni payé ni recouvré (avance à 100 % payée, reliquat ramené à 0) : une
 // rallonge le rouvre. Les gardes fines (état en cours de signature, état des reliquats
@@ -73,6 +88,8 @@ const peutAmender = computed(
   () =>
     can('om.retranscrire') &&
     !!ordre.value &&
+    // Mission autorisée ici : elle se modifie par un avenant, qui repasse par le circuit.
+    !interne.value &&
     (['IMPORTE', 'VALIDE'].includes(ordre.value.statut) ||
       (ordre.value.statut === 'SOLDE' && !reliquatClos.value)),
 )
@@ -287,6 +304,22 @@ onMounted(load)
         </p>
       </AppCard>
 
+      <!-- Ordre émis par la plateforme : ses versions, figées à leur émission -->
+      <AppCard v-if="interne" data-test="documents-emis">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-display font-bold text-gray-800">Documents émis</h3>
+          <router-link v-if="voirDemande" :to="`/demandes/${demandeId}`" class="min-h-10 inline-flex items-center text-sm font-display font-semibold text-marque-600 hover:underline">Demande et approbations</router-link>
+        </div>
+        <ul class="divide-y divide-gray-100 text-sm font-body">
+          <li v-for="d in ordre.documents ?? []" :key="d.id" class="py-1 flex flex-wrap items-center gap-x-3">
+            <AppBadge :variant="STATUTS_DOCUMENT[d.statut].variant">{{ STATUTS_DOCUMENT[d.statut].label }}</AppBadge>
+            Version {{ d.version }}, émise le {{ dateFr(d.emis_le) }}
+            <button type="button" class="min-h-10 px-2 font-display font-semibold text-marque-600 hover:underline" @click="telechargerDocument(d.id)">Télécharger le PDF</button>
+          </li>
+          <li v-if="!ordre.documents?.length" class="py-2 text-gray-500">Aucun document.</li>
+        </ul>
+      </AppCard>
+
       <!-- Renvoi vers l'état de paiement : c'est là que se joue la validation -->
       <AppCard class="border-l-4 border-marque-500">
         <div class="flex flex-wrap items-center justify-between gap-4">
@@ -327,7 +360,7 @@ onMounted(load)
           <dl class="grid grid-cols-2 gap-2 text-sm font-body">
             <dt class="text-gray-400">Objet</dt><dd>{{ ordre.mission?.objet ?? '—' }}</dd>
             <dt class="text-gray-400">Destination</dt><dd>{{ ordre.mission?.destination ?? '—' }}</dd>
-            <dt class="text-gray-400">Zone</dt><dd>{{ ordre.zone_code }}</dd>
+            <dt class="text-gray-400">Zone</dt><dd>{{ zoneLabel(ordre.zone_code) }}</dd>
             <dt class="text-gray-400">Période</dt><dd><span class="whitespace-nowrap">{{ ordre.mission?.date_depart }}</span> → <span class="whitespace-nowrap">{{ ordre.mission?.date_retour }}</span></dd>
             <dt class="text-gray-400">Imputation</dt><dd>{{ ordre.mission?.imputation_budgetaire ?? '—' }}</dd>
             <dt class="text-gray-400">Moyen transport</dt><dd>{{ ordre.moyen_transport ?? '—' }}</dd>

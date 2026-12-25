@@ -28,7 +28,8 @@ import type { UserRole } from '../types'
 const ROUTES_LIBRES = ['/mon-profil', '/changer-mot-de-passe', '/double-authentification']
 
 /** Routes publiques ou techniques, hors périmètre du RBAC. */
-const HORS_RBAC = ['/login', '/mot-de-passe-oublie', '/reinitialiser/:token', '/403', '/500', '/maintenance', '/preuve/:organisation?']
+const HORS_RBAC = ['/login', '/mot-de-passe-oublie', '/reinitialiser/:token', '/403', '/500', '/maintenance', '/preuve/:organisation?',
+  '/inscription', '/inscription/confirmer', '/invitation', '/verifier/:organisation/:code']
 
 const parChemin = new Map(routes.map((r) => [r.path, r]))
 
@@ -173,6 +174,7 @@ describe('accès effectif par profil', () => {
     // retranscription, réservée au gestionnaire.
     expect(visibles).toEqual([
       '/',
+      '/demandes/toutes',
       '/missions',
       '/ordres',
       '/etats',

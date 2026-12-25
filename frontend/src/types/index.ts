@@ -4,10 +4,11 @@ export * from './paiement'
 export * from './bareme'
 export * from './etat'
 export * from './preuve'
+export * from './demande'
 
 export type UserRole =
   | 'SUPER_ADMIN' | 'ADMIN' | 'GESTIONNAIRE_OM' | 'AGENT_FINANCIER'
-  | 'DAF' | 'DG' | 'CONTROLEUR' | 'LECTEUR'
+  | 'DAF' | 'DG' | 'CONTROLEUR' | 'LECTEUR' | 'RESPONSABLE' | 'MISSIONNAIRE'
 
 /** Compte de la plateforme : hors organisation, jamais proposé dans l'administration. */
 export type RoleCompte = UserRole | 'EXPLOITANT'
@@ -22,6 +23,8 @@ export const ROLE_LABELS: Record<RoleCompte, string> = {
   DG: 'Directeur Général',
   CONTROLEUR: 'Contrôleur',
   LECTEUR: 'Lecteur',
+  RESPONSABLE: 'Responsable',
+  MISSIONNAIRE: 'Missionnaire',
 }
 
 export interface User {

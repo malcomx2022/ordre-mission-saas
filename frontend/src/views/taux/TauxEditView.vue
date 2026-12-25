@@ -1,52 +1,58 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import AppLayout from '@/components/shared/AppLayout.vue'
 import AppCard from '@/components/shared/AppCard.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import { baremesService } from '@/services/baremes'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/composables/useApi'
-import { categorieLabel } from '@/types'
+import { categorieLabel, typeLabel, typesPourZone, useReferentiels, zoneLabel, zoneParDefaut } from '@/composables/useReferentiels'
 import type { Bareme, ZoneCode } from '@/types'
 
 const toast = useToast()
 const loading = ref(true)
 const saving = ref(false)
 const baremes = ref<Bareme[]>([])
-const modifies = ref<Record<number, number>>({})
+const modifies = ref<Record<string, number>>({})
 
-const ZONES: { value: ZoneCode; label: string }[] = [
-  { value: 'INTERIEUR', label: 'Intérieur' },
-  { value: 'EXT_ZONE_I', label: 'Zone I' },
-  { value: 'EXT_ZONE_II', label: 'Zone II' },
-  { value: 'EXT_ZONE_III', label: 'Zone III' },
-]
-const zone = ref<ZoneCode>('INTERIEUR')
+const { zones, categories } = useReferentiels()
+const zone = ref<ZoneCode>(zoneParDefaut())
+/** Zone dont les taux suivent ceux de la zone affichée (et inversement). */
+const jumelle = computed(() => zones.value.find((z) => z.code === zone.value)?.jumelle)
 
 
-function baremesZone() {
-  return baremes.value.filter((b) => b.zone_code === zone.value)
+interface Case { cle: string; id: number | null; categorie: string; type: string; taux: number | null }
+
+/** Toutes les cases de la zone : une organisation neuve part d'une grille vide, à remplir. */
+const cases = computed<Case[]>(() => categories.value.flatMap((c) => typesPourZone(zone.value).map((type) => {
+  const b = baremes.value.find((x) => x.zone_code === zone.value && x.categorie === c.code && x.type_prise_en_charge === type)
+  return { cle: `${c.code}|${zone.value}|${type}`, id: b?.id ?? null, categorie: c.code, type, taux: b?.taux_journalier ?? null }
+})))
+
+function onEdit(c: Case, valeur: string) {
+  const n = Number(valeur)
+  if (valeur !== '' && !Number.isNaN(n) && n !== c.taux) modifies.value[c.cle] = n
+  else delete modifies.value[c.cle]
 }
 
-function onEdit(b: Bareme, valeur: string) {
-  const n = Number(valeur)
-  if (!Number.isNaN(n) && n !== b.taux_journalier) modifies.value[b.id] = n
-  else delete modifies.value[b.id]
+function ecrire(cle: string) {
+  const [categorie, zone_code, type_prise_en_charge] = cle.split('|') as [string, string, string]
+  const b = baremes.value.find((x) => x.categorie === categorie && x.zone_code === zone_code && x.type_prise_en_charge === type_prise_en_charge)
+  const taux_journalier = modifies.value[cle]!
+  return b ? baremesService.update(b.id, { taux_journalier }) : baremesService.create({ categorie, zone_code, type_prise_en_charge, taux_journalier })
 }
 
 async function enregistrer() {
-  const ids = Object.keys(modifies.value).map(Number)
-  if (!ids.length) { toast.warning('Aucune modification.'); return }
+  const cles = Object.keys(modifies.value)
+  if (!cles.length) { toast.warning('Aucune modification.'); return }
   saving.value = true
   try {
     // Une requête par taux : un refus n'annule pas les autres. Les taux enregistrés quittent
     // la liste des modifications, les refusés y restent (saisie conservée) avec le motif.
-    const resultats = await Promise.allSettled(
-      ids.map((id) => baremesService.update(id, { taux_journalier: modifies.value[id]! })),
-    )
+    const resultats = await Promise.allSettled(cles.map(ecrire))
     const echecs = resultats.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-    const enregistres = ids.filter((_, i) => resultats[i]!.status === 'fulfilled')
-    for (const id of enregistres) delete modifies.value[id]
+    const enregistres = cles.filter((_, i) => resultats[i]!.status === 'fulfilled')
+    for (const cle of enregistres) delete modifies.value[cle]
     if (enregistres.length) {
       toast.success(`${enregistres.length} taux mis à jour.`)
       baremes.value = await baremesService.list()
@@ -75,10 +81,10 @@ onMounted(async () => {
     </template>
 
     <div class="flex flex-wrap gap-2 mb-3">
-      <button v-for="z in ZONES" :key="z.value" class="px-4 py-2.5 rounded-xl text-sm font-display font-semibold" :class="zone === z.value ? 'bg-marque-500 text-white' : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'" @click="zone = z.value">{{ z.label }}</button>
+      <button v-for="z in zones" :key="z.code" class="px-4 py-2.5 rounded-xl text-sm font-display font-semibold" :class="zone === z.code ? 'bg-marque-500 text-white' : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'" @click="zone = z.code">{{ z.libelle_court || z.libelle }}</button>
     </div>
-    <p class="text-[11px] text-gray-400 font-body mb-6">
-      Zone II et Zone III partagent le même taux (règle « II = III ») : modifier l'une met l'autre à jour automatiquement.
+    <p v-if="jumelle" class="text-[11px] text-gray-400 font-body mb-6">
+      Cette zone partage ses taux avec « {{ zoneLabel(jumelle) }} » : modifier l'une met l'autre à jour automatiquement.
     </p>
 
     <AppCard>
@@ -92,15 +98,15 @@ onMounted(async () => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="b in baremesZone()" :key="b.id" class="border-b border-gray-50">
-                <td class="py-2 font-display font-semibold text-marque-700">{{ categorieLabel(b.categorie) }}</td>
-                <td>{{ b.type_prise_en_charge }}</td>
+              <tr v-for="c in cases" :key="c.cle" class="border-b border-gray-50">
+                <td class="py-2 font-display font-semibold text-marque-700">{{ categorieLabel(c.categorie) }}</td>
+                <td>{{ typeLabel(c.type) }}</td>
                 <td class="text-right">
                   <input
-                    type="number" min="0" :value="modifies[b.id] ?? b.taux_journalier"
+                    type="number" min="0" :value="modifies[c.cle] ?? c.taux ?? ''" :aria-label="`${categorieLabel(c.categorie)}, ${typeLabel(c.type)}`" placeholder="—"
                     class="w-32 px-3 py-1.5 rounded-lg border border-gray-200 text-right text-sm font-body focus:outline-none focus:border-marque-500"
-                    :class="modifies[b.id] !== undefined ? 'border-gold-400 bg-gold-50' : ''"
-                    @input="onEdit(b, ($event.target as HTMLInputElement).value)"
+                    :class="modifies[c.cle] !== undefined ? 'border-gold-400 bg-gold-50' : ''"
+                    @input="onEdit(c, ($event.target as HTMLInputElement).value)"
                   >
                 </td>
               </tr>

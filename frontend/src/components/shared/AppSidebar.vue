@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAuth } from '@/composables/useAuth'
 import { useSidebar } from '@/composables/useSidebar'
-import { NAVIGATION, type NavItem } from '@/components/shared/navigation'
+import { NAVIGATION, toutesLesEntrees, type NavItem } from '@/components/shared/navigation'
 
 import AppLogo from '@/components/shared/AppLogo.vue'
 
@@ -32,9 +32,15 @@ const navigation = computed(() =>
     .filter((group) => group.items.length > 0),
 )
 
+const chemins = toutesLesEntrees().map((e) => e.to)
+const correspond = (to: string) => route.path === to || (to !== '/' && route.path.startsWith(`${to}/`))
+/** L'entrée la plus précise l'emporte : /demandes/toutes n'allume pas aussi « Mes demandes ». */
 function isActive(to: string): boolean {
-  if (to === '/') return route.path === '/'
-  return route.path === to || route.path.startsWith(`${to}/`)
+  return correspond(to) && !chemins.some((c) => c.length > to.length && correspond(c) && c.startsWith(to) && !estEnfant(to, c))
+}
+/** Un sous-écran laisse son parent allumé. */
+function estEnfant(parent: string, to: string): boolean {
+  return NAVIGATION.some((g) => g.items.some((i) => i.to === parent && i.children?.some((c) => c.to === to)))
 }
 
 // ── Responsive : tiroir sous `lg` (1024 px), menu fixe au-delà ─────────
@@ -159,6 +165,11 @@ function sectionOuverte(item: NavItem): boolean {
               <template v-if="item.icon === 'bar-chart-2'"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></template>
               <template v-if="item.icon === 'clock'"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></template>
               <template v-if="item.icon === 'shield'"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></template>
+              <template v-if="item.icon === 'map'"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15"/><path d="M15 6v15"/></template>
+              <template v-if="item.icon === 'send'"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></template>
+              <template v-if="item.icon === 'inbox'"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></template>
+              <template v-if="item.icon === 'clipboard'"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></template>
+              <template v-if="item.icon === 'list'"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></template>
               <template v-if="item.icon === 'settings'"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></template>
             </svg>
           </component>

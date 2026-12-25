@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { chargerPartAvance } from '@/composables/usePartAvance'
+import { chargerReferentiels } from '@/composables/useReferentiels'
+import { enLigne } from '@/composables/useConnexion'
 import { permissionsForRole } from '@/utils/permissions'
 import type { Permission } from '@/utils/permissions'
 
@@ -46,6 +48,30 @@ export const routes: RouteRecordRaw[] = [
     name: 'mfa-activation',
     component: () => import('@/views/auth/MfaActivationView.vue'),
     meta: { auth: true },
+  },
+
+  // ── SANS COMPTE : inscription, invitation, contrôle d'un ordre par son QR code ──
+  {
+    path: '/inscription',
+    name: 'inscription',
+    component: () => import('@/views/public/InscriptionView.vue'),
+  },
+  {
+    path: '/inscription/confirmer',
+    name: 'inscription-confirmer',
+    component: () => import('@/views/public/OuvertureView.vue'),
+    props: { mode: 'inscription' },
+  },
+  {
+    path: '/invitation',
+    name: 'invitation',
+    component: () => import('@/views/public/OuvertureView.vue'),
+    props: { mode: 'invitation' },
+  },
+  {
+    path: '/verifier/:organisation/:code',
+    name: 'verification',
+    component: () => import('@/views/public/VerificationView.vue'),
   },
 
   // ── PLATEFORME (exploitant uniquement) ──
@@ -112,6 +138,79 @@ export const routes: RouteRecordRaw[] = [
     name: 'profile',
     component: () => import('@/views/agents/AgentProfileView.vue'),
     meta: { auth: true },
+  },
+
+  // ── DEMANDES DE MISSION (demande → circuit → ordres émis) ──
+  {
+    path: '/demandes',
+    name: 'demandes',
+    component: () => import('@/views/demandes/DemandeListView.vue'),
+    props: { vue: 'mes' },
+    meta: { auth: true, permission: 'demandes.creer' },
+  },
+  {
+    path: '/demandes/toutes',
+    name: 'demandes-toutes',
+    component: () => import('@/views/demandes/DemandeListView.vue'),
+    props: { vue: 'toutes' },
+    meta: { auth: true, permission: 'demandes.consulter' },
+  },
+  {
+    path: '/demandes/a-approuver',
+    name: 'demandes-a-approuver',
+    component: () => import('@/views/demandes/DemandeListView.vue'),
+    props: { vue: 'a_decider' },
+    meta: { auth: true, permission: 'demandes.approuver' },
+  },
+  {
+    path: '/demandes/nouvelle',
+    name: 'demande-nouvelle',
+    component: () => import('@/views/demandes/DemandeFormView.vue'),
+    meta: { auth: true, permission: 'demandes.creer' },
+  },
+  {
+    path: '/demandes/:id',
+    name: 'demande',
+    component: () => import('@/views/demandes/DemandeDetailView.vue'),
+    meta: { auth: true, permission: ['demandes.creer', 'demandes.consulter', 'demandes.approuver'] },
+  },
+  {
+    path: '/demandes/:id/modifier',
+    name: 'demande-modifier',
+    component: () => import('@/views/demandes/DemandeFormView.vue'),
+    meta: { auth: true, permission: 'demandes.creer' },
+  },
+  {
+    path: '/delegations',
+    name: 'delegations',
+    component: () => import('@/views/demandes/DelegationsView.vue'),
+    meta: { auth: true, permission: 'demandes.approuver' },
+  },
+
+  // ── CARNET (hors connexion, cf. public/sw.js) ET RAPPORTS DE MISSION ──
+  {
+    path: '/carnet',
+    name: 'carnet',
+    component: () => import('@/views/carnet/CarnetListView.vue'),
+    meta: { auth: true, permission: 'carnet.consulter' },
+  },
+  {
+    path: '/carnet/:id',
+    name: 'carnet-mission',
+    component: () => import('@/views/carnet/CarnetDetailView.vue'),
+    meta: { auth: true, permission: 'carnet.consulter' },
+  },
+  {
+    path: '/comptes-rendus',
+    name: 'comptes-rendus',
+    component: () => import('@/views/carnet/CompteRenduListView.vue'),
+    meta: { auth: true, permission: 'comptes_rendus.valider' },
+  },
+  {
+    path: '/comptes-rendus/:id',
+    name: 'compte-rendu',
+    component: () => import('@/views/carnet/CompteRenduDetailView.vue'),
+    meta: { auth: true, permission: 'comptes_rendus.valider' },
   },
 
   // ── ORDRES DE MISSION ──
@@ -343,6 +442,30 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'utilisateurs.gerer' },
   },
   {
+    path: '/admin/invitations',
+    name: 'admin-invitations',
+    component: () => import('@/views/organisation/InvitationsView.vue'),
+    meta: { auth: true, permission: 'utilisateurs.gerer' },
+  },
+  {
+    path: '/admin/referentiels',
+    name: 'admin-referentiels',
+    component: () => import('@/views/organisation/ReferentielsView.vue'),
+    meta: { auth: true, permission: 'referentiels.gerer' },
+  },
+  {
+    path: '/admin/circuit',
+    name: 'admin-circuit',
+    component: () => import('@/views/organisation/CircuitView.vue'),
+    meta: { auth: true, permission: 'circuits.gerer' },
+  },
+  {
+    path: '/admin/modeles-ordre',
+    name: 'admin-modeles-ordre',
+    component: () => import('@/views/organisation/ModelesOmView.vue'),
+    meta: { auth: true, permission: 'modeles.gerer' },
+  },
+  {
     path: '/admin/signatures',
     name: 'admin-signatures',
     component: () => import('@/views/admin/SignaturesView.vue'),
@@ -436,11 +559,18 @@ router.beforeEach(async (to) => {
     return { name: 'plateforme-organisations' }
   }
 
-  // Pourcentage d'avance chargé avant tout écran authentifié : garantit que les
-  // instantanés synchrones partAvance() des vues lisent la bonne valeur. Idempotent.
+  // Accueil : sans tableau de bord (missionnaire, responsable), ou sans réseau, c'est le
+  // carnet, seul écran lisible hors connexion ; à défaut, les demandes.
+  if (auth.isAuthenticated && to.name === 'dashboard' && (!auth.can('dashboard.consulter') || !enLigne.value)) {
+    if (auth.can('carnet.consulter')) return { name: 'carnet' }
+    if (auth.can('demandes.consulter')) return { name: 'demandes-toutes' }
+  }
+
+  // Pourcentage d'avance et référentiels chargés avant tout écran authentifié : les vues
+  // les lisent de façon synchrone (zone par défaut, instantanés partAvance()). Idempotent.
   // Pas pendant une étape imposée (l'API répondrait 423), ni chez l'exploitant.
   if (auth.isAuthenticated && !auth.etapeImposee && !auth.estExploitant) {
-    await chargerPartAvance()
+    await Promise.all([chargerPartAvance(), chargerReferentiels()])
   }
 
   return checkPermission()

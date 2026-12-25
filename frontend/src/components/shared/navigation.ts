@@ -42,6 +42,22 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
+    title: 'Mes missions',
+    items: [
+      { label: 'Carnet de mission', icon: 'map', to: '/carnet', permission: 'carnet.consulter' },
+      {
+        label: 'Mes demandes', icon: 'send', to: '/demandes', permission: 'demandes.creer',
+        children: [
+          { label: 'Nouvelle demande', icon: '', to: '/demandes/nouvelle', permission: 'demandes.creer' },
+        ],
+      },
+      { label: 'À approuver', icon: 'inbox', to: '/demandes/a-approuver', permission: 'demandes.approuver' },
+      { label: 'Rapports à valider', icon: 'clipboard', to: '/comptes-rendus', permission: 'comptes_rendus.valider' },
+      { label: 'Délégations', icon: 'users', to: '/delegations', permission: 'demandes.approuver' },
+      { label: 'Toutes les demandes', icon: 'list', to: '/demandes/toutes', permission: 'demandes.consulter' },
+    ],
+  },
+  {
     title: 'Gestion',
     items: [
       {
@@ -105,10 +121,14 @@ export const NAVIGATION: NavGroup[] = [
       {
         label: 'Utilisateurs', icon: 'shield', to: '/admin/utilisateurs', permission: 'utilisateurs.gerer',
         children: [
+          { label: 'Invitations', icon: '', to: '/admin/invitations', permission: 'utilisateurs.gerer' },
           { label: 'Nouvel utilisateur', icon: '', to: '/admin/utilisateurs/nouveau', permission: 'utilisateurs.gerer' },
           { label: 'Matrice des permissions', icon: '', to: '/admin/roles', permission: 'utilisateurs.gerer' },
         ],
       },
+      { label: 'Référentiels', icon: 'list', to: '/admin/referentiels', permission: 'referentiels.gerer' },
+      { label: 'Circuit d’approbation', icon: 'check-square', to: '/admin/circuit', permission: 'circuits.gerer' },
+      { label: 'Modèles d’ordre', icon: 'file-text', to: '/admin/modeles-ordre', permission: 'modeles.gerer' },
       { label: 'Signatures', icon: 'edit-3', to: '/admin/signatures', permission: 'parametres.gerer' },
       {
         label: 'Paramètres', icon: 'settings', to: '/admin/parametres', permission: 'parametres.gerer',

@@ -6,10 +6,11 @@ import MissionStatusBadge from '@/components/missions/MissionStatusBadge.vue'
 import { ordresService } from '@/services/ordres'
 import { useSearch } from '@/composables/useSearch'
 import { useAuth } from '@/composables/useAuth'
-import { categorieLabel } from '@/types'
+import { categorieLabel, useReferentiels } from '@/composables/useReferentiels'
 import type { OrdreMission } from '@/types'
 
 const { query: searchQuery, debouncedQuery } = useSearch(300)
+const { zones } = useReferentiels()
 const { canCreerMissions } = useAuth()
 
 const ordres = ref<OrdreMission[]>([])
@@ -75,10 +76,7 @@ function changePage(p: number) { currentPage.value = p; load() }
         </select>
         <select v-model="filterZone" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body focus:outline-none focus:border-marque-500">
           <option value="">Toutes zones</option>
-          <option value="INTERIEUR">Intérieur</option>
-          <option value="EXT_ZONE_I">Ext. Zone I</option>
-          <option value="EXT_ZONE_II">Ext. Zone II</option>
-          <option value="EXT_ZONE_III">Ext. Zone III</option>
+          <option v-for="z in zones" :key="z.code" :value="z.code">{{ z.libelle_court || z.libelle }}</option>
         </select>
         <select v-model="filterOperateur" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body focus:outline-none focus:border-marque-500">
           <option value="">Tous opérateurs</option>

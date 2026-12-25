@@ -9,7 +9,7 @@ import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/composables/useApi'
 import { usePartAvance } from '@/composables/usePartAvance'
 import { libellesRepartition } from '@/utils/repartition'
-import { categorieLabel } from '@/types'
+import { categorieLabel, zoneLabel } from '@/composables/useReferentiels'
 import type { OrdreMission } from '@/types'
 
 const route = useRoute()
@@ -99,7 +99,7 @@ async function telechargerPdf() {
         <p><span class="text-gray-400">Bénéficiaire :</span> <strong>{{ ordre.agent?.nom }} {{ ordre.agent?.prenoms }}</strong> ({{ ordre.role }})</p>
         <p><span class="text-gray-400">Matricule :</span> {{ ordre.agent?.matricule }}</p>
         <p><span class="text-gray-400">Objet :</span> {{ ordre.mission?.objet }}</p>
-        <p><span class="text-gray-400">Destination :</span> {{ ordre.mission?.destination }} ({{ ordre.zone_code }})</p>
+        <p><span class="text-gray-400">Destination :</span> {{ ordre.mission?.destination }} ({{ zoneLabel(ordre.zone_code) }})</p>
         <p><span class="text-gray-400">Période :</span> <span class="whitespace-nowrap">{{ ordre.mission?.date_depart }}</span> → <span class="whitespace-nowrap">{{ ordre.mission?.date_retour }}</span></p>
         <p><span class="text-gray-400">Durée :</span> {{ ordre.nb_jours }} jour(s)</p>
         <p><span class="text-gray-400">Catégorie :</span> {{ categorieLabel(ordre.categorie) }}</p>

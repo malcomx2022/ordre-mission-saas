@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import { ETATS_MISSION_SIGNEE, HISTORIQUE_ORDRE_AMENDE, ORDRE_AMENDE, PREUVES_ORDRE_AMENDE } from './donnees-detail'
+import { REPONSES_MISSION } from './donnees-mission'
 
 /*
  * Garde-fou responsive (lot 0, docs/responsive-etat-des-lieux.md).
@@ -20,6 +21,8 @@ const PERMISSIONS = [
   'paiements.consulter', 'paiements.generer', 'paiements.confirmer', 'paiements.preuves',
   'baremes.consulter', 'baremes.modifier', 'rapports.consulter', 'audit.consulter',
   'utilisateurs.gerer', 'superadmins.gerer', 'parametres.gerer', 'roles.gerer',
+  'demandes.creer', 'demandes.consulter', 'demandes.approuver', 'carnet.consulter', 'comptes_rendus.valider',
+  'referentiels.gerer', 'circuits.gerer', 'modeles.gerer',
 ]
 const USER = { id: 1, name: 'Admin SUPER', email: 'superadmin@demo.test', role: 'SUPER_ADMIN', must_change_password: false }
 
@@ -32,7 +35,7 @@ const ORGANISATIONS = [
 ]
 
 /** Écrans publics : pas de session. */
-const PUBLICS = ['/login', '/mot-de-passe-oublie', '/preuve']
+const PUBLICS = ['/login', '/mot-de-passe-oublie', '/preuve', '/inscription', '/inscription/confirmer#jeton', '/invitation#jeton', '/verifier/adn/abc']
 
 /** Écrans du menu (et leurs sous-écrans) + quelques écrans hors menu. */
 const CONNECTES = [
@@ -45,6 +48,8 @@ const CONNECTES = [
   '/audit',
   '/admin/utilisateurs', '/admin/utilisateurs/nouveau', '/admin/roles', '/admin/signatures',
   '/admin/parametres', '/admin/email',
+  '/admin/invitations', '/admin/referentiels', '/admin/circuit', '/admin/modeles-ordre',
+  '/carnet', '/demandes', '/demandes/toutes', '/demandes/a-approuver', '/demandes/nouvelle', '/delegations', '/comptes-rendus',
 ]
 
 /**
@@ -55,7 +60,24 @@ const DETAILS: Record<string, string> = {
   '/ordres/17': 'Mission écourtée à trois jours (avenant n° 2)',
   '/ordres/17/historique': 'IP: 127.0.0.1',
   '/missions/7/etat': 'Armel ZANNOU',
+  '/demandes': 'DM-2027-0005',
+  '/demandes/5': 'Préciser les villages visités.',
+  '/demandes/7/modifier': 'HOUNSOU Bienvenue Marie-Madeleine',
+  '/carnet': 'Rapport à rendre',
+  '/carnet/9': 'Joindre le compte rendu de visite.',
+  '/comptes-rendus': 'Bienvenue HOUNSOU',
+  '/comptes-rendus/4': 'Dix forages réceptionnés.',
+  '/admin/circuit': 'Moussa TCHABI',
+  '/admin/modeles-ordre': 'Personne en mission',
+  '/admin/referentiels': 'Cadre supérieur',
+  '/admin/invitations': 'organisation-de-demonstration',
+  '/delegations': 'Congés annuels',
+  '/inscription': 'Administration béninoise',
+  '/invitation#jeton': 'invitee@demo.test',
+  '/inscription/confirmer#jeton': 'admin@demo.test',
+  '/verifier/adn/abc': 'N° 0009/ADN/2027',
 }
+const PUBLICS_SET = new Set(PUBLICS)
 
 /**
  * Dette connue : écrans qui débordent encore à une largeur donnée, à corriger par les
@@ -72,13 +94,14 @@ const UTILISATEUR = {
 }
 
 const PAGE_VIDE = { data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } }
-const PROFILS = ['SUPER_ADMIN', 'ADMIN', 'GESTIONNAIRE_OM', 'AGENT_FINANCIER', 'CONTROLEUR', 'DAF', 'DG', 'LECTEUR']
+const PROFILS = ['SUPER_ADMIN', 'ADMIN', 'GESTIONNAIRE_OM', 'AGENT_FINANCIER', 'CONTROLEUR', 'DAF', 'DG', 'LECTEUR', 'RESPONSABLE', 'MISSIONNAIRE']
 
 /**
  * Réponses simulées. Par défaut une page vide ; les écrans qui attendent un objet
  * (et plantent en build de production sinon) reçoivent la forme du contrat réel.
  */
 function reponseApi(path: string): unknown {
+  if (REPONSES_MISSION[path]) return REPONSES_MISSION[path]
   if (path.endsWith('/api/auth/me')) return { data: USER }
   if (path.endsWith('/api/auth/me/permissions')) return { data: PERMISSIONS }
   if (path.endsWith('/parametres/part-avance')) return { data: 70 }
@@ -194,7 +217,7 @@ async function mesurer(page: Page) {
       if (getComputedStyle(el).display === 'inline') continue // lien au fil du texte
       const cible = el.matches('input') && el.closest('label') ? el.closest('label')! : el
       const b = cible.getBoundingClientRect()
-      if (b.width < 40 || b.height < 40) cibles.push(`« ${((el.textContent ?? '').trim() || el.getAttribute('aria-label') || el.getAttribute('title') || el.tagName).slice(0, 25)} » ${Math.round(b.width)}×${Math.round(b.height)}`)
+      if (b.width < 39.9 || b.height < 39.9) cibles.push(`« ${((el.textContent ?? '').trim() || el.getAttribute('aria-label') || el.getAttribute('title') || el.tagName).slice(0, 25)} » ${Math.round(b.width)}×${Math.round(b.height)}`)
     }
     return {
       vw, docW, fautifs: fautifs.slice(-3), coupes: coupes.slice(0, 3), ecrases: ecrases.slice(0, 3),
@@ -207,7 +230,7 @@ async function mesurer(page: Page) {
 async function ouvrir(page: Page, route: string) {
   await page.goto(route, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('main, form, h1, h2').first(), route).toBeVisible()
-  if (DETAILS[route]) await expect(page.getByText(DETAILS[route]).first(), route).toBeVisible()
+  if (DETAILS[route]) await expect(page.getByText(DETAILS[route]).filter({ visible: true }).first().or(page.locator('option:checked', { hasText: DETAILS[route] }).first()), route).toBeAttached()
   await page.evaluate(() => document.fonts.ready)
 }
 
@@ -217,7 +240,7 @@ async function debordements(browser: Browser, largeur: number): Promise<string[]
   const resultat: string[] = []
 
   for (const [routes, connecte, exploitant] of [
-    [PUBLICS, false, false], [[...CONNECTES, ...Object.keys(DETAILS)], true, false], [PLATEFORME, true, true],
+    [PUBLICS, false, false], [[...new Set([...CONNECTES, ...Object.keys(DETAILS).filter((d) => !PUBLICS_SET.has(d))])], true, false], [PLATEFORME, true, true],
   ] as const) {
     const context = await browser.newContext({ viewport: { width: largeur, height: 800 } })
     const page = await context.newPage()

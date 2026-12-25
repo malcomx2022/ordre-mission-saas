@@ -1,4 +1,5 @@
 import type { Categorie, Operateur } from '@/types'
+import { referentiels } from '@/utils/referentiels'
 
 /**
  * Miroir frontend de config/benin.php (téléphonie + déduction de catégorie),
@@ -33,21 +34,17 @@ export function operateurCoherent(tel: string | null | undefined, operateur: Ope
 }
 
 /**
- * Catégorie déduite de l'indice (prioritaire) ou du salaire brut.
- * Concordance : INDICE_SUP_800 ≥ 800 / ≥ 372000 ; INDICE_400_799 400-799 / 186000-372000 ; INDICE_INF_400 sinon.
+ * Catégorie déduite de l'indice (prioritaire) ou du salaire brut, selon les seuils des
+ * catégories de l'organisation. Null si elle les attribue directement.
  */
 export function categorieDeduite(indice?: number | null, salaireBrut?: number | null): Categorie | null {
+  const { categories, categorie_par_seuils: parSeuils } = referentiels.value
+  if (!parSeuils) return null
+  const selon = (seuil: 'indice_min' | 'salaire_min', valeur: number) =>
+    categories.filter((c) => c[seuil] != null && valeur >= c[seuil]).sort((a, b) => b[seuil]! - a[seuil]!)[0]?.code ?? null
   // Un champ `v-model.number` vidé vaut '' (et non null) : il ne compte pas.
-  if (estNombre(indice)) {
-    if (indice >= 800) return 'INDICE_SUP_800'
-    if (indice >= 400) return 'INDICE_400_799'
-    return 'INDICE_INF_400'
-  }
-  if (estNombre(salaireBrut)) {
-    if (salaireBrut >= 372000) return 'INDICE_SUP_800'
-    if (salaireBrut >= 186000) return 'INDICE_400_799'
-    return 'INDICE_INF_400'
-  }
+  if (estNombre(indice)) return selon('indice_min', indice)
+  if (estNombre(salaireBrut)) return selon('salaire_min', salaireBrut)
   return null
 }
 

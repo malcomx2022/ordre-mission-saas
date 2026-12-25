@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import { vPermission } from './directives/permission'
+import './composables/useInstallation'
 import '@fontsource-variable/sora/wght.css'
 import '@fontsource-variable/dm-sans/opsz.css'
 import './assets/globals.css'
@@ -36,5 +37,11 @@ window.addEventListener('vite:preloadError', (event) => {
 router.afterEach(() => {
   try { sessionStorage.removeItem('app:rechargement-version') } catch { /* ignoré */ }
 })
+
+// Application installable et carnet hors connexion (public/sw.js). Pas en développement :
+// une page servie depuis la copie masquerait les modifications.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}) })
+}
 
 app.mount('#app')

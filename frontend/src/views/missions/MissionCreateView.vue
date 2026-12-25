@@ -6,29 +6,32 @@ import AppButton from '@/components/shared/AppButton.vue'
 import AppCard from '@/components/shared/AppCard.vue'
 import AppAlert from '@/components/shared/AppAlert.vue'
 import AppModal from '@/components/shared/AppModal.vue'
+import AlerteChevauchement from '@/components/demandes/AlerteChevauchement.vue'
 import WizardStepper from '@/components/missions/WizardStepper.vue'
 import BeneficiaireCard from '@/components/missions/BeneficiaireCard.vue'
 import { useOrdresMissionStore } from '@/stores/ordres-mission'
+import { useAuth } from '@/composables/useAuth'
+import { useChevauchements } from '@/composables/useChevauchements'
 import { useToast } from '@/composables/useToast'
 import { getValidationErrors, getErrorMessage } from '@/composables/useApi'
-import { categorieLabel } from '@/types'
-import type { ZoneCode } from '@/types'
+import { categorieLabel, useReferentiels, zoneLabel } from '@/composables/useReferentiels'
 
 const router = useRouter()
 const toast = useToast()
 const store = useOrdresMissionStore()
 
 const step = ref(1)
+// Même alerte que pour une demande ; la lecture est ouverte à qui peut demander une mission.
+const { can } = useAuth()
+const { chevauchements } = useChevauchements(() => ({
+  agents: store.beneficiaires.map((b) => Number(b.agent_id)).filter(Boolean),
+  date_depart: store.contexte.date_depart, date_retour: store.contexte.date_retour,
+}), () => can('demandes.creer'))
 const erreursApi = ref<string[]>([])
 const showSuccess = ref(false)
 const missionCreeeId = ref<number | null>(null)
 
-const ZONES: { value: ZoneCode; label: string }[] = [
-  { value: 'INTERIEUR', label: 'Intérieur (Bénin)' },
-  { value: 'EXT_ZONE_I', label: 'Extérieur — Zone I' },
-  { value: 'EXT_ZONE_II', label: 'Extérieur — Zone II' },
-  { value: 'EXT_ZONE_III', label: 'Extérieur — Zone III' },
-]
+const { zones } = useReferentiels()
 
 const steps = [
   { label: 'Contexte', subLabel: 'Mission commune' },
@@ -127,6 +130,8 @@ function terminer() {
         </div>
       </AppAlert>
 
+      <AlerteChevauchement v-if="step > 1" :alertes="chevauchements" />
+
       <!-- ÉTAPE 1 — Contexte commun -->
       <AppCard v-if="step === 1">
         <h2 class="font-display font-bold text-gray-800 mb-4">Contexte de la mission</h2>
@@ -142,7 +147,7 @@ function terminer() {
           <div>
             <label class="text-[11px] text-gray-500 font-body block mb-1">Zone (barème)</label>
             <select v-model="store.contexte.zone_code" class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm font-body focus:outline-none focus:ring-2 focus:ring-marque-500/30 focus:border-marque-500">
-              <option v-for="z in ZONES" :key="z.value" :value="z.value">{{ z.label }}</option>
+              <option v-for="z in zones" :key="z.code" :value="z.code">{{ z.libelle_court || z.libelle }}</option>
             </select>
           </div>
           <div>
@@ -217,7 +222,7 @@ function terminer() {
         <h2 class="font-display font-bold text-gray-800 mb-4">Récapitulatif</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm font-body mb-5">
           <p><span class="text-gray-400">Objet :</span> <strong>{{ store.contexte.objet }}</strong></p>
-          <p><span class="text-gray-400">Destination :</span> <strong>{{ store.contexte.destination }}</strong> ({{ store.contexte.zone_code }})</p>
+          <p><span class="text-gray-400">Destination :</span> <strong>{{ store.contexte.destination }}</strong> ({{ zoneLabel(store.contexte.zone_code) }})</p>
           <p><span class="text-gray-400">Période :</span> <span class="whitespace-nowrap">{{ store.contexte.date_depart }}</span> → <span class="whitespace-nowrap">{{ store.contexte.date_retour }}</span> ({{ store.nbJoursMission }} j)</p>
           <p><span class="text-gray-400">Prise en charge tiers :</span> {{ store.contexte.prise_en_charge_tiers ? 'Oui (exonéré)' : 'Non' }}</p>
         </div>

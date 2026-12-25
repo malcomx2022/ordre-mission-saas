@@ -7,7 +7,7 @@ import AppBadge from '@/components/shared/AppBadge.vue'
 import { agentsService } from '@/services/agents'
 import { ordresService } from '@/services/ordres'
 import { useAuth } from '@/composables/useAuth'
-import { categorieLabel } from '@/types'
+import { categorieLabel } from '@/composables/useReferentiels'
 import type { Agent, OrdreMission } from '@/types'
 
 const route = useRoute()
@@ -71,6 +71,7 @@ function statutVariant(s: string) {
               <span>IFU : {{ agent.ifu || '—' }}</span>
               <span>Indice : {{ agent.indice ?? '—' }}</span>
               <span>Salaire brut : {{ agent.salaire_brut ? fmt(agent.salaire_brut) + ' FCFA' : '—' }}</span>
+              <span>Responsable : {{ agent.responsable_nom || '—' }}</span>
               <span>Téléphone : <span class="font-mono">{{ agent.telephone }}</span></span>
               <span>Opérateur :
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" :class="agent.operateur === 'MTN' ? 'bg-gold-50 text-gold-600' : 'bg-blue-50 text-blue-600'">{{ agent.operateur }}</span>

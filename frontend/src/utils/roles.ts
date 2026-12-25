@@ -92,6 +92,22 @@ export const PROFILS: ProfilCatalogue[] = [
     badge: 'bg-gray-100 text-gray-600',
     puce: 'bg-gray-100 text-gray-600',
   },
+  {
+    value: 'RESPONSABLE',
+    label: ROLE_LABELS.RESPONSABLE,
+    desc: 'Approuve les demandes de son équipe et valide les rapports de mission',
+    perms: ['Demandes', 'Approbation', 'Rapports de mission'],
+    badge: 'bg-orange-100 text-orange-700',
+    puce: 'bg-orange-100 text-orange-600',
+  },
+  {
+    value: 'MISSIONNAIRE',
+    label: ROLE_LABELS.MISSIONNAIRE,
+    desc: 'Demande ses missions, consulte son carnet et rend son rapport',
+    perms: ['Demandes', 'Carnet'],
+    badge: 'bg-cyan-100 text-cyan-700',
+    puce: 'bg-cyan-100 text-cyan-600',
+  },
 ]
 
 /** Pastille d'un profil, avec un repli neutre pour un rôle inconnu. */

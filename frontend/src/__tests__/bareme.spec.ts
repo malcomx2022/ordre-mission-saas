@@ -61,6 +61,8 @@ describe('TauxListView — types par zone', () => {
 
   it('rappelle l’invariant II = III', async () => {
     const w = await monter()
-    expect(w.text()).toContain('identiques')
+    expect(w.text()).not.toContain('identiques')
+    await w.findAll('button').find((b) => b.text() === 'Extérieur — Zone II')!.trigger('click')
+    expect(w.text()).toContain('identiques à ceux de « Extérieur — Zone III »')
   })
 })

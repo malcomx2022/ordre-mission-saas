@@ -16,6 +16,7 @@ export interface NouvelleOrganisation {
   code: string
   nom: string
   sigle: string | null
+  modele: string
   bareme_modele: boolean
   admin_name: string
   admin_email: string
