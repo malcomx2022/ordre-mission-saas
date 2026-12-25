@@ -9,10 +9,13 @@ use App\Support\Mfa;
 use App\Support\Organisations\Contexte;
 use App\Support\Parametres;
 use App\Support\PermissionRepository;
+use App\Support\Sante;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobProcessed;
@@ -28,6 +31,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\Sanctum;
 use Laravel\Telescope\TelescopeServiceProvider;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -71,6 +75,18 @@ class AppServiceProvider extends ServiceProvider
         // Symbole de la devise de l'organisation, dans tous ses documents.
         View::composer('pdf.*', fn ($vue) => $vue->with('symbole', Devise::symbole()));
 
+        // Serveur placé derrière un proxy : sans cela, HTTPS et adresse du visiteur sont ceux du proxy.
+        if ($proxys = config('plateforme.proxys_de_confiance')) {
+            TrustProxies::at($proxys);
+        }
+
+        // /up répond en erreur si le planificateur ou la file s'arrête : la surveillance extérieure alerte.
+        Event::listen(DiagnosingHealth::class, function () {
+            if ($this->app->isProduction() && ($arrets = Sante::arrets()) !== []) {
+                throw new RuntimeException(implode(' ', $arrets));
+            }
+        });
+
         $this->cloisonner();
 
         // Durée de session (réglage de l’organisation) : quand elle est réglée, elle remplace
@@ -92,16 +108,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
-        // Rate limiting strict pour login : 5 tentatives/min par défaut
-        // (TENTATIVES_CONNEXION), verrou combiné email + IP.
-        // Le verrou par identifiant bloque le credential stuffing ciblé multi-IP ;
-        // le verrou par IP bloque le balayage d'emails depuis une même source.
+        // Connexion, inscription, enrôlement : 5 essais/min par compte (TENTATIVES_CONNEXION). La limite par
+        // adresse, contre le balayage de comptes, est plus large : tout un bureau, ou les abonnés d'un
+        // opérateur mobile, partagent la même.
         RateLimiter::for('login', function (Request $request) {
-            $email = Str::lower((string) $request->input('email'));
+            $compte = $request->user()?->id ?? (Str::lower((string) $request->input('email')) ?: hash('sha256', (string) $request->input('jeton')));
 
             return [
-                Limit::perMinute(config('plateforme.tentatives_connexion'))->by('login|'.$request->ip()),
-                Limit::perMinute(config('plateforme.tentatives_connexion'))->by('login|'.$email.'|'.$request->ip()),
+                Limit::perMinute(config('plateforme.tentatives_par_adresse'))->by('login|'.$request->ip()),
+                Limit::perMinute(config('plateforme.tentatives_connexion'))->by("login|{$compte}|".$request->ip()),
             ];
         });
 

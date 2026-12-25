@@ -1,0 +1,5 @@
+# Répétition seulement (./om avec COMPOSE_FILE=compose.yml:compose.repetition.yml) : boîte aux lettres factice.
+services:
+  courriel:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]

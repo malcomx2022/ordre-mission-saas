@@ -1,0 +1,49 @@
+{
+	{$OPTIONS_CADDY}
+}
+
+# Certificat obtenu et renouvelé tout seul. PHP est appelé directement (FastCGI) : l'application
+# reçoit la vraie adresse du visiteur, dont dépend la limite des tentatives de connexion.
+{$DOMAINE} {
+	encode zstd gzip
+	request_body {
+		max_size 32MB
+	}
+
+	@api path /api/* /sanctum/* /up
+	handle @api {
+		root * /srv/app/public
+		rewrite * /index.php
+		reverse_proxy app:9000 {
+			transport fastcgi {
+				root /srv/app/public
+				split .php
+				read_timeout 120s
+			}
+		}
+	}
+
+	handle {
+		root * /srv/interface
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy strict-origin-when-cross-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+			Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Cache-Control no-cache
+			-Server
+		}
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# Un fichier d'une version passée est absent : ne pas servir la page à sa place.
+		handle @assets {
+			file_server
+		}
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

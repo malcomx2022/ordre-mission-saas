@@ -65,6 +65,13 @@ puis vérifie données et cloisonnement :
 ADMIN=postgres PGPASSWORD_ADMIN=… bash scripts/recette/sauvegarde.sh
 ```
 
+`mise-en-ligne.sh` répète la mise en ligne avec les images de production : installation, première organisation, écrans dans un
+navigateur, archive, perte du serveur, restauration, mise à jour et retour. Il occupe les ports 80, 443 et 8025 :
+
+```bash
+bash scripts/recette/mise-en-ligne.sh
+```
+
 `rejeu-scenario.cjs`, `recette-api.cjs` et `paiements.cjs` visent l'organisation `demo-nord`, `pilotes.cjs` les organisations `pilote-*` ; `deuxieme-pays.cjs` crée la sienne. Le cloisonnement entre organisations est éprouvé, route par
 route, par `backend/tests/Feature/CloisonnementTest.php`.
 
@@ -77,7 +84,7 @@ route, par `backend/tests/Feature/CloisonnementTest.php`.
 
 ## Limites de débit
 
-L'API limite les connexions (5 par minute et par IP, variable `TENTATIVES_CONNEXION`), les
+L'API limite les connexions (5 par minute et par compte, `TENTATIVES_CONNEXION` ; 60 par adresse, `TENTATIVES_PAR_ADRESSE`), les
 appels (60 par minute et par compte), les exports de rapports (10 par minute) et les opérations de
 paiement (5 par minute et par compte) — `AppServiceProvider`, limiteurs `login`, `api`, `export`, `paiement`.
 Sur un **429**, les scripts attendent la fenêtre suivante (`Retry-After`) puis rejouent la requête :

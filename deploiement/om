@@ -1,0 +1,268 @@
+#!/usr/bin/env bash
+# Installation et exploitation sur un serveur : ./om aide
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+
+dire() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+arreter() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
+dc() { docker compose "$@"; }
+artisan() { dc exec -T app php artisan "$@"; }
+hasard() { openssl rand -hex 24; }
+regler() { # clé valeur, dans .env
+    touch .env
+    { grep -v "^$1=" .env || true; echo "$1=$2"; } > .env.n
+    mv .env.n .env
+}
+reglage() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -1; }
+installe() { [ -f .env ] && [ -f base.env ] && [ -f application.env ] || arreter 'Rien n’est installé ici : ./om installer'; }
+version_du_code() { git rev-parse --short=12 HEAD 2>/dev/null || date +%Y%m%d%H%M%S; }
+
+demander() { # variable question [défaut] ; ne demande rien si la variable est déjà fournie
+    local v
+    if [ -z "${!1+x}" ]; then
+        read -rp "$2${3:+ [$3]} : " v
+        printf -v "$1" '%s' "${v:-${3:-}}"
+    fi
+}
+
+prerequis() {
+    command -v openssl >/dev/null || arreter 'openssl est requis.'
+    docker compose version >/dev/null 2>&1 || arreter 'Docker et son module « compose » sont requis : https://docs.docker.com/engine/install/'
+}
+
+attendre_app() {
+    for _ in $(seq 60); do
+        if artisan --version >/dev/null 2>&1; then return; fi
+        sleep 2
+    done
+    dc logs --tail 40 app >&2
+    arreter 'L’application ne démarre pas (journal ci-dessus).'
+}
+
+construire() {
+    if [ -z "${SANS_CONSTRUIRE:-}" ]; then dc build; fi
+}
+
+installer() {
+    prerequis
+    [ ! -f base.env ] || arreter 'Déjà installé. Pour changer de version : ./om mettre-a-jour'
+    demander DOMAINE 'Nom de domaine, déjà dirigé vers ce serveur (om.exemple.tld)'
+    demander EXPLOITANT_NAME 'Votre nom'
+    demander EXPLOITANT_EMAIL 'Votre adresse e-mail (compte d’exploitant)'
+    demander MAIL_HOST 'Serveur d’envoi d’e-mails (SMTP)'
+    demander MAIL_PORT 'Son port' 587
+    demander MAIL_USERNAME 'Son identifiant'
+    if [ -z "${MAIL_PASSWORD+x}" ]; then read -rsp 'Son mot de passe (non affiché) : ' MAIL_PASSWORD; echo; fi
+    demander MAIL_FROM_ADDRESS 'Adresse d’expédition' "ne-pas-repondre@$DOMAINE"
+    [ -n "$DOMAINE" ] && [ -n "$EXPLOITANT_EMAIL" ] && [ -n "$MAIL_HOST" ] || arreter 'Domaine, adresse et serveur d’envoi sont obligatoires.'
+
+    regler DOMAINE "$DOMAINE"
+    regler VERSION "$(version_du_code)"
+    cat > base.env <<F
+DB_PASSWORD=$(hasard)
+DB_SAUVEGARDE_PASSWORD=$(hasard)
+F
+    cat > application.env <<F
+APP_NAME=Ordres de mission
+APP_KEY=base64:$(openssl rand -base64 32)
+APP_TIMEZONE=${APP_TIMEZONE:-Africa/Porto-Novo}
+PAIEMENT_PAYS=${PAIEMENT_PAYS:-bj}
+PAIEMENT_DEVISE=${PAIEMENT_DEVISE:-XOF}
+EXPLOITANT_NAME=$EXPLOITANT_NAME
+EXPLOITANT_EMAIL=$EXPLOITANT_EMAIL
+MAIL_MAILER=smtp
+MAIL_HOST=$MAIL_HOST
+MAIL_PORT=$MAIL_PORT
+MAIL_USERNAME=$MAIL_USERNAME
+MAIL_PASSWORD=$MAIL_PASSWORD
+MAIL_FROM_ADDRESS=$MAIL_FROM_ADDRESS
+MAIL_FROM_NAME=Ordres de mission
+F
+    [ "$MAIL_PORT" != 465 ] || echo 'MAIL_SCHEME=smtps' >> application.env
+    [ -f archive.cle ] || hasard > archive.cle
+
+    dire 'Construction (quelques minutes la première fois)'
+    construire
+    # La file et le planificateur attendent les tables.
+    dc up -d base app
+    attendre_app
+    dire 'Base de données'
+    artisan migrate --force
+    dc up -d
+    dire 'Contrôle des réglages, et message d’essai'
+    artisan plateforme:verifier --courriel="$EXPLOITANT_EMAIL" || arreter 'N’ouvrez pas le service : corrigez les points ci-dessus (application.env), puis ./om appliquer.'
+    dire 'Votre compte'
+    artisan plateforme:installer
+    dire "Installé : https://$DOMAINE"
+    cat <<F
+Phrase qui déchiffre vos archives, à garder HORS de ce serveur (coffre de mots de passe) :
+
+    $(cat archive.cle)
+
+Sans elle, une archive est illisible, et sans archive un serveur perdu l’est avec toutes ses données.
+Ensuite : ./om archiver, puis docs/pilote.md.
+F
+}
+
+appliquer() {
+    installe
+    dc up -d --force-recreate app file planificateur web
+    attendre_app
+    artisan plateforme:verifier
+}
+
+mettre_a_jour() {
+    installe
+    [ -z "$(git status --porcelain --untracked-files=no)" ] || arreter 'Des fichiers du dépôt ont été modifiés sur ce serveur : git status.'
+    [ -n "${SANS_TELECHARGER:-}" ] || git pull --ff-only
+    local avant apres sauvegarde
+    avant=$(reglage VERSION); apres=${NOUVELLE_VERSION:-$(version_du_code)}
+    [ "$avant" != "$apres" ] || { echo "Déjà à jour ($avant)."; return; }
+
+    dire "Construction de la version $apres : le service continue"
+    VERSION=$apres construire
+    dire 'Pause du service et sauvegarde'
+    artisan down --retry=60
+    dc stop file planificateur
+    if ! sauvegarde=$(artisan db:backup --compress | grep -oE 'backup_[^ ]+\.sql(\.gz)?' | tail -1) || [ -z "$sauvegarde" ]; then
+        dc start file planificateur; artisan up
+        arreter 'Sauvegarde impossible : rien n’a été changé.'
+    fi
+    printf '%s %s\n' "$avant" "$sauvegarde" > .precedente
+    regler VERSION "$apres"
+    dc up -d app
+    attendre_app
+    if ! artisan migrate --force || ! artisan plateforme:verifier; then
+        arreter 'Mise à jour arrêtée, le service reste en pause. Pour revenir à la version précédente : ./om revenir'
+    fi
+    dc up -d
+    artisan up
+    # Seules la version en service et la précédente se gardent.
+    docker image ls --format '{{.Repository}}:{{.Tag}}' | { grep -E '^ordre-mission-(app|web):' || true; } \
+        | { grep -vE ":($avant|$apres)$" || true; } | xargs -r docker image rm >/dev/null 2>&1 || true
+    dire "En service : version $apres (précédente : $avant)"
+}
+
+revenir() {
+    installe
+    [ -f .precedente ] || arreter 'Aucune mise à jour à annuler.'
+    local version sauvegarde
+    read -r version sauvegarde < .precedente
+    dire "Retour à la version $version et à la sauvegarde $sauvegarde"
+    confirmer 'Tout ce qui a été saisi depuis cette mise à jour sera perdu.'
+    dc stop file planificateur
+    regler VERSION "$version"
+    dc up -d app
+    attendre_app
+    artisan down --retry=60 || true
+    artisan db:restore "$sauvegarde" --force
+    artisan plateforme:verifier
+    dc up -d
+    artisan up
+    rm .precedente
+    dire "En service : version $version"
+}
+
+confirmer() {
+    [ -n "${OUI:-}" ] && return
+    local r
+    read -rp "$1 Écrivez OUI pour continuer : " r
+    [ "$r" = OUI ] || arreter 'Abandonné.'
+}
+
+archiver() {
+    installe
+    [ -s archive.cle ] || arreter 'archive.cle manque : remettez-y votre phrase.'
+    local dossier=${1:-archives} fichier travail sauvegarde
+    mkdir -p "$dossier"
+    fichier="$dossier/ordre-mission_$(date +%Y-%m-%d_%H%M%S).tar.gz.enc"
+    travail=$(mktemp -d)
+    # shellcheck disable=SC2064
+    trap "rm -rf '$travail'" EXIT
+    sauvegarde=$(artisan db:backup --compress | grep -oE 'backup_[^ ]+\.sql(\.gz)?' | tail -1)
+    [ -n "$sauvegarde" ] || arreter 'Sauvegarde de la base impossible.'
+    cp base.env application.env .env "$travail/"
+    echo "$sauvegarde" > "$travail/sauvegarde"
+    # Base, pièces jointes, signatures et réglages : de quoi repartir d'un serveur vide.
+    dc exec -T app tar -C storage/app -cf - "backups/$sauvegarde" private public > "$travail/stockage.tar"
+    tar -C "$travail" -czf - .env base.env application.env sauvegarde stockage.tar \
+        | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass file:archive.cle -out "$fichier.n"
+    # Relue avant d'être annoncée.
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:archive.cle -in "$fichier.n" | tar -tzf - >/dev/null || arreter 'Archive illisible.'
+    mv "$fichier.n" "$fichier"
+    find "$dossier" -maxdepth 1 -name 'ordre-mission_*.tar.gz.enc' -mtime +"${ARCHIVES_JOURS:-30}" -delete
+    echo "Archive : $fichier ($(du -h "$fichier" | cut -f1)). Copiez-la hors de ce serveur."
+}
+
+restaurer() {
+    prerequis
+    local archive=${1:?'Usage : ./om restaurer <archive>'} travail neuf='' sauvegarde
+    [ -f "$archive" ] || arreter "Introuvable : $archive"
+    if [ ! -s archive.cle ]; then
+        local phrase; read -rsp 'Phrase de l’archive (non affichée) : ' phrase; echo
+        printf '%s\n' "$phrase" > archive.cle
+    fi
+    travail=$(mktemp -d)
+    # shellcheck disable=SC2064
+    trap "rm -rf '$travail'" EXIT
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:archive.cle -in "$archive" 2>/dev/null | tar -C "$travail" -xzf - 2>/dev/null \
+        || arreter 'Archive illisible : la phrase d’archive.cle est-elle la bonne ?'
+    if [ -f base.env ]; then
+        [ "$(grep ^APP_KEY= application.env)" = "$(grep ^APP_KEY= "$travail/application.env")" ] \
+            || arreter 'Cette archive vient d’une autre installation (APP_KEY différente).'
+        confirmer 'Les données actuelles seront remplacées par celles de l’archive.'
+    else
+        neuf=1
+        cp "$travail/base.env" "$travail/application.env" "$travail/.env" .
+        [ -z "${DOMAINE:-}" ] || regler DOMAINE "$DOMAINE"
+        regler VERSION "$(version_du_code)"
+        construire
+    fi
+    dc up -d base app
+    attendre_app
+    [ -n "$neuf" ] || { artisan down --retry=60; dc stop file planificateur; }
+    sauvegarde=$(cat "$travail/sauvegarde")
+    dc exec -T app tar -C storage/app -xf - < "$travail/stockage.tar"
+    artisan db:restore "$sauvegarde" --force ${neuf:+--sans-sauvegarde}
+    artisan migrate --force
+    artisan plateforme:verifier
+    dc up -d
+    artisan up
+    dire "Restauré : https://$(reglage DOMAINE)"
+}
+
+etat() {
+    installe
+    dc ps --format 'table {{.Service}}\t{{.Status}}'
+    echo "Version : $(reglage VERSION)"
+    artisan plateforme:sante
+}
+
+aide() {
+    cat <<'F'
+./om installer            première installation
+./om etat                 services, file d'attente, sauvegardes, disque
+./om archiver [dossier]   archive chiffrée complète, à copier hors du serveur
+./om mettre-a-jour        nouvelle version, après sauvegarde
+./om revenir              annule la dernière mise à jour
+./om appliquer            prend en compte application.env
+./om restaurer <archive>  reprend une archive, ici ou sur un serveur vide
+./om journaux [service]   app, file, planificateur, web, base
+./om artisan <commande>   commande de l'application
+F
+}
+
+commande=${1:-aide}; shift || true
+case $commande in
+    installer) installer ;;
+    appliquer) appliquer ;;
+    mettre-a-jour) mettre_a_jour ;;
+    revenir) revenir ;;
+    archiver) archiver "$@" ;;
+    restaurer) restaurer "$@" ;;
+    etat) etat ;;
+    journaux) installe; dc logs --tail 200 "$@" ;;
+    artisan) installe; dc exec app php artisan "$@" ;;
+    *) aide ;;
+esac

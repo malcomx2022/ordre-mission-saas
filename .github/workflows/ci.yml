@@ -141,3 +141,24 @@ jobs:
           name: frontend-dist
           path: frontend/dist/
           retention-days: 30
+
+  # Les images de production et ./om, de l'installation à la restauration sur un serveur vide. Cf. docs/pilote.md.
+  mise-en-ligne:
+    name: Mise en ligne · installer, archiver, restaurer
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: shellcheck deploiement/om deploiement/images/*.sh scripts/recette/mise-en-ligne.sh
+      - run: bash scripts/recette/mise-en-ligne.sh
+        env:
+          PLAYWRIGHT: ${{ github.workspace }}/frontend/node_modules/@playwright/test

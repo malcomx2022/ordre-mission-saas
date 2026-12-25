@@ -1,0 +1,6 @@
+# Propres à chaque serveur : jamais dans le dépôt.
+.env
+*.env
+.precedente
+archive.cle
+archives/

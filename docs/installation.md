@@ -1,5 +1,8 @@
 # Installation et exploitation
 
+> **Le plus simple : `deploiement/om installer`**, qui met tout sur un serveur, HTTPS compris ([docs/pilote.md](pilote.md)).
+> Cette page décrit la même installation faite à la main.
+
 Pile : PHP 8.4, PostgreSQL 16 ou plus, Node 22 (construction de l'interface seulement).
 
 ## 1. Deux comptes PostgreSQL
@@ -38,6 +41,8 @@ php artisan key:generate
 | `APP_URL`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS` | adresses réelles, en `https://` |
 | `DB_*`, `DB_SAUVEGARDE_*` | les deux comptes ci-dessus |
 | `FORCER_HTTPS`, `COOKIE_SECURISE` | `true` |
+| `PROXYS_DE_CONFIANCE` | adresses du proxy qui porte le HTTPS, s'il parle HTTP à PHP. Vide, l'application croit être en HTTP et confond tous les visiteurs ; `*` seulement si le serveur n'est joignable que par lui |
+| `TENTATIVES_CONNEXION`, `TENTATIVES_PAR_ADRESSE` | essais par minute, pour un compte (5) et pour une adresse Internet (60), que tout un bureau partage |
 | `MFA_OBLIGATOIRE` | `true` |
 | `WORKFLOW_SEPARATION_TACHES`, `WORKFLOW_VALIDATION_PAR_OM` | `true`, `false` |
 | `PAIEMENT_TESTS` | `false` : un paiement d'essai solde un ordre sans verser d'argent |
@@ -57,7 +62,7 @@ L'interface et l'API doivent partager le même domaine principal (`app.exemple.t
 ```bash
 php artisan migrate --force
 php artisan plateforme:installer   # crée l'exploitant, affiche son mot de passe une seule fois
-php artisan plateforme:verifier    # à relancer à chaque mise en ligne ; code 1 = ne pas ouvrir
+php artisan plateforme:verifier --courriel=vous@exemple.tld   # à chaque mise en ligne ; code 1 = ne pas ouvrir
 ```
 
 Ne lancez jamais `db:seed` en production : il crée les organisations de démonstration.
@@ -72,6 +77,9 @@ Planificateur : suivi des paiements transmis chaque minute, sauvegarde à 2 h, e
 ```bash
 php artisan queue:work --queue=paiements,etats,default --tries=3
 ```
+
+Surveillance : `/up` répond en erreur, en production, si la file ou le planificateur se taisent. `php artisan plateforme:sante`
+détaille sauvegardes, tâches en échec et disque ; le planificateur envoie ces anomalies à l'exploitant.
 
 ## 3. Interface
 

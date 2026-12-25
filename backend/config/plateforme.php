@@ -10,9 +10,12 @@ return [
     'forcer_https' => (bool) env('FORCER_HTTPS', false),
 
     // Tentatives de connexion par minute (par IP, et par e-mail × IP).
+    // Adresses (séparées par des virgules) des proxys placés devant le serveur ; vide : aucun.
+    'proxys_de_confiance' => array_values(array_filter(array_map('trim', explode(',', (string) env('PROXYS_DE_CONFIANCE', ''))))),
     'tentatives_connexion' => (int) env('TENTATIVES_CONNEXION', 5),
 
     // Une organisation peut-elle s'inscrire seule ? Sinon, seul l'exploitant en crée.
+    'tentatives_par_adresse' => (int) env('TENTATIVES_PAR_ADRESSE', 60),
     'inscription_ouverte' => (bool) env('INSCRIPTION_OUVERTE', true),
 
     // Double authentification exigée des profils sensibles (cf. App\Support\Mfa).

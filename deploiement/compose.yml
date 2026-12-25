@@ -1,0 +1,99 @@
+# Tout sur un serveur, sous un seul nom de domaine. Se pilote par ./om, cf. docs/pilote.md.
+name: ordre-mission
+
+x-journaux: &journaux
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "10" }
+
+x-app: &app
+  <<: *journaux
+  image: ordre-mission-app:${VERSION:-locale}
+  restart: unless-stopped
+  env_file:
+    - { path: base.env, format: raw }
+    - { path: application.env, format: raw }
+  # Réglages imposés : un pilote travaille avec de vraies données. Ils priment sur application.env.
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_URL: https://${DOMAINE:?}
+    FRONTEND_URL: https://${DOMAINE:?}
+    CORS_ALLOWED_ORIGINS: https://${DOMAINE:?}
+    FORCER_HTTPS: "true"
+    COOKIE_SECURISE: "true"
+    MFA_OBLIGATOIRE: "true"
+    WORKFLOW_SEPARATION_TACHES: "true"
+    WORKFLOW_VALIDATION_PAR_OM: "false"
+    PAIEMENT_TESTS: "false"
+    MTN_COMPTE: ""
+    INSCRIPTION_OUVERTE: "false"
+    DB_CONNECTION: pgsql
+    DB_HOST: base
+    DB_DATABASE: ordre_mission
+    DB_USERNAME: ordre_mission
+    DB_SAUVEGARDE_USERNAME: ordre_mission_sauvegarde
+    QUEUE_CONNECTION: database
+    CACHE_STORE: database
+    SESSION_DRIVER: file
+    FILESYSTEM_DISK: local
+    # Hors du volume : après un retour, un gabarit compilé par la version annulée resterait en service.
+    VIEW_COMPILED_PATH: /tmp/vues
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: info
+  volumes:
+    - stockage:/srv/app/storage
+  depends_on:
+    base: { condition: service_healthy }
+
+services:
+  base:
+    <<: *journaux
+    image: postgres:16
+    restart: unless-stopped
+    env_file:
+      - { path: base.env, format: raw }
+    environment:
+      # Mot de passe du superutilisateur : aléatoire et inconnu de tous. Il ne se connecte que depuis ce conteneur.
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+    volumes:
+      - base:/var/lib/postgresql/data
+      - ./images/comptes.sh:/docker-entrypoint-initdb.d/10-comptes.sh:ro
+    healthcheck:
+      # Par le réseau : pendant le premier démarrage, la base ne répond encore que localement.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "ordre_mission"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    <<: *app
+    build: { context: .., dockerfile: deploiement/Dockerfile, target: app }
+
+  file:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "--queue=paiements,etats,default", "--tries=3", "--max-time=3600"]
+    # Laisse finir l'ordre de paiement en cours.
+    stop_grace_period: 90s
+
+  planificateur:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+
+  web:
+    <<: *journaux
+    image: ordre-mission-web:${VERSION:-locale}
+    build: { context: .., dockerfile: deploiement/Dockerfile, target: web }
+    restart: unless-stopped
+    environment:
+      DOMAINE: ${DOMAINE:?}
+      OPTIONS_CADDY: ${OPTIONS_CADDY:-}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - certificats:/data
+    depends_on: [app]
+
+volumes:
+  base:
+  stockage:
+  certificats:

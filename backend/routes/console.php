@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\Battement;
+use App\Support\Sante;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -29,3 +31,10 @@ Schedule::command('sanctum:prune-expired --hours=24')
 
 // Paiements confiés à un prestataire : relit ceux qui restent en suspens.
 Schedule::command('paiements:suivre')->everyMinute()->withoutOverlapping(10)->onOneServer();
+
+// Signes de vie lus par /up (surveillance extérieure), et anomalies écrites à l'exploitant.
+Schedule::call(function () {
+    Sante::battre('planificateur');
+    Battement::dispatch();
+})->name('battement')->everyMinute();
+Schedule::command('plateforme:sante --alerter')->everyTenMinutes()->onOneServer();

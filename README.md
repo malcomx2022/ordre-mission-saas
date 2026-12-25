@@ -72,6 +72,7 @@ Recette sur l'API réelle et sauvegarde : [`scripts/recette`](scripts/recette/RE
 
 ## Documentation
 
+- [Préparer et conduire le pilote](docs/pilote.md) : mise en ligne sur un serveur, exploitation, incidents
 - [Installation et exploitation](docs/installation.md)
 - [Le parcours d'une mission](docs/parcours-mission.md)
 - [Du terrain au dossier clos](docs/terrain-finance.md) : présence, dépenses, liquidation, rapprochement, clôture
