@@ -31,6 +31,7 @@ export const NAVIGATION: NavGroup[] = [
     title: 'Plateforme',
     items: [
       { label: 'Organisations', icon: 'briefcase', to: '/plateforme/organisations', permission: 'plateforme.gerer' },
+      { label: 'Offres et abonnements', icon: 'credit-card', to: '/plateforme/abonnements', permission: 'plateforme.gerer' },
       { label: 'Sauvegardes', icon: 'shield', to: '/plateforme/sauvegardes', permission: 'plateforme.gerer' },
       { label: "Journal de l'exploitant", icon: 'clock', to: '/plateforme/journal', permission: 'plateforme.gerer' },
     ],
@@ -94,6 +95,7 @@ export const NAVIGATION: NavGroup[] = [
         children: [
           { label: 'Générer MTN', icon: '', to: '/paiements/mtn', permission: 'paiements.generer' },
           { label: 'Générer Moov', icon: '', to: '/paiements/moov', permission: 'paiements.generer' },
+          { label: 'Transmissions', icon: '', to: '/paiements/transmissions', permission: 'paiements.consulter' },
           { label: 'Statuts', icon: '', to: '/paiements/statuts', permission: 'paiements.consulter' },
           { label: 'Régularisations', icon: '', to: '/paiements/regularisations', permission: 'paiements.consulter' },
           { label: 'Historique', icon: '', to: '/paiements/historique', permission: 'paiements.consulter' },
@@ -101,6 +103,7 @@ export const NAVIGATION: NavGroup[] = [
         ],
       },
       { label: 'Preuves de mission', icon: 'paperclip', to: '/preuves', permission: 'paiements.preuves' },
+      { label: 'Comptabilité', icon: 'calculator', to: '/comptabilite', permission: 'comptabilite.exporter' },
       {
         label: 'Barèmes', icon: 'calculator', to: '/taux', permission: 'baremes.consulter',
         children: [
@@ -135,6 +138,7 @@ export const NAVIGATION: NavGroup[] = [
           { label: 'Matrice des permissions', icon: '', to: '/admin/roles', permission: 'utilisateurs.gerer' },
         ],
       },
+      { label: 'Abonnement', icon: 'credit-card', to: '/admin/abonnement', permission: 'utilisateurs.gerer' },
       { label: 'Référentiels', icon: 'list', to: '/admin/referentiels', permission: 'referentiels.gerer' },
       { label: 'Circuit d’approbation', icon: 'check-square', to: '/admin/circuit', permission: 'circuits.gerer' },
       { label: 'Modèles d’ordre', icon: 'file-text', to: '/admin/modeles-ordre', permission: 'modeles.gerer' },
@@ -142,6 +146,7 @@ export const NAVIGATION: NavGroup[] = [
       {
         label: 'Paramètres', icon: 'settings', to: '/admin/parametres', permission: 'parametres.gerer',
         children: [
+          { label: 'Prestataire de paiement', icon: '', to: '/admin/prestataire-paiement', permission: 'parametres.gerer' },
           { label: 'Messagerie', icon: '', to: '/admin/email', permission: 'parametres.gerer' },
         ],
       },

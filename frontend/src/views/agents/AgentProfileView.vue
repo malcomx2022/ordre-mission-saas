@@ -25,6 +25,8 @@ const PERMISSION_LABELS: Partial<Record<Permission, string>> = {
   'paiements.generer': 'Générer les fichiers de paiement',
   'paiements.confirmer': 'Confirmer les paiements',
   'paiements.preuves': 'Vérifier les preuves de mission',
+  'paiements.transmettre': 'Transmettre un lot au prestataire de paiement',
+  'comptabilite.exporter': 'Exporter les écritures comptables',
   'baremes.consulter': 'Consulter le barème',
   'baremes.modifier': 'Modifier le barème',
   'rapports.consulter': 'Consulter les rapports',

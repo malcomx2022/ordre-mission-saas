@@ -1,3 +1,4 @@
+import { REPONSES_FINANCE } from './donnees-finance'
 import { PASSAGES_CARNET, PRESENCE_CARNET, REPONSES_TERRAIN } from './donnees-terrain'
 
 /** Réponses de l'API pour les écrans du lot 1 : libellés longs, afin d'éprouver la mise en page. */
@@ -68,7 +69,7 @@ const CIRCUIT_ETAPES = [
 const CONTENU = { titre: 'ORDRE DE MISSION', numerotation: 'N° {NUMERO}/{SIGLE}/{ANNEE}', blocs: ['mission', 'missionnaire'], champs_obligatoires: ['contexte'], mentions: null }
 
 export const REPONSES_MISSION: Record<string, unknown> = {
-  ...REPONSES_TERRAIN,
+  ...REPONSES_TERRAIN, ...REPONSES_FINANCE,
   '/api/referentiels': { data: REFERENTIELS },
   '/api/referentiels/categories': { data: REFERENTIELS.categories },
   '/api/demandes': { data: [DEMANDE, { ...DEMANDE, id: 6, type: 'AVENANT', statut: 'A_CORRIGER', etape_courante: null }], meta: { current_page: 1, last_page: 3, per_page: 20, total: 42 } },

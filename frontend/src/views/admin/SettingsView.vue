@@ -227,7 +227,8 @@ async function saveAll() {
           <h3 class="text-base font-display font-bold text-gray-800 mb-2">Configuration des paiements</h3>
           <p class="text-[12px] text-gray-500 font-body mb-5">
             L'application <strong>génère les fichiers</strong> de paiement (MTN <code>.txt</code>, Moov <code>.xlsx</code>)
-            à déposer sur les plateformes des opérateurs, puis lit leur relevé ; elle ne se connecte à aucune API opérateur. Un opérateur
+            à déposer sur les plateformes des opérateurs, puis lit leur relevé. Pour payer sans fichier, reliez un
+            <router-link to="/admin/prestataire-paiement" class="underline text-marque-600">prestataire de paiement</router-link>. Un opérateur
             <strong>désactivé</strong> n'est plus ouvert à la génération de fichiers (l'aperçu reste consultable ; les lots
             déjà générés peuvent toujours être confirmés ou passés en erreur).
           </p>

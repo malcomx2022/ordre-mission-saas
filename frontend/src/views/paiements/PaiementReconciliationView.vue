@@ -24,7 +24,7 @@ onMounted(charger)
           <li>Téléchargez le relevé que l’opérateur rend, puis importez-le ici.</li>
           <li>L’application propose payé ou échec ; vous décidez de chaque versement.</li>
         </ol>
-        <p class="text-xs text-gray-500 font-body mt-3">L’application ne se connecte à aucun opérateur et ne règle rien d’elle-même. Sans relevé, un lot se confirme toujours à la main.</p>
+        <p class="text-xs text-gray-500 font-body mt-3">Un lot transmis à un prestataire de paiement n’a pas besoin de relevé : il se suit dans <router-link to="/paiements/transmissions" class="underline">Transmissions</router-link>. Sans relevé, un lot se confirme toujours à la main.</p>
       </AppCard>
       <EcranListe :echec="echec" :loading="loading" :vide="!lots.length" texte-vide="Aucun lot n’attend de confirmation." @recharger="charger">
         <ul class="space-y-3">

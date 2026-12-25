@@ -7,10 +7,11 @@ import PaiementStatusBadge from '@/components/paiements/PaiementStatusBadge.vue'
 import { paiementsService } from '@/services/paiements'
 import { useToast } from '@/composables/useToast'
 import { useAuth } from '@/composables/useAuth'
-import type { LotPaiement } from '@/types'
+import { prestatairesService } from '@/services/finance'
+import type { LotPaiement, Operateur } from '@/types'
 
 const toast = useToast()
-const { canGenererPaiements, canConfirmerPaiements } = useAuth()
+const { can, canGenererPaiements, canConfirmerPaiements } = useAuth()
 
 const lots = ref<LotPaiement[]>([])
 const loading = ref(true)
@@ -44,6 +45,17 @@ async function load() {
 watch([filterOperateur, filterStatut, filterTranche], () => { currentPage.value = 1; load() })
 onMounted(load)
 
+// Un prestataire actif pour l'opérateur du lot : il peut partir sans passer par un fichier.
+const operateursRelies = ref<Operateur[]>([])
+onMounted(async () => {
+  if (!can('paiements.transmettre')) return
+  try {
+    operateursRelies.value = (await prestatairesService.actifs()).flatMap((c) => c.operateurs)
+  } catch {
+    // Le dépôt du fichier reste possible.
+  }
+})
+
 function changePage(p: number) { currentPage.value = p; load() }
 
 async function telecharger(lot: LotPaiement) {
@@ -76,6 +88,7 @@ async function telecharger(lot: LotPaiement) {
         <select v-model="filterStatut" class="border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-body focus:outline-none focus:border-marque-500">
           <option value="">Tous statuts</option>
           <option value="GENERE">Généré</option>
+          <option value="TRANSMIS">Transmis</option>
           <option value="CONFIRME">Confirmé</option>
           <option value="ERREUR">Erreur</option>
         </select>
@@ -112,8 +125,9 @@ async function telecharger(lot: LotPaiement) {
               <td class="px-5 py-3"><PaiementStatusBadge :statut="lot.statut" /></td>
               <td class="whitespace-nowrap px-5 py-3 font-body text-gray-500 text-xs">{{ lot.genere_le ? new Date(lot.genere_le).toLocaleDateString('fr-FR') : '—' }}</td>
               <td class="px-5 py-3">
-                <button v-if="lot.nom_fichier" class="min-h-10 lg:min-h-0 text-marque-600 hover:underline text-xs font-display font-semibold" @click="telecharger(lot)">Télécharger</button>
+                <button v-if="lot.nom_fichier && !lot.transmis_le" class="min-h-10 lg:min-h-0 text-marque-600 hover:underline text-xs font-display font-semibold" @click="telecharger(lot)">Télécharger</button>
                 <router-link v-if="lot.statut === 'GENERE' && canConfirmerPaiements()" :to="`/paiements/lots/${lot.id}/rapprochement`" class="ml-3 min-h-10 lg:min-h-0 inline-flex items-center text-marque-600 hover:underline text-xs font-display font-semibold">Rapprocher</router-link>
+                <router-link v-if="lot.transmis_le || (lot.statut === 'GENERE' && operateursRelies.includes(lot.operateur))" :to="`/paiements/lots/${lot.id}/transmission`" class="ml-3 min-h-10 lg:min-h-0 inline-flex items-center text-marque-600 hover:underline text-xs font-display font-semibold">{{ lot.transmis_le ? 'Suivre' : 'Transmettre' }}</router-link>
               </td>
             </tr>
           </tbody>

@@ -24,11 +24,12 @@ const PERMISSIONS = [
   'demandes.creer', 'demandes.consulter', 'demandes.approuver', 'carnet.consulter', 'comptes_rendus.valider',
   'referentiels.gerer', 'circuits.gerer', 'modeles.gerer',
   'presences.valider', 'liquidations.consulter', 'depenses.verifier', 'liquidations.valider',
+  'paiements.transmettre', 'comptabilite.exporter',
 ]
 const USER = { id: 1, name: 'Admin SUPER', email: 'superadmin@demo.test', role: 'SUPER_ADMIN', must_change_password: false }
 
 /** Écrans de l'exploitant de la plateforme (compte hors organisation). */
-const PLATEFORME = ['/plateforme/organisations', '/plateforme/sauvegardes', '/plateforme/journal']
+const PLATEFORME = ['/plateforme/organisations', '/plateforme/sauvegardes', '/plateforme/journal', '/plateforme/abonnements']
 const EXPLOITANT = { ...USER, name: 'Exploitant', role: 'EXPLOITANT' }
 const ORGANISATIONS = [
   { id: 1, code: 'agence-de-demonstration-nord', nom: 'Agence de Démonstration du Nord', sigle: 'ADN', actif: true, suspendue_le: null, created_at: '2026-12-01T08:00:00Z', nb_comptes: 11 },
@@ -52,6 +53,7 @@ const CONNECTES = [
   '/admin/invitations', '/admin/referentiels', '/admin/circuit', '/admin/modeles-ordre',
   '/carnet', '/demandes', '/demandes/toutes', '/demandes/a-approuver', '/demandes/nouvelle', '/delegations', '/comptes-rendus',
   '/presences', '/presences/codes', '/depenses', '/liquidations', '/dossiers',
+  '/paiements/transmissions', '/comptabilite', '/admin/prestataire-paiement', '/admin/abonnement',
 ]
 
 /**
@@ -89,8 +91,15 @@ const DETAILS: Record<string, string> = {
   '/dossiers': 'point(s) à régler',
   '/dossiers/9': 'TX-2026-00000981',
   '/paiements/lots/4/rapprochement': 'Absent du relevé.',
+  '/paiements/transmissions': 'Sans réponse depuis plus d’une journée',
+  '/paiements/lots/4/transmission': 'FP-2026-00000000000000981',
+  '/paiements/lots/5/transmission': 'Transmettre à FedaPay',
+  '/comptabilite': 'Fichier produit avant la clôture du mois.',
+  '/admin/prestataire-paiement': 'agence-de-demonstration-nord/fedapay',
+  '/admin/abonnement': 'VIREMENT-2026-11-0000000000000981',
+  '/plateforme/abonnements': 'Ancienne offre',
 }
-const PUBLICS_SET = new Set(PUBLICS)
+const HORS_ORGANISATION = new Set([...PUBLICS, ...PLATEFORME])
 
 /**
  * Dette connue : écrans qui débordent encore à une largeur donnée, à corriger par les
@@ -118,7 +127,7 @@ function reponseApi(path: string): unknown {
   if (path.endsWith('/api/auth/me')) return { data: USER }
   if (path.endsWith('/api/auth/me/permissions')) return { data: PERMISSIONS }
   if (path.endsWith('/parametres/part-avance')) return { data: 70 }
-  if (path.endsWith('/parametres/application')) return { data: { nom: 'Ordres de mission', operateurs: { MTN: true, MOOV: true } } }
+  if (path.endsWith('/parametres/application')) return { data: { nom: 'Ordres de mission', operateurs: { MTN: true, MOOV: true }, abonnement: { etat: 'EN_RETARD', fin: '2026-12-14', limite_grace: '2026-12-29' } } }
   if (path.endsWith('/api/ordres/17')) return ORDRE_AMENDE
   if (path.endsWith('/api/ordres/17/preuves')) return PREUVES_ORDRE_AMENDE
   if (path.endsWith('/api/ordres/17/historique')) return HISTORIQUE_ORDRE_AMENDE
@@ -253,7 +262,7 @@ async function debordements(browser: Browser, largeur: number): Promise<string[]
   const resultat: string[] = []
 
   for (const [routes, connecte, exploitant] of [
-    [PUBLICS, false, false], [[...new Set([...CONNECTES, ...Object.keys(DETAILS).filter((d) => !PUBLICS_SET.has(d))])], true, false], [PLATEFORME, true, true],
+    [PUBLICS, false, false], [[...new Set([...CONNECTES, ...Object.keys(DETAILS).filter((d) => !HORS_ORGANISATION.has(d))])], true, false], [PLATEFORME, true, true],
   ] as const) {
     const context = await browser.newContext({ viewport: { width: largeur, height: 800 } })
     const page = await context.newPage()

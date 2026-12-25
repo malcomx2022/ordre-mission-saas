@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppSidebar from './AppSidebar.vue'
 import AppTopBar from './AppTopBar.vue'
+import BandeauAbonnement from './BandeauAbonnement.vue'
 
 defineProps<{
   title: string
@@ -22,6 +23,7 @@ defineProps<{
         </template>
       </AppTopBar>
       <div class="p-4 sm:p-6">
+        <BandeauAbonnement />
         <slot />
       </div>
     </main>

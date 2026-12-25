@@ -44,6 +44,7 @@ const MODULES: { nom: string; prefixes: string[] }[] = [
   { nom: 'Personnel', prefixes: ['personnel.'] },
   { nom: 'Ordres de mission', prefixes: ['om.'] },
   { nom: 'Paiements', prefixes: ['paiements.'] },
+  { nom: 'Comptabilité', prefixes: ['comptabilite.'] },
   { nom: 'Barème', prefixes: ['baremes.'] },
   { nom: 'Rapports', prefixes: ['rapports.'] },
   { nom: 'Administration', prefixes: ['audit.', 'utilisateurs.', 'superadmins.', 'parametres.', 'roles.'] },
@@ -64,6 +65,8 @@ const LIBELLES: Record<string, string> = {
   'paiements.generer': 'Générer les fichiers MTN / Moov',
   'paiements.confirmer': 'Confirmer un dépôt effectué',
   'paiements.preuves': 'Vérifier les preuves de mission (reliquat)',
+  'paiements.transmettre': 'Transmettre un lot au prestataire de paiement',
+  'comptabilite.exporter': 'Exporter les écritures comptables',
   'baremes.consulter': 'Consulter le barème',
   'baremes.modifier': 'Modifier le barème',
   'rapports.consulter': 'Consulter les rapports',
@@ -301,7 +304,7 @@ onMounted(charger)
           Le super administrateur a accès implicite à tout (colonne verrouillée) ; les clés
           <code>superadmins.gerer</code>, <code>parametres.gerer</code> et <code>roles.gerer</code>
           lui restent exclusives. Un profil qui valide l’état (<code>om.approuver</code>) ne peut pas
-          aussi générer ou confirmer les paiements (séparation ordonnateur/payeur).
+          aussi générer, transmettre ou confirmer les paiements (séparation ordonnateur/payeur).
         </p>
       </AppCard>
 

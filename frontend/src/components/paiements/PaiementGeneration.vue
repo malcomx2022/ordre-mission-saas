@@ -38,10 +38,12 @@ const fmt = (v: number) => v.toLocaleString('fr-FR')
 const extension = computed(() => (operateur.value === 'MTN' ? '.txt' : '.xlsx'))
 const confirme = computed(() => lot.value?.statut === 'CONFIRME')
 // Dernier lot confirmé ET rien de nouveau à payer : la sélection est soldée.
-const solde = computed(() => confirme.value && !apercu.value?.nb_lignes)
+// Un lot transmis est figé comme un lot confirmé : la suite part dans un lot complémentaire.
+const fige = computed(() => confirme.value || lot.value?.statut === 'TRANSMIS')
+const solde = computed(() => fige.value && !apercu.value?.nb_lignes)
 // Dernier lot confirmé mais des versements devenus payables depuis : le serveur
 // les met dans un lot complémentaire (séquence suivante), sans réécrire le lot confirmé.
-const complementaire = computed(() => confirme.value && !solde.value)
+const complementaire = computed(() => fige.value && !solde.value)
 // Opérateur désactivé dans Paramètres › Paiements : aperçu consultable, génération refusée.
 const operateurFerme = computed(() => apercu.value?.operateur_actif === false)
 // Payeur non bénéficiaire : le compte connecté figure dans ce lot (le serveur refuse aussi).
@@ -314,7 +316,8 @@ async function marquerErreur() {
           {{ apercu.avance_non_versee }} reliquat(s) retenu(s) : l’avance de l’OM n’est pas encore versée. Générez et confirmez d’abord le lot d’avance.
         </div>
         <div v-if="!apercu.nb_lignes" class="text-center text-gray-400 font-body py-6">
-          <span v-if="confirme">Tous les versements de ce lot sont confirmés (rien à régénérer).</span>
+          <span v-if="lot?.statut === 'TRANSMIS'">Ce lot est chez le prestataire de paiement : <router-link :to="`/paiements/lots/${lot.id}/transmission`" class="font-semibold underline text-marque-600">suivre ses paiements</router-link>.</span>
+          <span v-else-if="confirme">Tous les versements de ce lot sont confirmés (rien à régénérer).</span>
           <span v-else>Aucun versement éligible pour cette sélection.</span>
         </div>
         <div v-else>
@@ -350,7 +353,7 @@ async function marquerErreur() {
       <!-- Actions -->
       <div class="flex flex-wrap items-center justify-end gap-3 mt-5 pt-4 border-t border-gray-100">
         <template v-if="solde">
-          <span class="text-sm font-display font-semibold text-green-600">Lot confirmé — réinclusion bloquée (anti-double-paiement).</span>
+          <span class="text-sm font-display font-semibold text-green-600">Lot {{ confirme ? 'confirmé' : 'transmis' }} — réinclusion bloquée (anti-double-paiement).</span>
         </template>
         <template v-else>
           <AppButton v-if="lot?.statut === 'GENERE'" variant="outline" :loading="action" :disabled="chargement" @click="marquerErreur">Marquer en erreur</AppButton>

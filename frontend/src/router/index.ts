@@ -88,6 +88,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { auth: true, permission: 'plateforme.gerer' },
   },
   {
+    path: '/plateforme/abonnements',
+    name: 'plateforme-abonnements',
+    component: () => import('@/views/plateforme/AbonnementsView.vue'),
+    meta: { auth: true, permission: 'plateforme.gerer' },
+  },
+  {
     path: '/plateforme/journal',
     name: 'plateforme-journal',
     component: () => import('@/views/plateforme/JournalView.vue'),
@@ -363,6 +369,36 @@ export const routes: RouteRecordRaw[] = [
     name: 'paiement-mtn',
     component: () => import('@/views/paiements/PaiementMtnView.vue'),
     meta: { auth: true, permission: 'paiements.generer' },
+  },
+  {
+    path: '/paiements/transmissions',
+    name: 'paiement-transmissions',
+    component: () => import('@/views/paiements/TransmissionsView.vue'),
+    meta: { auth: true, permission: 'paiements.consulter' },
+  },
+  {
+    path: '/paiements/lots/:id(\\d+)/transmission',
+    name: 'paiement-transmission',
+    component: () => import('@/views/paiements/TransmissionLotView.vue'),
+    meta: { auth: true, permission: 'paiements.consulter' },
+  },
+  {
+    path: '/comptabilite',
+    name: 'comptabilite',
+    component: () => import('@/views/comptabilite/ComptabiliteView.vue'),
+    meta: { auth: true, permission: 'comptabilite.exporter' },
+  },
+  {
+    path: '/admin/prestataire-paiement',
+    name: 'prestataire-paiement',
+    component: () => import('@/views/admin/PrestatairePaiementView.vue'),
+    meta: { auth: true, permission: 'parametres.gerer' },
+  },
+  {
+    path: '/admin/abonnement',
+    name: 'abonnement',
+    component: () => import('@/views/admin/AbonnementView.vue'),
+    meta: { auth: true, permission: 'utilisateurs.gerer' },
   },
   {
     path: '/paiements/statuts',

@@ -6,7 +6,7 @@ export type TrancheVersement = 'AVANCE' | 'RELIQUAT'
 // A_RECOUVRER / RECOUVRE : régularisation d'un trop-perçu (reliquat négatif après
 // amendement) — retenue sur salaire, jamais un fichier de paiement Mobile Money.
 export type StatutVersement = 'EN_ATTENTE' | 'GENERE' | 'CONFIRME' | 'ANNULE' | 'A_RECOUVRER' | 'RECOUVRE'
-export type StatutLot = 'GENERE' | 'CONFIRME' | 'ERREUR'
+export type StatutLot = 'GENERE' | 'TRANSMIS' | 'CONFIRME' | 'ERREUR'
 
 export interface Versement {
   id: number
@@ -39,6 +39,10 @@ export interface LotPaiement {
   genere_par?: number | null
   confirme_le?: string | null
   confirme_par?: number | null
+  /** Confié au prestataire de paiement : lot figé, son fichier ne se dépose plus. */
+  transmis_le?: string | null
+  transmis_par?: string | null
+  prestataire?: string | null
   created_at?: string
   updated_at?: string
 }

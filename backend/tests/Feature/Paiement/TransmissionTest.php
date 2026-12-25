@@ -207,6 +207,14 @@ it('ne réécrit jamais un lot passé chez le prestataire, même clos en erreur'
     expect($lot2->id)->not->toBe($lot->id)->and($lot2->sequence)->toBe(2);
 });
 
+it('ne laisse plus télécharger le fichier d’un lot transmis : déposé chez l’opérateur, il paierait une seconde fois', function () {
+    $lot = lotGenere($this);
+    $this->actingAs($this->finance)->get("/api/paiements/lots/{$lot->id}/download")->assertOk();
+    transmettre($this, $lot);
+    $this->actingAs($this->finance)->getJson("/api/paiements/lots/{$lot->id}/download")->assertUnprocessable();
+    expect($this->feda->total('0190000001'))->toBe(1000);
+});
+
 it('relit l’instruction précédente avant de payer de nouveau', function () {
     $this->feda->issue = 'failed';
     $lot = lotGenere($this);

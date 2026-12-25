@@ -42,6 +42,7 @@ const MODULES: { nom: string; prefixes: string[] }[] = [
   { nom: 'Personnel', prefixes: ['personnel.'] },
   { nom: 'Ordres de mission', prefixes: ['om.'] },
   { nom: 'Paiements', prefixes: ['paiements.'] },
+  { nom: 'Comptabilité', prefixes: ['comptabilite.'] },
   { nom: 'Barème', prefixes: ['baremes.'] },
   { nom: 'Rapports', prefixes: ['rapports.'] },
   { nom: 'Administration', prefixes: ['audit.', 'utilisateurs.', 'superadmins.', 'parametres.', 'roles.'] },
@@ -62,6 +63,8 @@ const LIBELLES: Record<string, string> = {
   'paiements.generer': 'Générer les fichiers MTN / Moov',
   'paiements.confirmer': 'Confirmer un dépôt effectué',
   'paiements.preuves': 'Vérifier les preuves de mission (reliquat)',
+  'paiements.transmettre': 'Transmettre un lot au prestataire de paiement',
+  'comptabilite.exporter': 'Exporter les écritures comptables',
   'baremes.consulter': 'Consulter le barème',
   'baremes.modifier': 'Modifier le barème',
   'rapports.consulter': 'Consulter les rapports',
@@ -242,7 +245,7 @@ onMounted(charger)
             Colonne « Profil » = droits hérités du rôle. Une case cochée hors profil = <strong>accordé</strong> ;
             une case du profil décochée = <strong>retiré</strong>. Les clés réservées au super administrateur
             ne sont pas attribuables ; un utilisateur qui valide l'état (<code>om.approuver</code>) ne peut pas
-            aussi générer/confirmer les paiements.
+            aussi générer, transmettre ou confirmer les paiements.
           </p>
         </AppCard>
 

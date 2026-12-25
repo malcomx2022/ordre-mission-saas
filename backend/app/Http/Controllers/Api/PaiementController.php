@@ -111,6 +111,8 @@ class PaiementController extends Controller
     /** Re-télécharge le fichier d'un lot déjà généré. */
     public function download(LotPaiement $lot)
     {
+        // Déposé aussi chez l'opérateur, ce fichier paierait une seconde fois.
+        abort_if($lot->transmis_le !== null, 422, 'Ce lot est confié au prestataire de paiement : son fichier ne se dépose plus chez l’opérateur.');
         abort_unless($lot->nom_fichier && Storage::disk('local')->exists($lot->nom_fichier), 404, 'Fichier introuvable.');
 
         return Storage::disk('local')->download($lot->nom_fichier, basename($lot->nom_fichier));

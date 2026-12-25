@@ -12,6 +12,7 @@ type Variant = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 const config: Record<string, { variant: Variant; label: string }> = {
   EN_ATTENTE: { variant: 'warning', label: 'En attente' },
   GENERE: { variant: 'info', label: 'Généré' },
+  TRANSMIS: { variant: 'warning', label: 'Transmis' },
   CONFIRME: { variant: 'success', label: 'Confirmé' },
   ERREUR: { variant: 'danger', label: 'Erreur' },
   ANNULE: { variant: 'neutral', label: 'Annulé' },

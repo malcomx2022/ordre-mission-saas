@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { api } from '@/services/http'
 import { appliquerTheme } from '@/utils/theme'
-import type { Organisation } from '@/types'
+import type { AlerteAbonnement, Organisation } from '@/types'
 
 /**
  * Validation OM par OM ouverte côté serveur (WORKFLOW_VALIDATION_PAR_OM) ? Ouverte
@@ -12,6 +12,9 @@ export const validationParOm = ref(true)
 
 /** Identité de l'organisation connectée ; null hors session et chez l'exploitant. */
 export const organisation = ref<Organisation | null>(null)
+
+/** Abonnement en retard ou échu ; null quand il n'y a rien à faire. */
+export const alerteAbonnement = ref<AlerteAbonnement | null>(null)
 
 /** Titre de l'onglet hors organisation (index.html). */
 const TITRE = 'Ordres de mission'
@@ -35,6 +38,7 @@ export async function chargerApplication(): Promise<void>
       organisation.value = data.data.organisation as Organisation
       appliquerTheme(organisation.value.couleur)
     }
+    alerteAbonnement.value = data?.data?.abonnement ?? null
     if (typeof data?.data?.validation_par_om === 'boolean') validationParOm.value = data.data.validation_par_om
   } catch {
     // Titre par défaut (index.html) conservé.
@@ -45,6 +49,7 @@ export async function chargerApplication(): Promise<void>
 export function oublierApplication(): void
 {
   organisation.value = null
+  alerteAbonnement.value = null
   validationParOm.value = true
   document.title = TITRE
   appliquerTheme(null)

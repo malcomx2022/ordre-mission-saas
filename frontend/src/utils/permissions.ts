@@ -10,6 +10,7 @@ export type Permission =
   | 'om.consulter' | 'om.retranscrire' | 'om.valider' | 'om.numeroter'
   | 'om.viser' | 'om.approuver' | 'om.rejeter'
   | 'paiements.consulter' | 'paiements.generer' | 'paiements.confirmer' | 'paiements.preuves'
+  | 'paiements.transmettre' | 'comptabilite.exporter'
   | 'baremes.consulter' | 'baremes.modifier'
   | 'rapports.consulter'
   | 'audit.consulter'
@@ -32,6 +33,7 @@ export const TOUTES_PERMISSIONS: Permission[] = [
   'om.consulter', 'om.retranscrire', 'om.valider', 'om.numeroter',
   'om.viser', 'om.approuver', 'om.rejeter',
   'paiements.consulter', 'paiements.generer', 'paiements.confirmer', 'paiements.preuves',
+  'paiements.transmettre', 'comptabilite.exporter',
   'baremes.consulter', 'baremes.modifier',
   'rapports.consulter',
   'audit.consulter',
@@ -64,6 +66,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'paiements.generer': 'Générer les fichiers de paiement',
   'paiements.confirmer': 'Confirmer les paiements',
   'paiements.preuves': 'Vérifier les preuves de mission',
+  'paiements.transmettre': 'Transmettre un lot au prestataire de paiement',
+  'comptabilite.exporter': 'Exporter les écritures comptables',
   'baremes.consulter': 'Consulter le barème',
   'baremes.modifier': 'Modifier le barème',
   'rapports.consulter': 'Consulter les rapports',
@@ -115,7 +119,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'dashboard.consulter',
     'personnel.consulter',
     'om.consulter',
-    'paiements.consulter', 'paiements.generer', 'paiements.confirmer', 'paiements.preuves',
+    'paiements.consulter', 'paiements.generer', 'paiements.confirmer', 'paiements.preuves', 'paiements.transmettre', 'comptabilite.exporter',
     'baremes.consulter',
     'rapports.consulter',
     'demandes.creer', 'demandes.consulter', 'carnet.consulter',
@@ -126,7 +130,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'dashboard.consulter',
     'personnel.consulter',
     'om.consulter', 'om.numeroter', 'om.viser', 'om.rejeter',
-    'paiements.consulter',
+    'paiements.consulter', 'comptabilite.exporter',
     'baremes.consulter',
     'rapports.consulter',
     'audit.consulter',
