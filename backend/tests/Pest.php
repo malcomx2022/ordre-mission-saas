@@ -8,11 +8,14 @@ use App\Models\User;
 use App\Support\Organisations\Contexte;
 use App\Support\Parametres;
 use App\Support\Permissions;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class)->in('Feature');
 uses(TestCase::class)->in('Unit');
+// Verrous : une seconde session ne voit que des données validées, donc pas de transaction englobante.
+uses(TestCase::class, DatabaseTruncation::class)->in('Verrou');
 
 /**
  * Preuves de mission : justifie le reliquat de chaque OM de la mission (une

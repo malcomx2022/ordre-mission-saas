@@ -60,7 +60,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->cloisonner();
 
-        // Durée de session (Paramètres › Sécurité) : quand elle est réglée, elle remplace
+        // Durée de session (réglage de l’organisation) : quand elle est réglée, elle remplace
         // SANCTUM_EXPIRATION — un jeton expire N minutes après la connexion, que la durée
         // soit plus courte ou plus longue. Non réglée : la validité calculée par Sanctum.
         Sanctum::authenticateAccessTokensUsing(function ($jeton, bool $valide): bool {

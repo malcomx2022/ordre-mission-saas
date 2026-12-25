@@ -124,7 +124,7 @@ async function main() {
     ['lecteur', 'GET', '/paiements/lots'], ['gestion', 'POST', '/paiements/lots/generer'],
     ['finance', 'POST', '/missions'], ['finance', 'POST', '/agents'], ['dg', 'POST', '/paiements/lots/generer'],
     ['admin', 'GET', '/admin/settings'], ['admin', 'PUT', '/admin/roles/LECTEUR/permissions'],
-    ['admin', 'POST', '/admin/backups'], ['finance', 'GET', '/admin/users'],
+    ['superadmin', 'POST', '/plateforme/backups'], ['superadmin', 'GET', '/plateforme/organisations'], ['finance', 'GET', '/admin/users'],
     ['daf', 'POST', '/ordres/1/valider'], ['lecteur', 'POST', '/ordres/1/amender'],
   ]
   await verifierInterdits(interdits)
@@ -158,7 +158,7 @@ async function main() {
   const om2 = await omParReference(ref(2))
   egal('INDICE_SUP_800 × 3 j journée complète : 135 000 = 94 500 + 40 500', [om1.nb_jours, om1.montant_total, om1.avance, om1.reliquat], [3, 135000, 94500, 40500])
   egal('CAV payé selon SA catégorie (INDICE_400_799 : 35 000 × 3)', [om2.categorie, om2.montant_total, om2.avance, om2.reliquat], ['INDICE_400_799', 105000, 73500, 31500])
-  refus('doublon système externe refusé', await post('gestion', '/missions', { ...corps, ordres: [corps.ordres[0]] }), `La référence de l'OM ${ref(1)} existe déjà (doublon interdit).`)
+  refus('doublon système externe refusé', await post('gestion', '/missions', { ...corps, ordres: [corps.ordres[0]] }), `La référence de l’OM ${ref(1)} existe déjà (doublon interdit).`)
 
   // ── 5. Verrou de paiement et circuit de l'état ────────────────────────────
   section('Verrou de paiement, ordre du circuit, rejet et numéro unique')

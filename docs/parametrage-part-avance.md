@@ -4,7 +4,7 @@
 
 La répartition **avance / reliquat** d'un per diem, jusque-là figée à **70 % / 30 %**,
 est désormais **entièrement paramétrable** par un SUPER_ADMIN. La valeur
-(`partAvance`, entier 0–100) est stockée dans `settings.json` ; le reliquat s'en déduit
+(`partAvance`, entier 0–100) est enregistrée dans les réglages de l'organisation ; le reliquat s'en déduit
 (`100 − partAvance`) et absorbe l'arrondi.
 
 > Défaut : **70 %**. Aucun changement de comportement pour une installation existante.
@@ -31,8 +31,7 @@ est désormais **entièrement paramétrable** par un SUPER_ADMIN. La valeur
 - **Écran** : menu *Système* → **Paramètres** (`/admin/parametres`), onglet **Général** →
   *Part de l'avance (%)* (le champ *Part du reliquat* est calculé automatiquement).
 - **Permission** : `parametres.gerer` (SUPER_ADMIN) pour l'écriture.
-- **Stockage** : clé `partAvance` dans `storage/app/settings.json` (fichier, **pas** la
-  base de données).
+- **Stockage** : clé `partAvance` dans la colonne `reglages` de l'organisation : chaque organisation a la sienne.
 - **Validation** : entier de 0 à 100, contrôlé par `SettingsController::update` (422 sinon :
   hors bornes, non entière ou champ vidé). L'écran affiche le motif du refus — « Le pourcentage
   d'avance doit être un entier entre 0 et 100. » (champ `errors` de la réponse, repris par
@@ -41,8 +40,7 @@ est désormais **entièrement paramétrable** par un SUPER_ADMIN. La valeur
   tout » à nouveau (ou recharger la page pour retrouver la part enregistrée).
 - **Enregistrer tout** : le bouton envoie **tous** les onglets de l'écran à la fois (part d'avance,
   exercice, opérateurs, notifications, sécurité, maintenance). Depuis le 28/10/2026, chacun est
-  appliqué par le serveur : relire les autres onglets avant de changer la part (« Forcer HTTPS »
-  seulement si le site répond déjà en `https://`).
+  appliqué par le serveur : relire les autres onglets avant de changer la part.
 
 ## API
 
@@ -63,8 +61,8 @@ est désormais **entièrement paramétrable** par un SUPER_ADMIN. La valeur
   `montant_total` comprend le per diem **et** le transport ; une mission prise en charge
   par un tiers (exonération) donne 0 partout.
 - **Cache serveur** : `Parametres::partAvance()` est mis en cache **60 s**
-  (`parametres.part_avance`), invalidé immédiatement par une écriture via `/settings`. Une
-  modification **manuelle** de `settings.json` prend donc effet au plus tard une minute après.
+  (`parametres.part_avance`), invalidé immédiatement par une écriture via `/settings`. Le cache
+  est propre à chaque organisation.
 - **Application** : le split est **calculé et figé à la retranscription** de l'OM. Un
   changement de réglage ne recalcule pas les OM existants — il s'applique aux OM créés
   ensuite.
@@ -211,11 +209,7 @@ est désormais **entièrement paramétrable** par un SUPER_ADMIN. La valeur
 
 ## Exploitation
 
-- `settings.json` vit dans `storage/app/` : il **n'est pas** dans les sauvegardes de la
-  base (`db:backup`) et une restauration (`db:restore`) ne le modifie pas. Le conserver
-  avec le reste de `storage/` lors d'une mise à jour (ne jamais écraser `storage/`, cf.
-  `docs/runbook-mise-a-jour-cron.md`) et le sauvegarder à part si le réglage diffère de 70.
-  Il porte aussi les autres réglages de *Paramètres* et de *Messagerie*, appliqués depuis le 28/10 :
-  à relire avant une mise à jour (runbook, étape 1).
+- Le réglage est en base, avec les autres réglages de l'organisation : il **est** dans les sauvegardes
+  (`db:backup`) et une restauration le ramène à sa valeur d'alors.
 - Changer la part en cours d'exercice n'a d'effet que sur les OM retranscrits ensuite :
   les états de paiement déjà établis gardent les montants de leurs OM.

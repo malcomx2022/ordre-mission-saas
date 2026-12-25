@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Nuances par défaut (COULEUR_DEFAUT) ; src/utils/theme.ts les remplace par celles de l'organisation. */
+:root {
+  --marque-50: 239 244 247;
+  --marque-100: 215 226 234;
+  --marque-200: 170 194 211;
+  --marque-300: 125 162 188;
+  --marque-400: 76 127 162;
+  --marque-500: 31 95 139;
+  --marque-600: 27 84 122;
+  --marque-700: 22 68 100;
+  --marque-800: 17 52 76;
+  --marque-900: 12 36 53;
+  --marque-950: 8 25 36;
+}
+
+body {
+  font-family: 'DM Sans Variable', sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6,
+button,
+label,
+th {
+  font-family: 'Sora Variable', sans-serif;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.animate-fade-up { animation: fadeUp .6s ease-out both; }
+.animate-fade-in { animation: fadeIn .5s ease-out both; }
+.animate-float { animation: float 6s ease-in-out infinite; }
+
+.delay-100 { animation-delay: .1s; }
+.delay-200 { animation-delay: .2s; }
+.delay-300 { animation-delay: .3s; }
+.delay-400 { animation-delay: .4s; }
+
+.card-hover {
+  transition: all .3s cubic-bezier(.4, 0, .2, 1);
+}
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.08);
+}
+
+.hero-pattern {
+  background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.05) 1px, transparent 0);
+  background-size: 40px 40px;
+}
+
+/* Filet à la couleur de l'organisation (haut de page, avant chaque pied de page). */
+.barre-marque {
+  height: 3px;
+  background: rgb(var(--marque-500));
+}
+
+.bg-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+.sidebar-link {
+  transition: all .2s;
+}
+.sidebar-link:hover {
+  background: rgba(255, 255, 255, .1);
+  transform: translateX(4px);
+}
+.sidebar-link.active {
+  background: rgba(255, 255, 255, .15);
+  border-right: 3px solid rgb(var(--marque-200));
+}
+
+.stat-card {
+  transition: all .3s;
+}
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, .08);
+}
+
+.login-card {
+  animation: fadeUp .6s ease-out;
+}

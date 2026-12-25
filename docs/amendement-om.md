@@ -55,7 +55,7 @@
 > **Livré (Phase 6, docs & démo)** : `docs/circuits-validation.md` §6 — section
 > « avenant » avec **diagramme Mermaid** du cas d'amendement, table des états où
 > l'amendement est permis, garanties d'intégrité et références de tests ;
-> `docs/SCENARIO-DEMO.md` §7 — variante avenant (rallonge → reliquat 171 000 ;
+> `scripts/recette/rejeu-scenario.cjs` — variante avenant (rallonge → reliquat 171 000 ;
 > réduction forte → trop-perçu −54 000 → régularisation) avec le parcours UI.
 >
 > **Livré (document de retenue)** : PDF officiel à remettre à la RH, généré par
@@ -139,16 +139,11 @@
 >   trop court, nombre de jours invalide) sont rédigées en français (`resources/lang/fr/validation.php`) —
 >   en production, elles renvoyaient jusque-là leur clé brute (« validation.min.string »).
 >
-> **Révisé le 29/10/2026 (après la dette)** :
-> - **verrou éprouvé sur un vrai MySQL** : sous SQLite (suite Pest habituelle), `lockForUpdate`
->   n'émet rien ; le verrou de l'amendement n'était donc vérifié que par lecture du code. Le groupe
->   `mysql` (`tests/Mysql/VerrouAmendementTest.php`, job CI *Backend · Pest MySQL*, MySQL 8) le prouve
->   avec une seconde session InnoDB qui joue la signature concurrente : pendant l'amendement, le contrôle
->   de l'état attend ; une signature en cours fait attendre l'amendement, qui échoue à l'expiration de
->   l'attente **sans rien écrire** (OM, versement RELIQUAT et journal intacts), puis passe une fois la
->   signature terminée. Une lecture sans verrou ne bloquerait pas : c'est bien la lecture verrouillante
->   des états (`… for update`) qui attend (§4.3) ;
-> - **recette sur l'API réelle** : `scripts/recette/` rejoue en CI l'avenant de `docs/SCENARIO-DEMO.md` §7
+> **Verrou éprouvé sur PostgreSQL** (`tests/Verrou/VerrouAmendementTest.php`, seconde session concurrente) :
+> pendant l'amendement, une signature de l'état attend ; une signature en cours fait attendre l'amendement,
+> qui échoue à l'expiration **sans rien écrire**, puis passe une fois la signature terminée (§4.3).
+>
+> - **recette sur l'API réelle** : `scripts/recette/` rejoue en CI l'avenant de `scripts/recette/rejeu-scenario.cjs`
 >   (refus tant qu'un fichier attend son dépôt, motif trop court, rallonge, réduction en trop-perçu
 >   −54 000, régularisation, recouvrement) et le circuit par OM (avance confirmée engagée, trop-perçu
 >   → `RECOUVRE`).
@@ -254,8 +249,8 @@ Body: { nb_jours? , lignes? , motif }
   **versement RELIQUAT** (si non `CONFIRME`), journalise `AMEND_OM`, écrit dans
   `om_amendements`. Le tout dans une transaction qui verrouille l'OM puis les états de la
   mission (`lockForUpdate`) ; le verrou des états, que prend aussi chaque signature
-  (`EtatPaiementService::transition`), est éprouvé sur un vrai MySQL
-  (`tests/Mysql/VerrouAmendementTest.php`).
+  (`EtatPaiementService::transition`), est éprouvé avec une session concurrente
+  (`tests/Verrou/VerrouAmendementTest.php`).
 - **Garde-fous** :
   - refus si l'OM est `REJETE` ou `ANNULE` ;
   - refus si un état de tranche est **en cours de signature** (`CONTROLE` / `VISA_DAF`,
@@ -330,7 +325,7 @@ Le PDF de l'OM (`PdfGenerator`) en tient compte :
   amendements ; après un amendement, `GET /api/ordres/:id/pdf/download` régénère le PDF au
   lieu de servir celui d'avant. Elle ne compte pas la **version** de l'application : à une mise à
   jour qui change ce que le PDF imprime (1.3, 1.4), `storage/app/private/ordres/` se vide au
-  déploiement (`docs/runbook-mise-a-jour-cron.md`, étape 6) ;
+  déploiement ;
 - **répartition** (`libellesRepartition`) :
 
   | Situation de l'OM | Libellés |
@@ -372,7 +367,7 @@ trois règles de libellés, par `frontend/src/utils/repartition.ts`, miroir de
 | 9 | Audit | Action `AMEND_OM`. |
 | 10 | Rapports | Réalisé : rapport des trop-perçus (`GET /api/rapports/trop-percus`, à recouvrer vs recouvrés). La distinction per diem initial / ajusté n'est pas faite : les rapports portent les montants courants. |
 | 11 | Idempotence | Garde-fou renforcé : une avance `CONFIRME` n'est **jamais** re-touchée ; aucun amendement tant qu'un versement est `GENERE`. |
-| 12 | Docs | `circuits-validation.md`, guide utilisateur, `SCENARIO-DEMO.md`. |
+| 12 | Docs | `circuits-validation.md`, guide utilisateur. |
 
 ---
 
@@ -430,6 +425,6 @@ Questions de gestion posées au cadrage, et la réponse retenue :
 | PDF de l'OM amendé | `PdfGenerator::donnees()`, `PdfGenerator::libellesRepartition()`, gabarit `pdf.ordre-mission` |
 | Motif d'un refus à l'écran | `frontend/src/composables/useApi.ts` (`getErrorMessage`), tests `refus-motif.spec.ts` ; messages génériques en français `backend/resources/lang/fr/validation.php`, tests `ValidationFrancaisTest` |
 | Endpoints et permissions | `backend/docs/openapi.yaml` (`POST /ordres/{ordre}/amender`, tag *Paiements* pour les régularisations) |
-| Tests | `AmendementOmTest`, `AmendementIntegriteEtatTest`, `AvanceEngageeTest`, `RegularisationTest`, `RapportTropPercusTest`, `OmPdfAmendementTest` ; verrou sur un vrai MySQL : `tests/Mysql/VerrouAmendementTest.php` (groupe `mysql`) |
+| Tests | `AmendementOmTest`, `AmendementIntegriteEtatTest`, `AvanceEngageeTest`, `RegularisationTest`, `RapportTropPercusTest`, `OmPdfAmendementTest` ; verrous : `tests/Verrou/` |
 | Recette sur l'API réelle | `scripts/recette/rejeu-scenario.cjs` (avenant du scénario de démo §7), `scripts/recette/recette-api.cjs` (circuit par OM, trop-perçu → `RECOUVRE`) |
 | Revue d'octobre 2026 | `docs/revue-projet-2026-10.md` (§3 n° 3, §4 *Intégrité des paiements*) |

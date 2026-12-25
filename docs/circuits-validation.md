@@ -13,9 +13,6 @@
 > étape coupable, e-mails par le serveur de *Messagerie*, mode maintenance (§1) ; opérateur fermé à la
 > porte de paiement (§3) ; références (§8). Puis : un refus du circuit (séparation des tâches, numéro
 > de registre) affiche son **motif** à l'écran, et non plus « Donnees invalides. » (§1).
->
-> *Révisé le 29/10/2026 (après la dette)* : le verrou entre un amendement et une signature de l'état
-> (`lockForUpdate`) est désormais éprouvé sur un vrai MySQL, en CI (§6, §8). Circuits inchangés.
 
 ---
 
@@ -288,8 +285,7 @@ flowchart TD
 
 - l'amendement verrouille l'OM puis les états de la mission (`lockForUpdate`) : un
   contrôle concurrent ne peut pas signer l'état entre la garde et la resynchronisation.
-  SQLite n'émettant aucun verrou, c'est éprouvé sur un vrai MySQL (job CI *Backend · Pest MySQL*,
-  `tests/Mysql/VerrouAmendementTest.php`) : pendant un amendement, une signature qui prend l'état
+  C'est éprouvé avec une session concurrente (`tests/Verrou/VerrouAmendementTest.php`) : pendant un amendement, une signature qui prend l'état
   attend ; une signature en cours fait attendre l'amendement, qui, à l'expiration de l'attente,
   échoue sans rien écrire, puis passe une fois la signature terminée ;
 - un état des reliquats en `BROUILLON` (ou `REJETE`) est **resynchronisé
@@ -342,7 +338,7 @@ purge manuelle (`docs/amendement-om.md` §4.6). La clé ne porte pas la **versio
 l'application : quand une mise à jour change ce que le PDF imprime (gabarit en 1.3, heure du Bénin
 en 1.4), le dossier `storage/app/private/ordres/` se vide à la main au déploiement, sans quoi un PDF
 resté en cache n'afficherait pas les mêmes heures de signature que le PDF de l'état, toujours
-régénéré (`docs/runbook-mise-a-jour-cron.md`, étape 6). Tests : `tests/Feature/OmPdfSignaturesEtatTest.php`,
+régénéré. Tests : `tests/Feature/OmPdfSignaturesEtatTest.php`,
 `tests/Feature/OmPdfAmendementTest.php`.
 
 ---
@@ -373,7 +369,7 @@ régénéré (`docs/runbook-mise-a-jour-cron.md`, étape 6). Tests : `tests/Feat
 | Tests — séparation des tâches | `tests/Feature/SeparationTachesTest.php` |
 | Tests — signatures de l'état sur le PDF de l'OM | `tests/Feature/OmPdfSignaturesEtatTest.php` |
 | Tests — amendement & intégrité de l'état | `tests/Feature/AmendementOmTest.php`, `tests/Feature/AmendementIntegriteEtatTest.php` |
-| Tests — verrou amendement ↔ signature (vrai MySQL, groupe `mysql`) | `tests/Mysql/VerrouAmendementTest.php` |
+| Tests — verrou amendement ↔ signature | `tests/Verrou/VerrouAmendementTest.php` |
 | Tests — trop-perçus / régularisations (solde après recouvrement) | `tests/Feature/RegularisationTest.php` |
 | Tests — avance engagée | `tests/Feature/AvanceEngageeTest.php` (circuit par état), `tests/Feature/AmendementOmTest.php` (circuit par OM) |
 | Tests — OM rejeté jamais repêché, versements annulés | `tests/Feature/EtatPaiementTest.php`, `tests/Feature/MissionTest.php` |

@@ -1,0 +1,107 @@
+# Installation et exploitation
+
+Pile : PHP 8.4, PostgreSQL 16 ou plus, Node 22 (construction de l'interface seulement).
+
+## 1. Deux comptes PostgreSQL
+
+Le cloisonnement entre organisations est appliqué par PostgreSQL lui-même (*Row Level Security*).
+Un superutilisateur ou un compte `BYPASSRLS` ignore ces règles **sans le signaler** : le compte de
+l'application ne doit avoir aucun de ces deux privilèges.
+
+```sql
+create role ordre_mission login password '…';
+create role ordre_mission_sauvegarde login bypassrls password '…' in role ordre_mission;
+create database ordre_mission owner ordre_mission;
+```
+
+Le second compte ne sert qu'à `db:backup` et `db:restore`, qui doivent lire toutes les organisations.
+`pg_dump` et `psql` doivent être installés sur le serveur, en version au moins égale à celle de la base.
+
+**PgBouncer.** L'organisation courante est une variable de *session* PostgreSQL, posée au début de
+chaque requête et remise à zéro ensuite. Utilisez le mode `session`. Le mode `transaction` est
+**interdit** : une connexion partagée porterait l'organisation d'une autre requête.
+
+## 2. Serveur
+
+```bash
+cd backend
+composer install --no-dev --optimize-autoloader
+cp .env.example .env
+php artisan key:generate
+```
+
+À régler dans `.env` en production :
+
+| Variable | Valeur |
+|----------|--------|
+| `APP_ENV`, `APP_DEBUG` | `production`, `false` |
+| `APP_URL`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS` | adresses réelles, en `https://` |
+| `DB_*`, `DB_SAUVEGARDE_*` | les deux comptes ci-dessus |
+| `FORCER_HTTPS`, `COOKIE_SECURISE` | `true` |
+| `MFA_OBLIGATOIRE` | `true` |
+| `WORKFLOW_SEPARATION_TACHES`, `WORKFLOW_VALIDATION_PAR_OM` | `true`, `false` |
+| `MTN_COMPTE` | vide : chaque organisation règle le sien |
+| `EXPLOITANT_EMAIL`, `EXPLOITANT_NAME` | votre compte d'exploitant |
+
+L'interface et l'API doivent partager le même domaine principal (`app.exemple.tld` et
+`api.exemple.tld`) : le cookie de session est `SameSite=Lax`.
+
+> **`APP_KEY` se sauvegarde hors du serveur.** Elle chiffre les secrets (double authentification, SMTP)
+> et scelle les signatures. Perdue, les états déjà signés ne se vérifient plus.
+
+```bash
+php artisan migrate --force
+php artisan plateforme:installer   # crée l'exploitant, affiche son mot de passe une seule fois
+php artisan plateforme:verifier    # à relancer à chaque mise en ligne ; code 1 = ne pas ouvrir
+```
+
+Ne lancez jamais `db:seed` en production : il crée les organisations de démonstration.
+
+Planificateur (sauvegarde quotidienne à 2 h, purge des jetons) et file d'attente :
+
+```cron
+* * * * * cd /chemin/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+```bash
+php artisan queue:work --tries=3
+```
+
+## 3. Interface
+
+```bash
+cd frontend
+npm ci
+npm run build
+```
+
+Déposez `dist/` sur le serveur web, renvoyez toute adresse inconnue vers `index.html`, et indiquez
+l'adresse de l'API dans `dist/runtime-config.js` (modifiable sans reconstruire).
+
+## 4. Première organisation
+
+1. L'exploitant se connecte, change son mot de passe et active la double authentification.
+2. *Plateforme › Organisations › Nouvelle organisation* : le mot de passe de l'administrateur client n'est affiché qu'une fois.
+3. Cet administrateur règle *Paramètres › Organisation* (nom, coordonnées, couleur) et *Paramètres › Paiements*
+   (compte émetteur MTN), vérifie son barème, puis crée ses comptes.
+
+L'exploitant voit l'identité et le nombre de comptes de chaque organisation, jamais ses missions ni ses paiements.
+En revanche, une **sauvegarde contient toutes les organisations** : la protéger comme la base elle-même.
+
+## 5. Sauvegardes
+
+```bash
+php artisan db:backup --compress
+php artisan db:restore <fichier>
+```
+
+Les fichiers sont dans `storage/app/backups`. Copiez-les hors du serveur, avec `storage/app/private`
+(preuves et signatures), qu'une sauvegarde de base ne contient pas. Une restauration remplace **toutes** les
+organisations ; restaurer un seul client n'est pas pris en charge.
+
+`scripts/recette/sauvegarde.sh` vérifie l'aller-retour complet sur une base jetable.
+
+## 6. Téléphone perdu
+
+- Un code de secours remplace le code du téléphone, une fois.
+- Sinon, un autre administrateur de l'organisation : *Utilisateurs › Réinitialiser la double authentification*.

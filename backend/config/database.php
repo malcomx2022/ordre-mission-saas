@@ -19,8 +19,8 @@ return [
     'default' => env('DB_CONNECTION', 'pgsql'),
 
     /*
-    | Binaire mysqldump utilisé par la commande db:backup. Renseigner le chemin
-    | complet s'il n'est pas dans le PATH (ex. WAMP : C:\wamp64\bin\mysql\mysqlX.Y\bin\mysqldump.exe).
+    | Binaire pg_dump utilisé par la commande db:backup : chemin complet s'il
+    | n'est pas dans le PATH.
     */
     'dump_binary' => env('DB_DUMP_BINARY', 'pg_dump'),
     // Client psql utilisé par db:restore (restauration d'une sauvegarde).

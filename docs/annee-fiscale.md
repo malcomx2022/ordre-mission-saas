@@ -91,9 +91,8 @@ des rapports, via `Parametres::anneeFiscalePour()`) est une évolution, pas un c
 
 ## Exploitation
 
-- Les deux clés vivent dans `storage/app/settings.json`, comme `partAvance` : elles **ne
-  sont pas** dans les sauvegardes de la base (`db:backup`) et une restauration ne les modifie
-  pas. Conserver `storage/` lors d'une mise à jour (`docs/runbook-mise-a-jour-cron.md`).
+- Les deux clés vivent dans les réglages de l'organisation (en base), comme `partAvance` : elles
+  suivent les sauvegardes et les restaurations.
 - Sans réglage, l'exercice est **déterminé** depuis la date du jour : il bascule seul au
   1er janvier (ou au mois de début configuré). Mais dès que l'écran Paramètres est
   enregistré, il envoie l'année sélectionnée : l'année devient **explicite** et reste figée

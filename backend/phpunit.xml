@@ -11,6 +11,9 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <testsuite name="Verrou">
+            <directory>tests/Verrou</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
@@ -23,6 +26,7 @@
         <env name="APP_ENV" value="testing"/>
         <!-- Clé de TEST uniquement : la suite s'exécute sans .env (chiffrement, scellés HMAC). -->
         <env name="APP_KEY" value="base64:Y0ZfwqizvPWjNZxl7rBjrUcArREnG2lt4Mq/Zq0d8vk="/>
+        <env name="APP_URL" value="http://localhost"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

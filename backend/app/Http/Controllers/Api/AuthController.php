@@ -186,7 +186,12 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return $this->success(new UserResource($request->user()));
+        $user = $request->user();
+
+        // Une session reprise au rechargement doit savoir si l'enrôlement reste à faire.
+        return $this->success((new UserResource($user))->resolve($request) + [
+            'mfa_a_activer' => ! $user->mfaActive() && Mfa::exigeePour($user),
+        ]);
     }
 
     /** Liste des permissions effectives de l'utilisateur courant (pilote l'UI). */

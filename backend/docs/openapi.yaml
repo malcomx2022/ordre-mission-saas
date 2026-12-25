@@ -1091,7 +1091,12 @@ paths:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/User' }
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/User'
+                      - type: object
+                        properties:
+                          mfa_a_activer: { type: boolean, description: Le profil exige la double authentification et le compte ne l'a pas encore activée. }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /auth/me/permissions:
@@ -1956,7 +1961,7 @@ paths:
         Un lot CONFIRME n'est jamais réécrit : les versements devenus payables partent dans
         un lot complémentaire (`sequence` suivante). Au-delà de `PAIEMENT_ASYNC_SEUIL`
         (défaut 50) bénéficiaires : 202 et génération en file (`docs/queues.md`). En
-        `QUEUE_CONNECTION=sync` (production cPanel), le job tourne dans la requête : 202 si la
+        `QUEUE_CONNECTION=sync`, le job tourne dans la requête : 202 si la
         génération réussit, sinon l'erreur revient dans cette réponse même, sans 202.
         422 si l'état de la tranche n'est pas VALIDE ou si aucun versement n'est éligible.
         Audit `GENERATE_LOT`.

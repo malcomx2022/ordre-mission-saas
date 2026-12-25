@@ -15,10 +15,10 @@
 
         .badge { display: inline-block; font-size: 9px; font-weight: bold; padding: 3px 10px; border-radius: 10px; }
         .badge-recouvrer { background: #FDECEC; color: #B91C1C; }
-        .badge-recouvre { background: #EDFAF2; color: #14713A; }
+        .badge-recouvre { background: #ECFDF5; color: #047857; }
 
         .section { margin: 14px 0; }
-        .section-title { font-size: 11px; font-weight: bold; color: {{ $couleur }}; text-transform: uppercase; letter-spacing: 1px; padding: 6px 10px; background: #EDFAF2; border-left: 3px solid {{ $couleur }}; margin-bottom: 8px; }
+        .section-title { font-size: 11px; font-weight: bold; color: {{ $couleur }}; text-transform: uppercase; letter-spacing: 1px; padding: 6px 10px; background: #F3F5F7; border-left: 3px solid {{ $couleur }}; margin-bottom: 8px; }
 
         .info-grid { width: 100%; border-collapse: collapse; }
         .info-grid td { padding: 5px 10px; vertical-align: top; width: 50%; }
@@ -45,7 +45,7 @@
 
         .footer { margin-top: 26px; }
         .footer .gen { font-size: 8px; color: #9ca3af; text-align: center; margin-top: 6px; }
-        .flag-bar { height: 4px; background: {{ $couleur }}; }
+        .filet { height: 4px; background: {{ $couleur }}; }
     </style>
 </head>
 <body>
@@ -152,7 +152,7 @@
     </table>
 
     <div class="footer">
-        <div class="flag-bar"></div>
+        <div class="filet"></div>
         <div class="gen">Document généré le {{ $date_generation }} — {{ \App\Support\PdfAssets::identite()->nom }}.</div>
     </div>
 </body>

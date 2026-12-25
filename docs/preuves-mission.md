@@ -11,17 +11,17 @@ d'**une preuve `ACCEPTEE`** par la comptabilité pour débloquer son reliquat.
 - L'**avance** n'est jamais concernée.
 - Un OM **sans reliquat à payer** (exonéré, part d'avance à 100 %, trop-perçu, reliquat déjà payé,
   OM rejeté/annulé) n'attend aucune preuve : le dépôt est refusé avec ce motif.
-- Règle d'or respectée : l'application **conserve et vérifie** les pièces ; elle ne s'adresse ni à le système externe
+- Règle d'or respectée : l'application **conserve et vérifie** les pièces ; elle ne s'adresse ni au système externe
   ni aux opérateurs.
 
 ## 2. Qui dépose
 
 | Canal | Qui | Comment |
 |-------|-----|---------|
-| **Portail agent** `/preuve` (public, sans compte) | l'agent bénéficiaire | référence de l'OM + **matricule** ; jeton chiffré de 2 h limité à cet OM |
+| **Portail agent** `/preuve` (public, sans compte) | l'agent bénéficiaire | code de l'organisation + référence de l'OM + **matricule** ; jeton chiffré de 2 h limité à cet OM |
 | **Guichet** (fiche OM › *Preuves de mission*) | la comptabilité (`paiements.preuves`) | pour l'agent qui remet ses pièces sur papier ou par e-mail |
 
-Le PDF de l'OM indique à l'agent l'adresse du portail (`/preuve?om={référence}`, référence pré-remplie)
+Le PDF de l'OM indique à l'agent l'adresse du portail (`/preuve/{organisation}?om={référence}`, organisation et référence pré-remplies)
 dès que l'OM a un reliquat.
 
 **Portail** : un message unique répond à toute identification erronée (on ne révèle pas si la référence

@@ -7,7 +7,7 @@ sur l'hébergement mutualisé (`backend/.env.production.example`).
 
 | Mode | Où tourne le job | Reprise sur erreur | Usage |
 |------|------------------|--------------------|-------|
-| `sync` | dans la requête HTTP | **aucune** (1 seule exécution, `$tries` ignoré) | production cPanel (défaut du gabarit), tests |
+| `sync` | dans la requête HTTP | **aucune** (1 seule exécution, `$tries` ignoré) | petite installation sans file, tests |
 | `database` | worker (`queue:work`, table `jobs`) | 3 tentatives, backoff `[10, 30, 60]` s | mutualisé à gros volumes (Cron chaque minute) |
 | `redis` | worker (`queue:work redis`) | idem | serveur dédié avec Redis |
 

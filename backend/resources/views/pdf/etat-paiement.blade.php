@@ -23,12 +23,12 @@
 
         table.grille { width: 100%; border-collapse: collapse; }
         table.grille th, table.grille td { border: 0.5px solid #6b7280; padding: 2px 3px; }
-        table.grille th { background: #EDFAF2; font-size: 7px; text-transform: uppercase;
+        table.grille th { background: #F3F5F7; font-size: 7px; text-transform: uppercase;
             text-align: center; font-weight: bold; }
         table.grille td { font-size: 7.5px; vertical-align: middle; }
         .num { text-align: right; }
         .ctr { text-align: center; }
-        .totaux td { font-weight: bold; background: #EDFAF2; }
+        .totaux td { font-weight: bold; background: #F3F5F7; }
 
         .arret { margin-top: 8px; font-size: 8.5px; }
 
@@ -41,7 +41,7 @@
         .sig-code { font-size: 6.5px; color: #9ca3af; letter-spacing: 0.4px; }
         .sig-attente { font-size: 8px; color: #b45309; font-style: italic; margin-top: 34px; }
 
-        .flag-bar { height: 3px; margin-top: 10px;
+        .filet { height: 3px; margin-top: 10px;
             background: {{ $couleur }}; }
         .pied { margin-top: 4px; font-size: 6.5px; color: #9ca3af; text-align: center; }
 
@@ -187,7 +187,7 @@
         </tr>
     </table>
 
-    <div class="flag-bar"></div>
+    <div class="filet"></div>
     <div class="pied">
         @if($brouillon)
             DOCUMENT PROVISOIRE — édité le {{ $date_generation }}
@@ -248,7 +248,7 @@
                 </table>
             @endif
 
-            <div class="flag-bar"></div>
+            <div class="filet"></div>
         </div>
     @endif
 </body>

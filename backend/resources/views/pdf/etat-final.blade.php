@@ -18,12 +18,12 @@
 
         table.grille { width: 100%; border-collapse: collapse; }
         table.grille th, table.grille td { border: 0.5px solid #6b7280; padding: 2px 3px; }
-        table.grille th { background: #EDFAF2; font-size: 7px; text-transform: uppercase;
+        table.grille th { background: #F3F5F7; font-size: 7px; text-transform: uppercase;
             text-align: center; font-weight: bold; }
         table.grille td { font-size: 7.5px; vertical-align: middle; }
         .num { text-align: right; }
         .ctr { text-align: center; }
-        .totaux td { font-weight: bold; background: #EDFAF2; }
+        .totaux td { font-weight: bold; background: #F3F5F7; }
 
         .arret { margin-top: 8px; font-size: 8.5px; }
         .paye { font-size: 7px; white-space: nowrap; }
@@ -35,9 +35,9 @@
         .references { width: 100%; margin-top: 14px; border-collapse: collapse; }
         .references th, .references td { border: 0.5px solid #6b7280; padding: 3px 5px;
             font-size: 8px; text-align: left; }
-        .references th { background: #EDFAF2; text-transform: uppercase; font-size: 7px; }
+        .references th { background: #F3F5F7; text-transform: uppercase; font-size: 7px; }
 
-        .flag-bar { height: 3px; margin-top: 10px;
+        .filet { height: 3px; margin-top: 10px;
             background: {{ $couleur }}; }
         .pied { margin-top: 4px; font-size: 6.5px; color: #9ca3af; text-align: center; }
     </style>
@@ -193,7 +193,7 @@
         </tbody>
     </table>
 
-    <div class="flag-bar"></div>
+    <div class="filet"></div>
     <div class="pied">
         — État général de paiement (avances + reliquats) — édité le {{ $date_generation }}
     </div>

@@ -5,8 +5,8 @@
 | Cross-Origin Resource Sharing (CORS)
 |--------------------------------------------------------------------------
 | Le SPA (domaine principal) appelle l'API (sous-domaine api.) : requêtes
-| cross-origin. L'authentification se fait par token Bearer (pas de cookie),
-| donc supports_credentials reste à false et on peut restreindre les origines.
+| cross-origin. La session voyage dans un cookie HttpOnly : supports_credentials est
+| donc actif, et les origines sont énumérées (jamais "*").
 |
 | CORS_ALLOWED_ORIGINS : liste séparée par des virgules (ex. https://exemple.test).
 | SÉCURITÉ : aucun repli "*". En production, si la variable n'est pas définie,

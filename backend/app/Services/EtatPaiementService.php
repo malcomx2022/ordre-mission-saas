@@ -565,7 +565,7 @@ class EtatPaiementService
             // dans les paramètres justement pour figurer sous la signature.
             "{$champ}_nom" => $signataire['nom_complet'] ?: $user->name,
             // Le libellé par défaut du poste ne passe qu'en dernier : il masquait la
-            // fonction du compte (DG_FONCTION… posée par ComptesCircuitSeeder).
+            // fonction du compte (DG_FONCTION… fiche du compte).
             "{$champ}_fonction" => $signataire['fonction_saisie'] ?: ($user->fonction ?: $signataire['fonction']),
             $champHash => $this->sceller($etat, $user, $etape, $maintenant->toISOString()),
             $champImage => SignatureParametres::archiverPour($etat, $posteParametre),

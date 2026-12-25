@@ -125,9 +125,8 @@ Les trois colonnes basculent **ensemble** : si le barème migrait sans les OM,
 `Bareme::taux()` ne retrouverait plus ses taux et le calcul du per diem
 échouerait. Le `down()` est symétrique et rejoue le même déroulé en sens inverse.
 
-> ⚠️ Sur MySQL, un `ALTER TABLE` qui réduirait directement l'enum aux nouvelles
-> valeurs **tronquerait toutes les lignes existantes**. D'où le déroulé en trois
-> temps. Sur SQLite (tests), le `change()` recrée la table : même résultat.
+> ⚠️ Réduire directement la liste des valeurs admises refuserait les lignes existantes,
+> d'où le déroulé en trois temps.
 
 Les migrations `create_*` d'origine sont **laissées intactes** — l'historique des
 migrations ne se réécrit pas. Conséquence utile : chaque installation fraîche et

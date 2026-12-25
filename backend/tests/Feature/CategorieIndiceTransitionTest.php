@@ -73,7 +73,7 @@ it('traduit les anciens codes d’un fichier d’import déjà préparé', funct
     $csv = implode("\n", [
         'nom,prenoms,matricule,ifu,grade,indice,salaire_brut,categorie,telephone,operateur',
         'TESTA,Sabirou,EMP-7101,,Cadre,850,520000,ORDRE_1,0197000877,MTN',
-        'TESTC,Sacre,EMP-7102,,Agent,350,150000,ORDRE_3,0155000233,MTN',
+        'TESTC,Claire,EMP-7102,,Agent,350,150000,ORDRE_3,0155000233,MTN',
     ]);
 
     $fichier = UploadedFile::fake()->createWithContent('agents.csv', $csv);

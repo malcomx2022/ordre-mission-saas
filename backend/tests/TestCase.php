@@ -4,6 +4,8 @@ namespace Tests;
 
 use App\Models\Organisation;
 use App\Support\Organisations\Contexte;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -14,9 +16,11 @@ abstract class TestCase extends BaseTestCase
 
     protected function setUp(): void
     {
+        // Une base recréée réutilise les mêmes numéros d'organisation : pas de fichier d'un test précédent.
+        (new Filesystem)->deleteDirectory(self::racine().'/app');
         parent::setUp();
 
-        if (in_array(RefreshDatabase::class, class_uses_recursive($this), true)) {
+        if (array_intersect([RefreshDatabase::class, DatabaseTruncation::class], class_uses_recursive($this))) {
             Contexte::definir(null);
             $this->organisation = Contexte::plateforme(fn () => Organisation::create([
                 'code' => 'org-test',
@@ -27,6 +31,11 @@ abstract class TestCase extends BaseTestCase
         }
     }
 
+    private static function racine(): string
+    {
+        return sys_get_temp_dir().'/om-tests/'.(getenv('TEST_TOKEN') ?: 'seul');
+    }
+
     /**
      * Un dossier storage/ par processus de test : les suites parallèles ne
      * partagent ni fichiers de paiement, ni paraphes, ni vues compilées ; et jamais
@@ -35,9 +44,7 @@ abstract class TestCase extends BaseTestCase
     public function createApplication()
     {
         $app = parent::createApplication();
-        $jeton = getenv('TEST_TOKEN') ?: 'seul';
-
-        $racine = sys_get_temp_dir()."/om-tests/{$jeton}";
+        $racine = self::racine();
         foreach (['app/private', 'app/backups', 'framework/cache/data', 'framework/views', 'framework/sessions', 'logs', 'fonts'] as $d) {
             @mkdir("{$racine}/{$d}", 0775, true);
         }

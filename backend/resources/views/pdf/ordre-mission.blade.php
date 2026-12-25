@@ -8,15 +8,15 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 11px; color: #1f2937; line-height: 1.5; }
 
-        .flag-bar { height: 4px; background: {{ $couleur }}; margin-bottom: 20px; }
+        .filet { height: 4px; background: {{ $couleur }}; margin-bottom: 20px; }
 
         .doc-title { text-align: center; margin: 16px 0; }
         .doc-title h1 { font-size: 18px; color: {{ $couleur }}; text-transform: uppercase; letter-spacing: 3px; margin-bottom: 5px; }
         .doc-title .ref { font-size: 13px; color: {{ $couleur }}; font-weight: bold; }
-        .badge { display: inline-block; font-size: 9px; font-weight: bold; padding: 2px 8px; border-radius: 10px; background: #EDFAF2; color: #14713A; }
+        .badge { display: inline-block; font-size: 9px; font-weight: bold; padding: 2px 8px; border-radius: 10px; background: #F3F5F7; color: {{ $couleur }}; }
 
         .section { margin-bottom: 16px; }
-        .section-title { font-size: 11px; font-weight: bold; color: {{ $couleur }}; text-transform: uppercase; letter-spacing: 1px; padding: 6px 10px; background: #EDFAF2; border-left: 3px solid {{ $couleur }}; margin-bottom: 8px; }
+        .section-title { font-size: 11px; font-weight: bold; color: {{ $couleur }}; text-transform: uppercase; letter-spacing: 1px; padding: 6px 10px; background: #F3F5F7; border-left: 3px solid {{ $couleur }}; margin-bottom: 8px; }
 
         .info-grid { width: 100%; border-collapse: collapse; }
         .info-grid td { padding: 5px 10px; vertical-align: top; width: 50%; }
@@ -26,10 +26,10 @@
         .split-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
         .split-table th { font-size: 9px; text-transform: uppercase; color: #6b7280; padding: 8px 10px; background: #f9fafb; border-bottom: 1px solid #e5e7eb; text-align: left; }
         .split-table td { padding: 8px 10px; border-bottom: 1px solid #f3f4f6; font-size: 10px; }
-        .split-table .total-row td { font-weight: bold; background: #EDFAF2; color: {{ $couleur }}; border-top: 2px solid {{ $couleur }}; }
+        .split-table .total-row td { font-weight: bold; background: #F3F5F7; color: {{ $couleur }}; border-top: 2px solid {{ $couleur }}; }
 
-        .amount-box { background: #EDFAF2; border: 1px solid #C5F0D5; border-radius: 4px; padding: 12px; text-align: center; margin: 12px 0; }
-        .amount-box .label { font-size: 10px; color: #14713A; margin-bottom: 3px; }
+        .amount-box { background: #F3F5F7; border: 1px solid #D5DBE1; border-radius: 4px; padding: 12px; text-align: center; margin: 12px 0; }
+        .amount-box .label { font-size: 10px; color: {{ $couleur }}; margin-bottom: 3px; }
         .amount-box .amount { font-size: 22px; font-weight: bold; color: {{ $couleur }}; }
         .amount-box .details { font-size: 9px; color: #6b7280; margin-top: 3px; }
         .exonere-box { background: #FBF3E0; border: 1px solid #EBCF8A; color: #6B5010; border-radius: 4px; padding: 10px; text-align: center; font-size: 11px; font-weight: bold; margin: 12px 0; }
@@ -217,7 +217,7 @@
 
     @if(! empty($lien_preuve))
         {{-- Le reliquat n'est payé que sur preuve de mission acceptée. --}}
-        <div style="margin-top:14px; padding:8px 10px; border:1px solid #86DFA6; background:#EDFAF2; font-size:9px; color:#0A3D1F;">
+        <div style="margin-top:14px; padding:8px 10px; border:1px solid #C3CBD3; background:#F3F5F7; font-size:9px; color:#1F2937;">
             <strong>Preuve de mission — paiement du reliquat.</strong>
             Au retour de mission, déposez votre attestation (PDF ou photo) sur
             <strong>{{ $lien_preuve }}</strong> avec la référence <strong>{{ $reference_om }}</strong> et votre matricule.
@@ -225,7 +225,7 @@
         </div>
     @endif
 
-    <div class="flag-bar" style="margin-top:20px"></div>
+    <div style="height:3px; background:{{ $couleur }};" style="margin-top:20px"></div>
     <div class="footer">
         @if($brouillon)
             DOCUMENT PROVISOIRE — édité le {{ $date_generation }} | — Réf. OM {{ $reference_om }}

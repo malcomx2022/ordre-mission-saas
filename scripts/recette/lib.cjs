@@ -2,8 +2,7 @@
  * Outils communs aux scripts de recette (Node 22, fetch natif, aucune dépendance).
  *
  * - client HTTP vers l'API réellement servie (API_URL, défaut http://127.0.0.1:8000) ;
- * - connexion des comptes de démonstration, avec attente sur 429 (limite de connexions par minute,
- *   comme docs/capturer_ecrans.cjs) — les autres limites (60 appels/min, 5 opérations de paiement/min)
+ * - connexion des comptes de démonstration, avec attente sur 429 (limite de connexions par minute) — les autres limites (60 appels/min, 5 opérations de paiement/min)
  *   sont gérées de la même façon : on attend la fenêtre suivante et on rejoue la requête ;
  * - assertions : la première qui échoue arrête le script (code de sortie 1) ;
  * - lecture d'un classeur .xlsx (zip + XML) sans bibliothèque, pour contrôler le fichier Moov.
@@ -11,6 +10,8 @@
 const zlib = require('zlib')
 
 const API = (process.env.API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+/** Organisation de démonstration visée (code du portail) ; ses comptes sont en @demo.test. */
+const ORGANISATION = 'demo-nord'
 const MOT_DE_PASSE = process.env.RECETTE_PASSWORD || 'password'
 
 const COMPTES = {
@@ -158,11 +159,11 @@ async function envoyerFormulaire(qui, chemin, champs = {}, fichiers = [], header
 }
 
 /**
- * Parcours de l'agent sur le portail public : identification (référence de l'OM + matricule),
+ * Parcours de l'agent sur le portail public : identification (référence de l’OM + matricule),
  * puis dépôt d'une attestation PDF. Renvoie { jeton, depot }.
  */
 async function deposerPreuveAgent(referenceOm, matricule, referencePreuve) {
-  const acces = await exiger(post(null, '/portail/acces', { reference_om: referenceOm, matricule }), `accès portail ${referenceOm}`)
+  const acces = await exiger(post(null, '/portail/acces', { organisation: ORGANISATION, reference_om: referenceOm, matricule }), `accès portail ${referenceOm}`)
   const jeton = acces.json.data.jeton
   const depot = await exiger(envoyerFormulaire(null, '/portail/preuves',
     { reference: referencePreuve, certification: '1' },
@@ -171,7 +172,7 @@ async function deposerPreuveAgent(referenceOm, matricule, referencePreuve) {
   return { jeton, depot: depot.json.data.depot }
 }
 
-/** La comptabilité accepte toutes les preuves SOUMISES d'un OM (recherche par référence de l'OM). */
+/** La comptabilité accepte toutes les preuves SOUMISES d'un OM (recherche par référence de l’OM). */
 async function accepterPreuves(qui, referenceOm) {
   const file = await exiger(get(qui, `/preuves?statut=SOUMISE&search=${encodeURIComponent(referenceOm)}`), `file des preuves ${referenceOm}`)
   const preuves = file.json.data.filter((p) => p.ordre_mission?.reference_om === referenceOm)
@@ -187,8 +188,9 @@ async function exiger(promesse, libelle) {
 }
 
 /** Connecte un compte de démonstration (attente sur 429 gérée par requete()). */
+/** L'interface reçoit un cookie HttpOnly ; un client sans navigateur demande le jeton (`jeton: true`). */
 async function connecter(compte, motDePasse = MOT_DE_PASSE) {
-  const rep = await post(null, '/auth/login', { email: COMPTES[compte] ?? compte, password: motDePasse })
+  const rep = await post(null, '/auth/login', { email: COMPTES[compte] ?? compte, password: motDePasse, jeton: true })
   if (rep.status !== 200 || !rep.json?.data?.token) {
     echec(`connexion de ${COMPTES[compte] ?? compte}`, `HTTP ${rep.status} : ${rep.text.slice(0, 300)}`)
   }
@@ -285,6 +287,7 @@ function terminer(titre) {
 }
 
 module.exports = {
+  ORGANISATION,
   API, COMPTES, jetons, pause, section, controle, egal, statut, refus, premierMotif, echec,
   requete, get, post, put, exiger, connecter, attendreApi, nomFichier, estPdf, lireXlsx, terminer,
   PDF_FACTICE, envoyerFormulaire, deposerPreuveAgent, accepterPreuves,

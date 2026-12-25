@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Rejeu de docs/SCENARIO-DEMO.md sur l'API réellement démarrée (Node 22, aucune dépendance).
+ * Scénario de démonstration rejoué sur l'API réellement démarrée (Node 22, aucune dépendance).
  *
  * Base NEUVE obligatoire (références de l'OM uniques) :
  *   cd backend && php artisan migrate:fresh --seed && QUEUE_CONNECTION=sync php artisan serve
@@ -10,6 +10,7 @@
  * et affiche, s'il va au bout, « N contrôles conformes ». Voir scripts/recette/README.md.
  */
 const {
+  ORGANISATION,
   section, controle, egal, statut, refus, echec, get, post, put, exiger, connecter, attendreApi,
   nomFichier, estPdf, lireXlsx, terminer, API, deposerPreuveAgent, accepterPreuves,
 } = require('./lib.cjs')
@@ -23,7 +24,7 @@ const AGENTS = [
   { ref: '0055000167', nom: 'TESTA', prenoms: 'Sabirou', telephone: '0197000877', operateur: 'MTN', transport: 0 },
   { ref: '0055000161', nom: 'TESTD', prenoms: 'Gabriel', telephone: '0196000824', operateur: 'MTN', transport: 10000 },
   { ref: '0055000165', nom: 'TESTB', prenoms: 'Bruno', telephone: '0167000455', operateur: 'MOOV', transport: 0 },
-  { ref: '0055000162', nom: 'TESTC', prenoms: 'Sacré cœur', telephone: '0167752011', operateur: 'MOOV', transport: 0 },
+  { ref: '0055000162', nom: 'TESTC', prenoms: 'Claire', telephone: '0167000211', operateur: 'MOOV', transport: 0 },
 ]
 const ATTENDUS = {
   '0055000167': { total: 285000, avance: 199500, reliquat: 85500 },
@@ -32,7 +33,7 @@ const ATTENDUS = {
   '0055000162': { total: 285000, avance: 199500, reliquat: 85500 },
 }
 
-/** OM par référence de l'OM, avec ses versements et ses amendements (fiche détail). */
+/** OM par référence de l’OM, avec ses versements et ses amendements (fiche détail). */
 async function omParReference(qui, ref) {
   const liste = await exiger(get(qui, `/ordres?search=${ref}`), `recherche de l'OM ${ref}`)
   const om = liste.json.data.find((o) => o.reference_om === ref)
@@ -66,7 +67,7 @@ async function main() {
 
   const deja = await get('gestion', `/ordres?search=${AGENTS[0].ref}`)
   if (deja.json?.data?.length) {
-    echec('base neuve', `la référence de l'OM ${AGENTS[0].ref} existe déjà : relancer php artisan migrate:fresh --seed`)
+    echec('base neuve', `la référence de l’OM ${AGENTS[0].ref} existe déjà : relancer php artisan migrate:fresh --seed`)
   }
 
   // ── ÉTAPE A ─────────────────────────────────────────────────────────────
@@ -109,9 +110,9 @@ async function main() {
   egal('zone déduite de la destination BOHICON', mission.zone_code, 'INTERIEUR')
   egal('4 OM créés', mission.ordres_mission.length, 4)
 
-  refus('référence de l'OM en double refusée (anti-doublon)',
+  refus('référence d’OM en double refusée (anti-doublon)',
     await post('gestion', '/missions', { ...corpsMission, ordres: [ordre(AGENTS[0])] }),
-    'La référence de l'OM 0055000167 existe déjà (doublon interdit).')
+    'La référence de l’OM 0055000167 existe déjà (doublon interdit).')
 
   const oms = {}
   for (const a of AGENTS) {
@@ -194,8 +195,8 @@ async function main() {
     g: cel(`G${r}`), gNum: xlsx.cellules[`G${r}`]?.type === 'n', h: cel(`H${r}`),
   }))
   egal('lignes Moov (MSISDN, 229 + numéro en texte, C-F et I vides, montant numérique, libellé)', lignesMoov, [
-    { a: 'MSISDN', b: '2290167000455', bTexte: true, vides: true, g: 199500, gNum: true, h: `TESTB ROUSSELOT ${LIBELLE}` },
-    { a: 'MSISDN', b: '2290167752011', bTexte: true, vides: true, g: 199500, gNum: true, h: `TESTC SACRE COEUR ${LIBELLE}` },
+    { a: 'MSISDN', b: '2290167000455', bTexte: true, vides: true, g: 199500, gNum: true, h: `TESTB BRUNO ${LIBELLE}` },
+    { a: 'MSISDN', b: '2290167000211', bTexte: true, vides: true, g: 199500, gNum: true, h: `TESTC CLAIRE ${LIBELLE}` },
   ])
   controle('aucune ligne au-delà des 2 bénéficiaires', cel('A4') === null)
   const lotMoov = await dernierLot(mission.id, 'AVANCE', 'MOOV')
@@ -224,8 +225,8 @@ async function main() {
     await post('gestion', `/missions/${mission.id}/etat/recapituler`, { tranche: 'RELIQUAT' }),
     "Aucun bénéficiaire n'a encore de preuve de mission acceptée : l'état des reliquats ne peut pas être établi. Vérifiez les preuves déposées (Finances › Preuves de mission).")
   refus('portail : matricule erroné refusé sans dire si la référence existe',
-    await post(null, '/portail/acces', { reference_om: AGENTS[0].ref, matricule: 'DEMO-9999' }),
-    "Référence de l'ordre de mission ou matricule incorrect.")
+    await post(null, '/portail/acces', { organisation: ORGANISATION, reference_om: AGENTS[0].ref, matricule: 'DEMO-9999' }),
+    "Organisation, référence de l'ordre de mission ou matricule incorrect.")
   for (const a of AGENTS) {
     const { jeton, depot } = await deposerPreuveAgent(a.ref, `DEMO-${a.ref.slice(-4)}`, `PDM-2026-${a.ref}`)
     controle(`${a.nom} dépose son attestation (${depot})`, /^DEP-\d{4}-\d{5}$/.test(depot), depot)

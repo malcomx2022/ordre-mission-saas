@@ -1,1 +1,69 @@
-# ordre-mission-saas
+# Ordres de mission
+
+Application en ligne, partagée par plusieurs organisations, pour suivre les ordres de mission : retranscription,
+calcul des frais, circuit de validation, fichiers de paiement Mobile Money (MTN, Moov), preuves de mission et reliquats.
+
+- **Serveur** : Laravel 12, PHP 8.4, PostgreSQL — `backend/`
+- **Interface** : Vue 3, TypeScript, Tailwind, responsive — `frontend/`
+
+## Principes
+
+- **Une organisation ne voit jamais les données d'une autre.** Chaque ligne porte son organisation et PostgreSQL
+  refuse le reste, même si un écran ou une requête oublie de filtrer. Un test tente le croisement sur chaque route.
+- **L'exploitant n'est pas un client.** Il crée et suspend les organisations et gère les sauvegardes, sans accès
+  aux missions ni aux paiements.
+- **L'application prépare les paiements, elle ne les exécute pas** : elle produit les fichiers à déposer chez l'opérateur.
+- Double authentification pour qui signe, paie ou administre ; session dans un cookie illisible par la page.
+
+## Démarrer en local
+
+Prérequis : PHP 8.4, Composer, Node 22, PostgreSQL 16.
+
+```bash
+psql -U postgres -c "create role om login createdb password 'om'" -c 'create database ordre_mission owner om' 
+```
+
+```bash
+cd backend && composer install && cp .env.example .env && php artisan key:generate
+```
+
+Dans `backend/.env` : `DB_USERNAME=om`, `DB_PASSWORD=om`. Puis :
+
+```bash
+php artisan migrate --seed && php artisan serve
+```
+
+```bash
+cd frontend && npm ci && npm run dev
+```
+
+L'interface répond sur <http://localhost:5173>. Comptes de démonstration (mot de passe `password`) :
+
+| Compte | Espace |
+|--------|--------|
+| `exploitant@demo.test` | plateforme |
+| `superadmin@demo.test`, `gestion@`, `controle@`, `daf@`, `dg@`, `finance@`, `lecteur@` | Agence de Démonstration Nord |
+| les mêmes en `@sud.demo.test` | seconde organisation de démonstration |
+
+## Tests
+
+```bash
+createdb -U postgres -O om om_test
+```
+
+```bash
+cd backend && vendor/bin/pest --parallel
+```
+
+```bash
+cd frontend && npm run test:unit -- --run && npm run build
+```
+
+Recette sur l'API réelle et sauvegarde : [`scripts/recette`](scripts/recette/README.md).
+
+## Documentation
+
+- [Installation et exploitation](docs/installation.md)
+- [Circuits de validation](docs/circuits-validation.md) · [Preuves de mission](docs/preuves-mission.md) · [Avenants](docs/amendement-om.md)
+- [Rôles et permissions](docs/rbac-flexible.md) · [Part d'avance](docs/parametrage-part-avance.md) · [Exercice](docs/annee-fiscale.md) · [Catégories](docs/categories-indice.md)
+- API : `backend/docs/openapi.yaml`

@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Style, puis toute la suite sur PostgreSQL. Le compte `om` est sans privilège : un
+  # superutilisateur ignorerait les règles de cloisonnement et fausserait les tests croisés.
+  backend:
+    name: Serveur · Pint + Pest (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services: &postgres
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_pgsql, intl, bcmath, gd, zip
+          ini-values: memory_limit=512M
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-progress --no-interaction --prefer-dist
+      - run: composer audit
+      - run: vendor/bin/pint --test
+      - name: Compte applicatif et base de test
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -c "create role om login createdb password 'om'"
+          psql -h 127.0.0.1 -U postgres -c 'create database om_test owner om'
+      - name: Préparer l'environnement
+        run: cp .env.example .env && php artisan key:generate
+      - run: vendor/bin/pest --parallel --processes=4 --colors=always
+
+  # Ce que la suite en mémoire ne prouve pas : sauvegarde et restauration réelles, puis
+  # parcours complets sur l'API servie. Cf. scripts/recette/README.md.
+  recette:
+    name: Recette · sauvegarde + API réelle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_pgsql, intl, bcmath, gd, zip
+          ini-values: memory_limit=512M
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: composer install --no-progress --no-interaction --prefer-dist
+        working-directory: backend
+      - name: Aller-retour sauvegarde / restauration
+        env:
+          ADMIN: postgres
+          PGPASSWORD_ADMIN: postgres
+        run: bash scripts/recette/sauvegarde.sh
+      - name: Base de démonstration et API
+        working-directory: backend
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -c "create role om login password 'om'"
+          psql -h 127.0.0.1 -U postgres -c 'create database om_recette owner om'
+          sed -e 's#^DB_DATABASE=.*#DB_DATABASE=om_recette#' -e 's#^DB_USERNAME=.*#DB_USERNAME=om#' \
+              -e 's#^DB_PASSWORD=.*#DB_PASSWORD=om#' -e 's#^QUEUE_CONNECTION=.*#QUEUE_CONNECTION=sync#' \
+              -e 's#^TENTATIVES_CONNEXION=.*#TENTATIVES_CONNEXION=60#' .env.example > .env
+          php artisan key:generate
+          php artisan migrate --seed --force
+          php artisan plateforme:verifier
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/serve.log" 2>&1 &
+      - run: node scripts/recette/rejeu-scenario.cjs
+      - run: node scripts/recette/recette-api.cjs
+      - name: Journaux du serveur
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/serve.log" || true
+          tail -n 200 backend/storage/logs/laravel.log || true
+
+  frontend:
+    name: Interface · types, Vitest, build, Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint:check
+      - run: npm run test:unit -- --run
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+      # Interface prête à déposer sur un serveur.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          retention-days: 30
